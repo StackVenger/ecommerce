@@ -243,7 +243,7 @@ export default function CustomCSSEditor({ value, onChange }: CustomCSSEditorProp
                 <body>
                   <header>
                     <div style="display:flex;align-items:center;justify-content:space-between">
-                      <strong>BDShop</strong>
+                      <strong>Ecommerce</strong>
                       <span>Cart <span class="cart-badge">3</span></span>
                     </div>
                   </header>

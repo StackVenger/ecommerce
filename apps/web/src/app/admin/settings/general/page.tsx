@@ -128,7 +128,7 @@ export default function GeneralSettingsPage() {
               onChange={(e) => handleChange('currency', e.target.value)}
               className="field-input block w-auto py-2.5"
             >
-              <option value="BDT">BDT - Bangladeshi Taka</option>
+              <option value="BDT">৳ Bangladeshi Taka</option>
               <option value="USD">USD - US Dollar</option>
             </select>
             <span className="text-lg font-semibold text-gray-600">{form.currency_symbol}</span>

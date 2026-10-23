@@ -6,7 +6,7 @@ import { getSiteConfig } from '@/lib/config/site-config';
 
 export default async function AccountLayout({ children }: { children: React.ReactNode }) {
   // Load admin-controlled branding so the account header/footer match the
-  // rest of the storefront instead of falling back to the "ShopBD" default.
+  // rest of the storefront instead of falling back to the "Ecommerce" default.
   const config = await getSiteConfig();
   const g = config.settings.general;
 

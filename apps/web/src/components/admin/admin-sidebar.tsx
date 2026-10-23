@@ -207,7 +207,7 @@ export function AdminSidebar({
         {/* Footer */}
         {!collapsed && (
           <div className="mx-4 mb-4 border-t border-foreground/[0.05] px-2 pt-4">
-            <p className="eyebrow text-gray-400">ShopBD Admin v1.0</p>
+            <p className="eyebrow text-gray-400">Ecommerce Admin v1.0</p>
           </div>
         )}
       </aside>
@@ -247,7 +247,7 @@ export function AdminSidebar({
         </nav>
 
         <div className="mx-4 mb-4 border-t border-foreground/[0.05] px-2 pt-4">
-          <p className="eyebrow text-gray-400">ShopBD Admin v1.0</p>
+          <p className="eyebrow text-gray-400">Ecommerce Admin v1.0</p>
         </div>
       </aside>
     </>

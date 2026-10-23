@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+
 import { PrismaService } from '../prisma/prisma.service';
 
 interface InvoiceLineItem {
@@ -95,7 +96,12 @@ export class InvoiceService {
         phone: order.shippingAddress?.phone || '',
       },
       billingAddress: {
-        name: order.billingAddress?.name || order.shippingAddress?.name || order.user?.name || order.guestFullName || 'Guest',
+        name:
+          order.billingAddress?.name ||
+          order.shippingAddress?.name ||
+          order.user?.name ||
+          order.guestFullName ||
+          'Guest',
         address: order.billingAddress?.address || order.shippingAddress?.address || '',
         city: order.billingAddress?.city || order.shippingAddress?.city || '',
         area: order.billingAddress?.area || order.shippingAddress?.area || '',
@@ -123,6 +129,8 @@ export class InvoiceService {
   }
 
   private async renderPDF(data: InvoiceData): Promise<Buffer> {
+    // Loaded lazily so the API only pulls in puppeteer when a PDF is rendered.
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const puppeteer = require('puppeteer');
     const html = this.buildInvoiceHtml(data);
 
@@ -208,12 +216,12 @@ export class InvoiceService {
     <!-- Header -->
     <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1f2937;padding-bottom:24px">
       <div>
-        <h1 style="font-size:24px;font-weight:700;color:#111827">BDShop</h1>
-        <p style="font-size:14px;color:#4b5563">বিডিশপ</p>
+        <h1 style="font-size:24px;font-weight:700;color:#111827">Ecommerce</h1>
+        <p style="font-size:14px;color:#4b5563">ইকমার্স</p>
         <p style="font-size:14px;color:#4b5563;margin-top:4px">123 Gulshan Avenue, Dhaka-1212</p>
         <p style="font-size:14px;color:#4b5563">১২৩ গুলশান এভিনিউ, ঢাকা-১২১২</p>
         <p style="font-size:14px;color:#4b5563">ফোন: +880-1700-000000</p>
-        <p style="font-size:14px;color:#4b5563">ইমেইল: info@bdshop.com</p>
+        <p style="font-size:14px;color:#4b5563">ইমেইল: info@ecommerce.com</p>
       </div>
       <div style="text-align:right">
         <h2 style="font-size:30px;font-weight:700;color:#111827">চালান</h2>
@@ -318,7 +326,7 @@ export class InvoiceService {
       </div>
       <div style="text-align:center;margin-top:32px;font-size:12px;color:#9ca3af">
         <p>আপনার ক্রয়ের জন্য ধন্যবাদ! / Thank you for your purchase!</p>
-        <p style="margin-top:4px">www.bdshop.com</p>
+        <p style="margin-top:4px">www.ecommerce.com</p>
       </div>
     </div>
 

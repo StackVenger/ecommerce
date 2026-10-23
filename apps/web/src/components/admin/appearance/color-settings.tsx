@@ -223,7 +223,7 @@ export default function ColorSettings({ colors, onChange }: ColorSettingsProps) 
           {/* Preview Header */}
           <div className="px-6 py-3" style={{ backgroundColor: colors.primary }}>
             <div className="flex items-center justify-between">
-              <span className="text-white font-bold">BDShop</span>
+              <span className="text-white font-bold">Ecommerce</span>
               <div className="flex items-center gap-4">
                 <span className="text-white/80 text-sm">Categories</span>
                 <span className="text-white/80 text-sm">Products</span>

@@ -95,7 +95,7 @@ export class EmailService implements OnModuleInit {
         : body;
 
       await this.transporter.sendMail({
-        from: this.configService.get('SMTP_FROM', '"BDShop" <noreply@bdshop.com.bd>'),
+        from: this.configService.get('SMTP_FROM', '"Ecommerce" <noreply@ecommerce.com>'),
         to,
         subject,
         html,

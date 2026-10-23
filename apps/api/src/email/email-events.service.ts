@@ -68,7 +68,7 @@ interface RefundEvent {
 @Injectable()
 export class EmailEventsService {
   private readonly logger = new Logger(EmailEventsService.name);
-  private readonly baseUrl = process.env.FRONTEND_URL || 'https://bdshop.com.bd';
+  private readonly baseUrl = process.env.FRONTEND_URL || 'https://ecommerce.com';
 
   constructor(private emailQueue: EmailQueueService) {}
 
@@ -77,7 +77,7 @@ export class EmailEventsService {
     this.logger.log(`Sending welcome email to ${event.email}`);
     await this.emailQueue.addToQueue({
       to: event.email,
-      subject: event.locale === 'bn' ? 'বিডিশপ-এ স্বাগতম!' : 'Welcome to BDShop!',
+      subject: event.locale === 'bn' ? 'ইকমার্স-এ স্বাগতম!' : 'Welcome to Ecommerce!',
       template: 'welcome',
       context: { name: event.name, shopUrl: this.baseUrl },
       locale: event.locale,

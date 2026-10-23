@@ -165,8 +165,8 @@ async function fetchJson<T>(path: string, tag: string): Promise<T | null> {
 
 const DEFAULT_SETTINGS: PublicSettings = {
   general: {
-    site_name: 'ShopBD',
-    site_name_bn: 'শপবিডি',
+    site_name: 'Ecommerce',
+    site_name_bn: 'ইকমার্স',
     site_tagline: "Bangladesh's Trusted Online Shop",
     site_tagline_bn: 'বাংলাদেশের বিশ্বস্ত অনলাইন শপ',
     currency: 'BDT',
