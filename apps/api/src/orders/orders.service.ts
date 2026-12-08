@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '@prisma/client';
 
+import { calculateCouponDiscount } from '../coupons/coupon-discount';
 import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CheckoutDto, PaymentMethod } from './dto/checkout.dto';
@@ -392,15 +393,7 @@ export class OrdersService {
       } else if (coupon.minOrderAmount && subtotal < Number(coupon.minOrderAmount)) {
         errors.push(`Minimum order of ৳${String(coupon.minOrderAmount)} required for this coupon`);
       } else {
-        if (coupon.type === 'PERCENTAGE') {
-          discount = (subtotal * Number(coupon.value)) / 100;
-          if (coupon.maxDiscount && discount > Number(coupon.maxDiscount)) {
-            discount = Number(coupon.maxDiscount);
-          }
-        } else {
-          discount = Number(coupon.value);
-        }
-        discount = Math.min(discount, subtotal);
+        discount = calculateCouponDiscount(coupon, subtotal);
       }
     }
 
