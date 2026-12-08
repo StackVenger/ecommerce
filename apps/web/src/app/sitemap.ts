@@ -113,7 +113,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   const brandUrls: MetadataRoute.Sitemap = brands.map((b) => ({
-    url: `${SITE_URL}/brands/${b.slug}`,
+    url: `${SITE_URL}/shop?brand=${encodeURIComponent(b.slug)}`,
     lastModified: new Date(b.updatedAt),
     changeFrequency: 'monthly',
     priority: 0.6,
