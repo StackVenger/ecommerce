@@ -5,6 +5,24 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreatePageDto } from './dto/create-page.dto';
 import { UpdatePageDto } from './dto/update-page.dto';
 
+/**
+ * Only columns the pages table has. The admin form also sends fields such as
+ * metaTitleBn and template, which have no column and made Prisma throw.
+ */
+function toPageData(dto: UpdatePageDto) {
+  return {
+    title: dto.title,
+    titleBn: dto.titleBn,
+    slug: dto.slug,
+    content: dto.content,
+    contentBn: dto.contentBn,
+    metaTitle: dto.metaTitle,
+    metaDescription: dto.metaDescription,
+    featuredImage: dto.featuredImage,
+    status: dto.status,
+  };
+}
+
 @Injectable()
 export class PagesService {
   constructor(
@@ -36,7 +54,10 @@ export class PagesService {
 
     const page = await this.prisma.page.create({
       data: {
-        ...dto,
+        ...toPageData(dto),
+        title: dto.title,
+        slug: dto.slug,
+        content: dto.content ?? '',
         authorId: userId,
       },
     });
@@ -57,7 +78,7 @@ export class PagesService {
     }
 
     if (status) {
-      where.status = status;
+      where.status = status.toUpperCase();
     }
 
     const [pages, total] = await Promise.all([
@@ -131,7 +152,7 @@ export class PagesService {
 
     const updated = await this.prisma.page.update({
       where: { id },
-      data: dto,
+      data: toPageData(dto),
     });
     // Invalidate both old and new slug in case the slug itself changed.
     this.invalidatePage(page.slug);

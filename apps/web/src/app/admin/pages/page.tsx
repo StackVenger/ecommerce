@@ -12,7 +12,7 @@ interface CMSPage {
   title: string;
   titleBn: string;
   slug: string;
-  status: 'draft' | 'published' | 'archived';
+  status: 'DRAFT' | 'PUBLISHED';
   author: string;
   updatedAt: string;
   createdAt: string;
@@ -68,11 +68,11 @@ export default function AdminPagesPage() {
   };
 
   const handleTogglePublish = async (page: CMSPage) => {
-    const newStatus = page.status === 'published' ? 'draft' : 'published';
+    const newStatus = page.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
     try {
       await apiClient.patch(`/admin/pages/${page.id}`, { status: newStatus });
       setPages((prev) => prev.map((p) => (p.id === page.id ? { ...p, status: newStatus } : p)));
-      toast.success(newStatus === 'published' ? 'Page published' : 'Page unpublished');
+      toast.success(newStatus === 'PUBLISHED' ? 'Page published' : 'Page unpublished');
     } catch (error) {
       console.error('Status toggle error:', error);
       toast.error(getApiErrorMessage(error, 'Failed to update page status'));
@@ -122,9 +122,8 @@ export default function AdminPagesPage() {
             className="field-input w-auto py-2.5"
           >
             <option value="">All Status</option>
-            <option value="published">Published</option>
-            <option value="draft">Draft</option>
-            <option value="archived">Archived</option>
+            <option value="PUBLISHED">Published</option>
+            <option value="DRAFT">Draft</option>
           </select>
         </div>
       </div>
@@ -177,14 +176,14 @@ export default function AdminPagesPage() {
                   <td className="px-6 py-4">
                     <span
                       className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                        page.status === 'published'
+                        page.status === 'PUBLISHED'
                           ? 'bg-emerald-50 text-emerald-600'
-                          : page.status === 'draft'
+                          : page.status === 'DRAFT'
                             ? 'bg-amber-50 text-amber-600'
                             : 'bg-gray-100 text-gray-600'
                       }`}
                     >
-                      {page.status}
+                      {page.status === 'PUBLISHED' ? 'Published' : 'Draft'}
                     </span>
                   </td>
                   <td className="px-6 py-4 text-sm text-gray-600">{page.author}</td>
@@ -202,7 +201,7 @@ export default function AdminPagesPage() {
                       onClick={() => handleTogglePublish(page)}
                       className="text-sm text-gray-600 hover:text-gray-800"
                     >
-                      {page.status === 'published' ? 'Unpublish' : 'Publish'}
+                      {page.status === 'PUBLISHED' ? 'Unpublish' : 'Publish'}
                     </button>
                     <button
                       onClick={() => handleDelete(page.id)}

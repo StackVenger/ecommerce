@@ -1,9 +1,10 @@
+import { Transform } from 'class-transformer';
 import { IsString, IsOptional, IsEnum, IsNotEmpty } from 'class-validator';
 
+/** Matches the database enum. Lowercase input is accepted and upper-cased. */
 export enum PageStatus {
-  DRAFT = 'draft',
-  PUBLISHED = 'published',
-  ARCHIVED = 'archived',
+  DRAFT = 'DRAFT',
+  PUBLISHED = 'PUBLISHED',
 }
 
 export class CreatePageDto {
@@ -43,9 +44,10 @@ export class CreatePageDto {
   @IsOptional()
   metaDescriptionBn?: string;
 
+  @Transform(({ value }) => (typeof value === 'string' ? value.toUpperCase() : value))
   @IsEnum(PageStatus)
   @IsOptional()
-  status?: PageStatus = PageStatus.DRAFT;
+  status?: PageStatus;
 
   @IsString()
   @IsOptional()

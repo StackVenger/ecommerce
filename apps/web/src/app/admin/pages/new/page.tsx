@@ -22,7 +22,7 @@ export default function AdminNewPagePage() {
     metaTitleBn: '',
     metaDescription: '',
     metaDescriptionBn: '',
-    status: 'draft' as 'draft' | 'published',
+    status: 'DRAFT' as 'DRAFT' | 'PUBLISHED',
     featuredImage: '',
     template: 'default',
   });
@@ -219,8 +219,8 @@ export default function AdminNewPagePage() {
                   }
                   className="field-input w-full"
                 >
-                  <option value="draft">Draft</option>
-                  <option value="published">Published</option>
+                  <option value="DRAFT">Draft</option>
+                  <option value="PUBLISHED">Published</option>
                 </select>
               </div>
               <div>
