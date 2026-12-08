@@ -1,12 +1,14 @@
 import { Body, Controller, Delete, Get, Param, Put, UseGuards } from '@nestjs/common';
 
 import { SettingsGroup, SettingsService } from './settings.service';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { AuditLog } from '../common/audit/audit-log.decorator';
 
 @Controller('admin/settings')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('ADMIN', 'SUPER_ADMIN')
 export class SettingsController {
   constructor(private readonly settings: SettingsService) {}
 

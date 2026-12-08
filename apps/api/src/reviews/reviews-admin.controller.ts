@@ -10,17 +10,19 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import {
   AdminReviewQueryDto,
   AdminReviewResponseDto,
   ModerateReviewDto,
 } from './dto/moderate-review.dto';
 import { ReviewsAdminService } from './reviews-admin.service';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
 
 @Controller('admin/reviews')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('ADMIN', 'SUPER_ADMIN')
 export class ReviewsAdminController {
   constructor(private readonly adminService: ReviewsAdminService) {}
 
