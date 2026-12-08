@@ -24,7 +24,7 @@ export default function AdminEditPagePage() {
     metaTitleBn: '',
     metaDescription: '',
     metaDescriptionBn: '',
-    status: 'draft' as 'draft' | 'published' | 'archived',
+    status: 'DRAFT' as 'DRAFT' | 'PUBLISHED',
     featuredImage: '',
     template: 'default',
   });
@@ -44,7 +44,7 @@ export default function AdminEditPagePage() {
           metaTitleBn: data.metaTitleBn || '',
           metaDescription: data.metaDescription || '',
           metaDescriptionBn: data.metaDescriptionBn || '',
-          status: data.status || 'draft',
+          status: data.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
           featuredImage: data.featuredImage || '',
           template: data.template || 'default',
         });
@@ -249,9 +249,8 @@ export default function AdminEditPagePage() {
                   }
                   className="field-input w-full"
                 >
-                  <option value="draft">Draft</option>
-                  <option value="published">Published</option>
-                  <option value="archived">Archived</option>
+                  <option value="DRAFT">Draft</option>
+                  <option value="PUBLISHED">Published</option>
                 </select>
               </div>
               <div>
