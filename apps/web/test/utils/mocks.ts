@@ -1,7 +1,10 @@
 import { rest } from 'msw';
 import { setupServer } from 'msw/node';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+// Mirror src/lib/api/client.ts: the client appends /api/v1 to
+// NEXT_PUBLIC_API_URL, so handlers must listen on the same prefix.
+const API_ORIGIN = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const API_BASE = API_ORIGIN.endsWith('/api/v1') ? API_ORIGIN : `${API_ORIGIN}/api/v1`;
 
 // Mock API handlers
 export const handlers = [
@@ -21,7 +24,9 @@ export const handlers = [
 
   rest.get(`${API_BASE}/auth/me`, (req, res, ctx) => {
     const authHeader = req.headers.get('Authorization');
-    if (!authHeader) return res(ctx.status(401));
+    if (!authHeader) {
+      return res(ctx.status(401));
+    }
     return res(
       ctx.json({ id: '1', email: 'test@example.com', name: 'Test User', role: 'CUSTOMER' }),
     );

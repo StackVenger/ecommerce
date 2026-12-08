@@ -1,9 +1,8 @@
 import '@testing-library/jest-dom';
 import { server } from './test/utils/mocks';
 
-// Set test environment variables
-process.env.NEXT_PUBLIC_API_URL = 'http://localhost:4000/api';
-process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000';
+// Env vars live in jest.env.ts (setupFiles) so they are set before the
+// imports above are evaluated.
 
 // Start MSW server
 beforeAll(() => server.listen({ onUnhandledRequest: 'warn' }));

@@ -1,10 +1,12 @@
-import nextJest from 'next/jest';
+// next/jest has no "exports" map, so Node's ESM loader needs the .js path.
+import nextJest from 'next/jest.js';
 
 const createJestConfig = nextJest({ dir: './' });
 
 const config = {
   displayName: 'web',
   testEnvironment: 'jsdom',
+  setupFiles: ['<rootDir>/jest.env.ts'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
   testMatch: ['<rootDir>/src/**/*.test.{ts,tsx}', '<rootDir>/test/**/*.test.{ts,tsx}'],
   moduleNameMapper: {
