@@ -1,0 +1,53 @@
+import { BadRequestException } from '@nestjs/common';
+
+import { calculateCouponDiscount } from '../coupon-discount';
+import { CouponsService } from '../coupons.service';
+
+/** A 150% coupon used to be accepted and bring the items total to ৳0. */
+describe('coupon discount rules', () => {
+  it('caps a percentage at 100% and never exceeds the amount', () => {
+    expect(calculateCouponDiscount({ type: 'PERCENTAGE', value: 150 }, 2450)).toBe(2450);
+    expect(calculateCouponDiscount({ type: 'FIXED_AMOUNT', value: 5000 }, 2450)).toBe(2450);
+  });
+
+  it('applies a positive maximum discount and ignores a 0 maximum', () => {
+    expect(calculateCouponDiscount({ type: 'PERCENTAGE', value: 10, maxDiscount: 300 }, 7350)).toBe(
+      300,
+    );
+    expect(calculateCouponDiscount({ type: 'PERCENTAGE', value: 10, maxDiscount: 0 }, 7350)).toBe(
+      735,
+    );
+    expect(
+      calculateCouponDiscount({ type: 'PERCENTAGE', value: 10, maxDiscount: null }, 7350),
+    ).toBe(735);
+  });
+
+  it('gives a fixed discount as is', () => {
+    expect(calculateCouponDiscount({ type: 'FIXED_AMOUNT', value: '300' }, 2450)).toBe(300);
+  });
+
+  it('refuses to create or update a percentage coupon above 100%', async () => {
+    const prisma = {
+      coupon: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'c1', type: 'PERCENTAGE', value: 10 }),
+        findFirst: jest.fn(),
+        create: jest.fn(),
+        update: jest.fn(),
+      },
+    };
+    const service = new CouponsService(prisma as any);
+    await expect(
+      service.create({
+        code: 'BAD',
+        discountType: 'PERCENTAGE',
+        discountValue: 150,
+        startDate: new Date().toISOString(),
+      } as any),
+    ).rejects.toThrow(BadRequestException);
+    await expect(service.update('c1', { discountValue: 101 } as any)).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(prisma.coupon.create).not.toHaveBeenCalled();
+    expect(prisma.coupon.update).not.toHaveBeenCalled();
+  });
+});

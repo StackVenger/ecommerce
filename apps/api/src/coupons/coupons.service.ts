@@ -6,9 +6,19 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 
+import { MAX_COUPON_PERCENT, calculateCouponDiscount } from './coupon-discount';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCouponDto } from './dto/create-coupon.dto';
 import { UpdateCouponDto } from './dto/update-coupon.dto';
+
+/** A percentage coupon must take off more than 0% and at most 100%. */
+function assertValidPercentage(type: string | undefined, value: number | undefined): void {
+  if (type === 'PERCENTAGE' && value !== undefined && (value <= 0 || value > MAX_COUPON_PERCENT)) {
+    throw new BadRequestException(
+      `A percentage discount must be between 1 and ${MAX_COUPON_PERCENT}`,
+    );
+  }
+}
 
 // ──────────────────────────────────────────────────────────
 // Service
@@ -78,6 +88,8 @@ export class CouponsService {
    * Create a new coupon.
    */
   async create(dto: CreateCouponDto) {
+    assertValidPercentage(dto.discountType, dto.discountValue);
+
     // Check for duplicate coupon code
     const existing = await this.prisma.coupon.findUnique({
       where: { code: dto.code.toUpperCase() },
@@ -176,7 +188,14 @@ export class CouponsService {
    * Update a coupon.
    */
   async update(id: string, dto: UpdateCouponDto) {
-    await this.findOne(id);
+    const current = await this.prisma.coupon.findUnique({ where: { id } });
+    if (!current) {
+      await this.findOne(id); // throws the usual 404
+    }
+    assertValidPercentage(
+      dto.discountType ?? current?.type,
+      dto.discountValue ?? Number(current?.value ?? 0),
+    );
 
     const data: Record<string, unknown> = {};
 
@@ -304,22 +323,7 @@ export class CouponsService {
     }
 
     // Calculate discount
-    let discount: number;
-    if (coupon.type === 'PERCENTAGE') {
-      discount = (orderAmount * coupon.value.toNumber()) / 100;
-      // Apply maximum discount cap only when admin set a positive value.
-      // `coupon.maxDiscount` is a Prisma Decimal (object → always truthy)
-      // and defaults to 0 in the schema, so a plain `if` would clamp to 0.
-      const maxCap = coupon.maxDiscount?.toNumber() ?? 0;
-      if (maxCap > 0) {
-        discount = Math.min(discount, maxCap);
-      }
-    } else {
-      discount = coupon.value.toNumber();
-    }
-
-    // Discount cannot exceed order amount
-    discount = Math.min(discount, orderAmount);
+    const discount = calculateCouponDiscount(coupon, orderAmount);
 
     return {
       coupon: {
