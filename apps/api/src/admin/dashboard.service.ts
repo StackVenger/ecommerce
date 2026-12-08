@@ -15,7 +15,10 @@ interface ResolvedRange {
 // ──────────────────────────────────────────────────────────
 
 export interface DashboardStats {
+  /** Value of orders placed in the range (excludes cancelled/refunded), paid or not. */
   totalRevenue: number;
+  /** Money actually received in the range: payments marked PAID, by paid date. */
+  paidRevenue: number;
   totalOrders: number;
   totalCustomers: number;
   totalProducts: number;
@@ -125,6 +128,7 @@ export class DashboardService {
       pendingOrders,
       processingOrders,
       lowStockProducts,
+      paidRevenue,
     ] = await Promise.all([
       this.prisma.order.aggregate({
         _sum: { totalAmount: true },
@@ -182,6 +186,10 @@ export class DashboardService {
           quantity: { lte: 10 },
         },
       }),
+      this.prisma.payment.aggregate({
+        _sum: { amount: true },
+        where: { status: 'PAID', paidAt: { gte: start, lte: end } },
+      }),
     ]);
 
     const currentRev = totalRevenue._sum.totalAmount?.toNumber() ?? 0;
@@ -189,6 +197,7 @@ export class DashboardService {
 
     return {
       totalRevenue: currentRev,
+      paidRevenue: paidRevenue._sum.amount?.toNumber() ?? 0,
       totalOrders,
       totalCustomers,
       totalProducts,

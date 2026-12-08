@@ -230,7 +230,7 @@ function RevenueHero({ stats, loading, className }: TileProps) {
       <div className="icon-tile mb-6 h-16 w-16 bg-orange-50 text-orange-500">
         <Wallet className="h-8 w-8" strokeWidth={2.25} />
       </div>
-      <p className="eyebrow mb-2">Total Revenue</p>
+      <p className="eyebrow mb-2">Order Value</p>
       {loading || !stats ? (
         <SkeletonBlock className="mb-4 h-12 w-48" />
       ) : (
@@ -240,11 +240,22 @@ function RevenueHero({ stats, loading, className }: TileProps) {
         {stats && <TrendPill value={stats.revenueGrowth} />}
         <span className="text-xs text-gray-500">vs previous period</span>
       </div>
-      <div className="mt-6 w-full max-w-[16rem] border border-gray-200 px-4 py-3">
-        <p className="eyebrow">Avg. order value</p>
-        <p className="mt-1 text-lg font-heading font-semibold tabular-nums text-gray-900">
-          {loading || !stats ? '—' : formatBDT(avgOrder)}
-        </p>
+      <p className="mt-2 text-xs text-gray-500">
+        Orders placed in the selected period, paid or unpaid
+      </p>
+      <div className="mt-6 grid w-full max-w-[22rem] grid-cols-2 gap-3">
+        <div className="border border-gray-200 px-4 py-3">
+          <p className="eyebrow">Paid</p>
+          <p className="mt-1 text-lg font-heading font-semibold tabular-nums text-gray-900">
+            {loading || !stats ? '—' : formatBDT(stats.paidRevenue ?? 0)}
+          </p>
+        </div>
+        <div className="border border-gray-200 px-4 py-3">
+          <p className="eyebrow">Avg. order</p>
+          <p className="mt-1 text-lg font-heading font-semibold tabular-nums text-gray-900">
+            {loading || !stats ? '—' : formatBDT(avgOrder)}
+          </p>
+        </div>
       </div>
     </div>
   );
@@ -263,7 +274,7 @@ function OrdersTile({ stats, loading, className }: TileProps) {
         <div className="icon-tile mb-6 h-14 w-14 bg-indigo-50 text-indigo-500">
           <ShoppingBag className="h-7 w-7" strokeWidth={2.25} />
         </div>
-        <p className="eyebrow mb-2">Total Orders</p>
+        <p className="eyebrow mb-2">Orders</p>
         {loading || !stats ? (
           <SkeletonBlock className="h-10 w-20" />
         ) : (
@@ -274,6 +285,7 @@ function OrdersTile({ stats, loading, className }: TileProps) {
             {stats.ordersGrowth >= 0 ? '↑' : '↓'} {Math.abs(stats.ordersGrowth).toFixed(1)}%
           </span>
         )}
+        <span className="mt-2 text-xs text-gray-500">In selected period</span>
       </div>
     </Link>
   );
@@ -299,6 +311,7 @@ function CustomersTile({ stats, loading, className }: TileProps) {
         </h2>
       )}
       <p className="eyebrow">New Customers</p>
+      <span className="mt-1 text-xs text-gray-500">In selected period</span>
       {stats && <TrendPill value={stats.customersGrowth} className="mt-3" />}
     </Link>
   );
