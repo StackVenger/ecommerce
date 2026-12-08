@@ -424,6 +424,11 @@ export class OrdersService {
       if (codError) {
         errors.push(codError);
       }
+    } else {
+      const methodError = await this.checkOnlinePaymentAllowed(dto.paymentMethod);
+      if (methodError) {
+        errors.push(methodError);
+      }
     }
 
     return {
@@ -450,6 +455,24 @@ export class OrdersService {
     }
     if (payment.max_cod_amount > 0 && total > payment.max_cod_amount) {
       return `Cash on Delivery is available for orders up to ৳${payment.max_cod_amount.toLocaleString('en-US')}. Please choose another payment method.`;
+    }
+    return null;
+  }
+
+  /**
+   * Online methods are only accepted when they can actually take the money:
+   * card needs Stripe switched on (PAYMENT.enable_stripe) and bKash has no
+   * gateway yet. Otherwise the order would be created and never be paid.
+   */
+  private async checkOnlinePaymentAllowed(method: PaymentMethod): Promise<string | null> {
+    if (method === PaymentMethod.CARD) {
+      const { payment } = await this.settingsService.getPublicSettings();
+      return payment.enable_stripe
+        ? null
+        : 'Card payment is not available right now. Please choose Cash on Delivery.';
+    }
+    if (method === PaymentMethod.BKASH) {
+      return 'bKash payment is not available yet. Please choose another payment method.';
     }
     return null;
   }

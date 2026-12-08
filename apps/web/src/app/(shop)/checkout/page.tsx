@@ -1146,21 +1146,32 @@ export default function CheckoutPage() {
     shippingMethods,
   ]);
 
+  // Card is only offered when Stripe is switched on (PAYMENT.enable_stripe);
+  // the API rejects card orders otherwise, as they could never be paid.
+  const cardBlockedReason = checkoutSettings.enableStripe
+    ? null
+    : 'Card payment is not available right now.';
+
   // Cash on Delivery follows the admin settings the API also enforces
   // (PAYMENT.enable_cod / PAYMENT.max_cod_amount; a max of 0 = no limit).
   const codBlockedReason = !checkoutSettings.enableCod
     ? 'Cash on Delivery is not available right now.'
     : checkoutSettings.maxCodAmount > 0 && orderSummary.total > checkoutSettings.maxCodAmount
-      ? `Cash on Delivery is available for orders up to ${formatPrice(checkoutSettings.maxCodAmount)}. Your total is ${formatPrice(orderSummary.total)} — please pay by card.`
+      ? `Cash on Delivery is available for orders up to ${formatPrice(checkoutSettings.maxCodAmount)}. Your total is ${formatPrice(orderSummary.total)}${
+          cardBlockedReason ? '. Please contact us to place this order.' : ' — please pay by card.'
+        }`
       : null;
 
-  // If the total grows past the COD limit after COD was picked (e.g. a
-  // pricier shipping option), drop the selection rather than keep it.
+  // Drop a selection that is no longer allowed (e.g. the total grew past the
+  // COD limit after a pricier shipping option was picked).
   useEffect(() => {
-    if (codBlockedReason && checkoutData.paymentMethod === 'COD') {
+    if (
+      (codBlockedReason && checkoutData.paymentMethod === 'COD') ||
+      (cardBlockedReason && checkoutData.paymentMethod === 'CARD')
+    ) {
       setCheckoutData((prev) => ({ ...prev, paymentMethod: null }));
     }
-  }, [codBlockedReason, checkoutData.paymentMethod]);
+  }, [codBlockedReason, cardBlockedReason, checkoutData.paymentMethod]);
 
   // Validation for each step (Bangladeshi perspective)
 
@@ -1719,8 +1730,13 @@ export default function CheckoutPage() {
 
             <div className="space-y-3">
               {PAYMENT_OPTIONS.map((baseOption) => {
-                const codBlocked = baseOption.id === 'COD' && Boolean(codBlockedReason);
-                const option = codBlocked
+                const blockedReason =
+                  baseOption.id === 'COD'
+                    ? codBlockedReason
+                    : baseOption.id === 'CARD'
+                      ? cardBlockedReason
+                      : null;
+                const option = blockedReason
                   ? { ...baseOption, disabled: true, badge: 'Not available' }
                   : baseOption;
                 return (
@@ -1768,9 +1784,9 @@ export default function CheckoutPage() {
                           )}
                         </div>
                         <p className="mt-1 text-xs font-bold text-gray-500">{option.description}</p>
-                        {codBlocked && (
+                        {blockedReason && (
                           <p className="mt-1 text-[13px] font-medium text-amber-700">
-                            {codBlockedReason}
+                            {blockedReason}
                           </p>
                         )}
                       </div>

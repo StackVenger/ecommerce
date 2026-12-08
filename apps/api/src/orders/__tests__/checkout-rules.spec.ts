@@ -5,13 +5,16 @@ import { ShippingService } from '../shipping.service';
 /**
  * Checkout business rules that the storefront promises customers:
  * - Cash on Delivery is capped at the admin-configured max_cod_amount.
+ * - Card is only accepted while Stripe is enabled; bKash is not accepted yet.
  * - Shipping zone follows the delivery district, not the division.
  * - Guests must leave a name and a valid Bangladeshi mobile number.
  */
 describe('OrdersService.validateCheckout — checkout rules', () => {
-  const publicSettings = (payment: Partial<{ enable_cod: boolean; max_cod_amount: number }>) => ({
+  const publicSettings = (
+    payment: Partial<{ enable_cod: boolean; enable_stripe: boolean; max_cod_amount: number }>,
+  ) => ({
     shipping: { free_shipping_threshold: 2000, enable_free_shipping: true },
-    payment: { enable_cod: true, max_cod_amount: 10000, ...payment },
+    payment: { enable_cod: true, enable_stripe: false, max_cod_amount: 10000, ...payment },
   });
 
   function build(price: number, payment = {}) {
@@ -76,14 +79,36 @@ describe('OrdersService.validateCheckout — checkout rules', () => {
     expect(result.valid).toBe(true);
   });
 
-  it('allows card payment above the COD limit', async () => {
-    const { service } = build(13500);
+  it('allows card payment above the COD limit when Stripe is enabled', async () => {
+    const { service } = build(13500, { enable_stripe: true });
     const result = await service.validateCheckout(
       guestDto({ paymentMethod: PaymentMethod.CARD }),
       undefined,
       'sess',
     );
     expect(result.valid).toBe(true);
+  });
+
+  it('rejects card payment while Stripe is disabled (the order could never be paid)', async () => {
+    const { service } = build(3000, { enable_stripe: false });
+    const result = await service.validateCheckout(
+      guestDto({ paymentMethod: PaymentMethod.CARD }),
+      undefined,
+      'sess',
+    );
+    expect(result.valid).toBe(false);
+    expect(result.errors.join(' ')).toMatch(/Card payment is not available/);
+  });
+
+  it('rejects bKash, which has no payment gateway yet', async () => {
+    const { service } = build(3000, { enable_stripe: true });
+    const result = await service.validateCheckout(
+      guestDto({ paymentMethod: PaymentMethod.BKASH }),
+      undefined,
+      'sess',
+    );
+    expect(result.valid).toBe(false);
+    expect(result.errors.join(' ')).toMatch(/bKash/);
   });
 
   it('rejects Cash on Delivery when COD is disabled', async () => {
