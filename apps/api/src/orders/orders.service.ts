@@ -1,4 +1,10 @@
-import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '@prisma/client';
@@ -106,6 +112,17 @@ const ADMIN_CANCELLABLE_STATUSES = [
 /** Bangladeshi mobile number, optionally prefixed with 88 / +88. */
 const BD_MOBILE_REGEX = /^(?:\+?88)?01[3-9]\d{8}$/;
 
+const MAX_ORDER_NUMBER_ATTEMPTS = 10;
+
+/** True when an insert failed because another order already took this order number. */
+export function isOrderNumberConflict(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002' &&
+    String((error.meta as { target?: unknown } | undefined)?.target ?? '').includes('orderNumber')
+  );
+}
+
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
@@ -195,7 +212,12 @@ export class OrdersService {
 
   // ─── Order Number Generator ─────────────────────────────────────────────────
 
-  async generateOrderNumber(): Promise<string> {
+  /**
+   * Next order number for today: ORD-YYYYMMDD-NNNN. Based on today's order
+   * count, so two checkouts at the same moment can get the same number; the
+   * unique index rejects the second and createOrder retries with `offset`.
+   */
+  async generateOrderNumber(offset = 0): Promise<string> {
     const now = new Date();
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -215,7 +237,7 @@ export class OrdersService {
       },
     });
 
-    const sequence = String(todayCount + 1).padStart(4, '0');
+    const sequence = String(todayCount + 1 + offset).padStart(4, '0');
     const orderNumber = `ORD-${dateStr}-${sequence}`;
 
     this.logger.debug(`Generated order number: ${orderNumber}`);
@@ -547,125 +569,148 @@ export class OrdersService {
       }
     }
 
-    const orderNumber = await this.generateOrderNumber();
+    let orderNumber = '';
+    let order!: Awaited<ReturnType<typeof createInTransaction>>;
 
-    const order = await this.prisma.$transaction(async (tx) => {
-      const touchedProductIds = await this.commitOrderStock(
-        tx,
-        cart.items.map((item) => ({
-          productId: item.productId,
-          variantId: item.variantId,
-          quantity: item.quantity,
-          productName: item.product.name,
-        })),
-      );
+    const createInTransaction = (number: string) =>
+      this.prisma.$transaction(async (tx) => {
+        // Claim the cart before anything else. A second submit of the same cart
+        // waits on these row locks, then finds nothing left to claim.
+        const claimed = await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+        if (claimed.count === 0) {
+          throw new ConflictException(
+            'This order has already been placed. Please check your orders before trying again.',
+          );
+        }
 
-      // Stock dropped — recompute Product.status so the storefront stops
-      // listing products that just hit zero (auto-flip to OUT_OF_STOCK).
-      for (const productId of touchedProductIds) {
-        await recomputeProductStatus(tx, productId);
-      }
+        const touchedProductIds = await this.commitOrderStock(
+          tx,
+          cart.items.map((item) => ({
+            productId: item.productId,
+            variantId: item.variantId,
+            quantity: item.quantity,
+            productName: item.product.name,
+          })),
+        );
 
-      const createdOrder = await tx.order.create({
-        data: {
-          orderNumber,
-          userId: userId || null,
-          status: 'PENDING',
-          // Stock was just decremented above — record it so the confirmation
-          // safety-net doesn't double-decrement, and so cancellation knows
-          // there's stock to restore.
-          stockCommitted: true,
-          subtotal: validation.subtotal,
-          discountAmount: validation.discount,
-          shippingCost: validation.shippingCost,
-          taxAmount: 0,
-          totalAmount: validation.total,
-          couponCode: dto.couponCode?.toUpperCase() || null,
-          shippingAddressId: address.id,
-          // Guest contact info
-          guestEmail: isGuest ? dto.guestEmail : null,
-          guestPhone: isGuest ? dto.guestPhone : null,
-          guestFullName: isGuest ? dto.guestFullName : null,
-          items: {
-            create: cart.items.map((item) => ({
-              productId: item.productId,
-              variantId: item.variantId || null,
-              productName: item.product.name,
-              productSlug: item.product.slug,
-              sku: item.product.sku,
-              unitPrice: Number(item.product.price),
-              quantity: item.quantity,
-              totalPrice: Number(item.product.price) * item.quantity,
-              productImage: item.product.images?.[0]?.url || null,
-            })),
+        // Stock dropped — recompute Product.status so the storefront stops
+        // listing products that just hit zero (auto-flip to OUT_OF_STOCK).
+        for (const productId of touchedProductIds) {
+          await recomputeProductStatus(tx, productId);
+        }
+
+        const createdOrder = await tx.order.create({
+          data: {
+            orderNumber: number,
+            userId: userId || null,
+            status: 'PENDING',
+            // Stock was just decremented above — record it so the confirmation
+            // safety-net doesn't double-decrement, and so cancellation knows
+            // there's stock to restore.
+            stockCommitted: true,
+            subtotal: validation.subtotal,
+            discountAmount: validation.discount,
+            shippingCost: validation.shippingCost,
+            taxAmount: 0,
+            totalAmount: validation.total,
+            couponCode: dto.couponCode?.toUpperCase() || null,
+            shippingAddressId: address.id,
+            // Guest contact info
+            guestEmail: isGuest ? dto.guestEmail : null,
+            guestPhone: isGuest ? dto.guestPhone : null,
+            guestFullName: isGuest ? dto.guestFullName : null,
+            items: {
+              create: cart.items.map((item) => ({
+                productId: item.productId,
+                variantId: item.variantId || null,
+                productName: item.product.name,
+                productSlug: item.product.slug,
+                sku: item.product.sku,
+                unitPrice: Number(item.product.price),
+                quantity: item.quantity,
+                totalPrice: Number(item.product.price) * item.quantity,
+                productImage: item.product.images?.[0]?.url || null,
+              })),
+            },
           },
-        },
-        include: {
-          items: true,
-        },
-      });
-
-      // Persist a Payment row so admin views can read a real
-      // method/status pair instead of falling back to 'PENDING' / ''.
-      await tx.payment.create({
-        data: {
-          orderId: createdOrder.id,
-          method: this.mapPaymentMethod(dto.paymentMethod),
-          status: 'PENDING',
-          amount: validation.total,
-        },
-      });
-
-      // Persist OrderShipping so the admin has a row to attach tracking /
-      // carrier info to once the parcel is dispatched. The shippingMethodId
-      // FK is nullable because runtime checkout uses hardcoded codes
-      // ('standard', 'express') that may not map to a shipping_methods
-      // row — we keep the code in methodCode for display.
-      if (dto.shippingMethodId) {
-        const dbMethod = await tx.shippingMethod.findFirst({
-          where: { id: dto.shippingMethodId },
-          select: { id: true },
+          include: {
+            items: true,
+          },
         });
-        await tx.orderShipping.create({
+
+        // Persist a Payment row so admin views can read a real
+        // method/status pair instead of falling back to 'PENDING' / ''.
+        await tx.payment.create({
           data: {
             orderId: createdOrder.id,
-            shippingMethodId: dbMethod?.id,
-            methodCode: dto.shippingMethodId,
-            cost: validation.shippingCost,
+            method: this.mapPaymentMethod(dto.paymentMethod),
+            status: 'PENDING',
+            amount: validation.total,
           },
         });
-      }
 
-      await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
-      await tx.cart.update({
-        where: { id: cart.id },
-        data: { couponCode: null, discount: 0 },
-      });
+        // Persist OrderShipping so the admin has a row to attach tracking /
+        // carrier info to once the parcel is dispatched. The shippingMethodId
+        // FK is nullable because runtime checkout uses hardcoded codes
+        // ('standard', 'express') that may not map to a shipping_methods
+        // row — we keep the code in methodCode for display.
+        if (dto.shippingMethodId) {
+          const dbMethod = await tx.shippingMethod.findFirst({
+            where: { id: dto.shippingMethodId },
+            select: { id: true },
+          });
+          await tx.orderShipping.create({
+            data: {
+              orderId: createdOrder.id,
+              shippingMethodId: dbMethod?.id,
+              methodCode: dto.shippingMethodId,
+              cost: validation.shippingCost,
+            },
+          });
+        }
 
-      if (dto.couponCode) {
-        // Atomic limit-check + increment: the SQL predicate combines the
-        // check with the update so two concurrent orders can't both pass a
-        // usageLimit boundary. Prisma's typed updateMany can't compare
-        // column-to-column, so drop to $executeRaw. `result` is the number
-        // of rows updated — 0 means the coupon hit its limit between
-        // validation and commit.
-        const code = dto.couponCode.toUpperCase();
-        const result = await tx.$executeRaw`
+        await tx.cart.update({
+          where: { id: cart.id },
+          data: { couponCode: null, discount: 0 },
+        });
+
+        if (dto.couponCode) {
+          // Atomic limit-check + increment: the SQL predicate combines the
+          // check with the update so two concurrent orders can't both pass a
+          // usageLimit boundary. Prisma's typed updateMany can't compare
+          // column-to-column, so drop to $executeRaw. `result` is the number
+          // of rows updated — 0 means the coupon hit its limit between
+          // validation and commit.
+          const code = dto.couponCode.toUpperCase();
+          const result = await tx.$executeRaw`
           UPDATE "coupons"
           SET "usageCount" = "usageCount" + 1
           WHERE "code" = ${code}
             AND "isActive" = true
             AND ("usageLimit" IS NULL OR "usageCount" < "usageLimit")
         `;
-        if (result === 0) {
-          throw new BadRequestException(
-            'Coupon usage limit was reached while placing your order. Please remove the coupon and try again.',
-          );
+          if (result === 0) {
+            throw new BadRequestException(
+              'Coupon usage limit was reached while placing your order. Please remove the coupon and try again.',
+            );
+          }
         }
-      }
 
-      return createdOrder;
-    });
+        return createdOrder;
+      });
+
+    for (let attempt = 0; ; attempt++) {
+      orderNumber = await this.generateOrderNumber(attempt);
+      try {
+        order = await createInTransaction(orderNumber);
+        break;
+      } catch (error) {
+        if (!isOrderNumberConflict(error) || attempt >= MAX_ORDER_NUMBER_ATTEMPTS - 1) {
+          throw error;
+        }
+        this.logger.warn(`Order number ${orderNumber} was taken; retrying`);
+      }
+    }
 
     this.logger.log(
       `Order ${orderNumber} created for ${isGuest ? `guest (${dto.guestEmail})` : `user ${userId}`} — ${cart.items.length} items, total ৳${validation.total}`,
