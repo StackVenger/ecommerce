@@ -36,6 +36,22 @@ const SORT_OPTIONS = [
   { value: 'popular', label: 'Most Popular' },
 ];
 
+/** UI sort keys → the API's sortBy / sortOrder (ProductFilterDto). */
+const SORT_PARAMS: Record<string, { sortBy: string; sortOrder: 'asc' | 'desc' }> = {
+  newest: { sortBy: 'createdAt', sortOrder: 'desc' },
+  price_asc: { sortBy: 'price', sortOrder: 'asc' },
+  price_desc: { sortBy: 'price', sortOrder: 'desc' },
+  rating: { sortBy: 'averageRating', sortOrder: 'desc' },
+  popular: { sortBy: 'viewCount', sortOrder: 'desc' },
+};
+
+interface ProductsMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 export default function ShopPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [pagination, setPagination] = useState<Pagination | null>(null);
@@ -49,10 +65,17 @@ export default function ShopPage() {
       const params = new URLSearchParams();
       params.set('page', String(page));
       params.set('limit', '24');
-      params.set('sortBy', sortBy);
+      const sort = SORT_PARAMS[sortBy] ?? SORT_PARAMS.newest!;
+      params.set('sortBy', sort.sortBy);
+      params.set('sortOrder', sort.sortOrder);
       const { data } = await apiClient.get(`/products?${params}`);
       setProducts(data.data?.products ?? data.data ?? []);
-      setPagination(data.data?.pagination ?? data.pagination ?? null);
+      const meta: ProductsMeta | undefined = data.meta;
+      setPagination(
+        meta
+          ? { total: meta.total, page: meta.page, limit: meta.limit, pages: meta.totalPages }
+          : (data.data?.pagination ?? data.pagination ?? null),
+      );
     } catch {
       // handle error
     } finally {
