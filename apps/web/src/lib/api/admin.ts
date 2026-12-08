@@ -5,7 +5,10 @@ import { apiClient } from './client';
 // ──────────────────────────────────────────────────────────
 
 export interface DashboardStats {
+  /** Value of orders placed in the selected range, paid or not. */
   totalRevenue: number;
+  /** Payments received in the selected range. */
+  paidRevenue?: number;
   totalOrders: number;
   totalCustomers: number;
   totalProducts: number;
