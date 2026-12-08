@@ -2247,8 +2247,8 @@ async function seedPages() {
       title: 'About Us',
       titleBn: 'আমাদের সম্পর্কে',
       slug: 'about-us',
-      content: `<h1>About ShopBD</h1>
-<p>ShopBD is Bangladesh's leading e-commerce platform, connecting millions of buyers with trusted sellers across the country. Founded with a mission to make quality products accessible to every Bangladeshi household, we offer an extensive range of products from electronics and fashion to groceries and home essentials.</p>
+      content: `<h1>About Veyborn</h1>
+<p>Veyborn is Bangladesh's leading e-commerce platform, connecting millions of buyers with trusted sellers across the country. Founded with a mission to make quality products accessible to every Bangladeshi household, we offer an extensive range of products from electronics and fashion to groceries and home essentials.</p>
 <h2>Our Mission</h2>
 <p>To empower Bangladeshi consumers and businesses by providing a reliable, affordable, and convenient online shopping experience with support for both Bengali and English.</p>
 <h2>Why Choose Us?</h2>
@@ -2260,13 +2260,13 @@ async function seedPages() {
   <li>Bilingual support in Bengali and English</li>
   <li>Easy returns within 7 days</li>
 </ul>`,
-      contentBn: `<h1>শপবিডি সম্পর্কে</h1>
-<p>শপবিডি বাংলাদেশের শীর্ষস্থানীয় ই-কমার্স প্ল্যাটফর্ম। লক্ষ লক্ষ ক্রেতাকে বিশ্বস্ত বিক্রেতাদের সাথে সংযুক্ত করে সারাদেশে মানসম্মত পণ্য সহজলভ্য করাই আমাদের লক্ষ্য।</p>`,
+      contentBn: `<h1>ভেইবর্ন সম্পর্কে</h1>
+<p>ভেইবর্ন বাংলাদেশের শীর্ষস্থানীয় ই-কমার্স প্ল্যাটফর্ম। লক্ষ লক্ষ ক্রেতাকে বিশ্বস্ত বিক্রেতাদের সাথে সংযুক্ত করে সারাদেশে মানসম্মত পণ্য সহজলভ্য করাই আমাদের লক্ষ্য।</p>`,
       excerpt: "Bangladesh's leading e-commerce platform for quality products at the best prices.",
       status: 'PUBLISHED' as const,
-      metaTitle: 'About ShopBD | Trusted E-commerce in Bangladesh',
+      metaTitle: 'About Veyborn | Trusted E-commerce in Bangladesh',
       metaDescription:
-        "Learn about ShopBD — Bangladesh's leading e-commerce platform offering authentic products with fast delivery and bilingual support.",
+        "Learn about Veyborn — Bangladesh's leading e-commerce platform offering authentic products with fast delivery and bilingual support.",
     },
     {
       title: 'Contact Us',
@@ -2276,12 +2276,12 @@ async function seedPages() {
 <p>We'd love to hear from you! Reach out to our customer support team for any queries, feedback, or assistance.</p>
 <h2>Customer Support</h2>
 <ul>
-  <li><strong>Phone:</strong> +880-2-1234-5678 (9 AM - 10 PM, Saturday - Thursday)</li>
-  <li><strong>Email:</strong> support@shopbd.com</li>
+  <li><strong>Phone:</strong> +880-1700-000000 (9 AM - 10 PM, Saturday - Thursday)</li>
+  <li><strong>Email:</strong> support@veyborn.com</li>
   <li><strong>WhatsApp:</strong> +880-1700-000-000</li>
 </ul>
 <h2>Office Address</h2>
-<p>ShopBD Technologies Ltd.<br>
+<p>Veyborn<br>
 Level 12, Rangs Babylon Tower<br>
 246 Bir Uttam Mir Shawkat Road<br>
 Tejgaon, Dhaka 1208, Bangladesh</p>
@@ -2289,11 +2289,11 @@ Tejgaon, Dhaka 1208, Bangladesh</p>
 <p>Saturday — Thursday: 9:00 AM — 6:00 PM<br>Friday: Closed</p>`,
       contentBn: `<h1>যোগাযোগ করুন</h1>
 <p>আমরা আপনার কাছ থেকে শুনতে চাই! যেকোনো প্রশ্ন, মতামত বা সহায়তার জন্য আমাদের কাস্টমার সাপোর্ট টিমের সাথে যোগাযোগ করুন।</p>`,
-      excerpt: 'Get in touch with ShopBD customer support team.',
+      excerpt: 'Get in touch with Veyborn customer support team.',
       status: 'PUBLISHED' as const,
-      metaTitle: 'Contact Us | ShopBD Customer Support',
+      metaTitle: 'Contact Us | Veyborn Customer Support',
       metaDescription:
-        'Contact ShopBD customer support via phone, email, or WhatsApp. We are here to help with your orders and queries.',
+        'Contact Veyborn customer support via phone, email, or WhatsApp. We are here to help with your orders and queries.',
     },
     {
       title: 'Privacy Policy',
@@ -2301,7 +2301,7 @@ Tejgaon, Dhaka 1208, Bangladesh</p>
       slug: 'privacy-policy',
       content: `<h1>Privacy Policy</h1>
 <p>Last updated: December 15, 2025</p>
-<p>ShopBD Technologies Ltd. ("we", "our", or "us") is committed to protecting your personal information and your right to privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit our website or use our services.</p>
+<p>Veyborn ("we", "our", or "us") is committed to protecting your personal information and your right to privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit our website or use our services.</p>
 <h2>1. Information We Collect</h2>
 <p>We collect personal information that you voluntarily provide when you register, place an order, subscribe to our newsletter, or contact us. This includes: name, email address, phone number, shipping and billing addresses, payment information, and order history.</p>
 <h2>2. How We Use Your Information</h2>
@@ -2311,12 +2311,12 @@ Tejgaon, Dhaka 1208, Bangladesh</p>
 <h2>4. Third-Party Sharing</h2>
 <p>We do not sell your personal data. We share information only with: payment processors (bKash, Nagad, Stripe), delivery partners, and as required by Bangladeshi law.</p>
 <h2>5. Your Rights</h2>
-<p>You may request access to, correction of, or deletion of your personal data by contacting us at privacy@shopbd.com.</p>`,
+<p>You may request access to, correction of, or deletion of your personal data by contacting us at privacy@veyborn.com.</p>`,
       excerpt: 'How we collect, use, and protect your personal information.',
       status: 'PUBLISHED' as const,
-      metaTitle: 'Privacy Policy | ShopBD',
+      metaTitle: 'Privacy Policy | Veyborn',
       metaDescription:
-        'Read the ShopBD Privacy Policy to understand how we collect, use, and protect your personal information.',
+        'Read the Veyborn Privacy Policy to understand how we collect, use, and protect your personal information.',
     },
     {
       title: 'Terms & Conditions',
@@ -2324,7 +2324,7 @@ Tejgaon, Dhaka 1208, Bangladesh</p>
       slug: 'terms-conditions',
       content: `<h1>Terms & Conditions</h1>
 <p>Last updated: December 15, 2025</p>
-<p>Welcome to ShopBD. By accessing and using our website and services, you agree to be bound by these Terms & Conditions. Please read them carefully.</p>
+<p>Welcome to Veyborn. By accessing and using our website and services, you agree to be bound by these Terms & Conditions. Please read them carefully.</p>
 <h2>1. Account Registration</h2>
 <p>You must provide accurate and complete information when creating an account. You are responsible for maintaining the confidentiality of your credentials and for all activities under your account.</p>
 <h2>2. Orders & Payments</h2>
@@ -2334,11 +2334,11 @@ Tejgaon, Dhaka 1208, Bangladesh</p>
 <h2>4. Returns & Refunds</h2>
 <p>Products may be returned within 7 days of delivery if they are unused, in original packaging, and accompanied by the invoice. Refunds will be processed within 5-7 business days.</p>
 <h2>5. Limitation of Liability</h2>
-<p>ShopBD shall not be liable for any indirect, incidental, or consequential damages arising from the use of our services.</p>`,
-      excerpt: 'Terms governing the use of ShopBD services.',
+<p>Veyborn shall not be liable for any indirect, incidental, or consequential damages arising from the use of our services.</p>`,
+      excerpt: 'Terms governing the use of Veyborn services.',
       status: 'PUBLISHED' as const,
-      metaTitle: 'Terms & Conditions | ShopBD',
-      metaDescription: 'Read the Terms & Conditions for using ShopBD e-commerce platform.',
+      metaTitle: 'Terms & Conditions | Veyborn',
+      metaDescription: 'Read the Terms & Conditions for using Veyborn e-commerce platform.',
     },
     {
       title: 'Refund Policy',
@@ -2346,7 +2346,7 @@ Tejgaon, Dhaka 1208, Bangladesh</p>
       slug: 'refund-policy',
       content: `<h1>Refund & Return Policy</h1>
 <p>Last updated: December 15, 2025</p>
-<p>At ShopBD, we want you to be completely satisfied with your purchase. If you are not happy with your order, we offer a hassle-free return and refund policy.</p>
+<p>At Veyborn, we want you to be completely satisfied with your purchase. If you are not happy with your order, we offer a hassle-free return and refund policy.</p>
 <h2>Return Window</h2>
 <p>You may return most items within 7 days of delivery. Some categories (underwear, perishable goods, digital products) are non-returnable.</p>
 <h2>Return Conditions</h2>
@@ -2361,12 +2361,12 @@ Tejgaon, Dhaka 1208, Bangladesh</p>
 <h2>Exchange</h2>
 <p>We offer free exchanges for size/color changes subject to availability. Contact our support team to initiate an exchange.</p>`,
       contentBn: `<h1>ফেরত ও রিটার্ন নীতি</h1>
-<p>শপবিডি-তে আমরা চাই আপনি আপনার ক্রয়ে সম্পূর্ণ সন্তুষ্ট থাকুন। ৭ দিনের মধ্যে বেশিরভাগ পণ্য ফেরত দেওয়া যাবে।</p>`,
+<p>ভেইবর্ন-তে আমরা চাই আপনি আপনার ক্রয়ে সম্পূর্ণ সন্তুষ্ট থাকুন। ৭ দিনের মধ্যে বেশিরভাগ পণ্য ফেরত দেওয়া যাবে।</p>`,
       excerpt: 'Our hassle-free return and refund policy for your peace of mind.',
       status: 'PUBLISHED' as const,
-      metaTitle: 'Refund & Return Policy | ShopBD',
+      metaTitle: 'Refund & Return Policy | Veyborn',
       metaDescription:
-        'Learn about the ShopBD refund and return policy. Easy returns within 7 days with hassle-free refunds.',
+        'Learn about the Veyborn refund and return policy. Easy returns within 7 days with hassle-free refunds.',
     },
   ];
 
@@ -2559,8 +2559,8 @@ async function seedNavigationMenus() {
           ],
         },
         {
-          heading: 'About ShopBD',
-          headingBn: 'শপবিডি সম্পর্কে',
+          heading: 'About Veyborn',
+          headingBn: 'ভেইবর্ন সম্পর্কে',
           links: [
             { label: 'About Us', labelBn: 'আমাদের সম্পর্কে', href: '/page/about-us' },
             { label: 'Careers', labelBn: 'ক্যারিয়ার', href: '/careers' },
@@ -2680,8 +2680,8 @@ async function seedSettings() {
     type?: string;
   }> = [
     // General
-    { group: 'GENERAL', key: 'site_name', value: 'ShopBD' },
-    { group: 'GENERAL', key: 'site_name_bn', value: 'শপবিডি' },
+    { group: 'GENERAL', key: 'site_name', value: 'Veyborn' },
+    { group: 'GENERAL', key: 'site_name_bn', value: 'ভেইবর্ন' },
     { group: 'GENERAL', key: 'site_tagline', value: "Bangladesh's Trusted Online Shop" },
     { group: 'GENERAL', key: 'site_tagline_bn', value: 'বাংলাদেশের বিশ্বস্ত অনলাইন শপ' },
     { group: 'GENERAL', key: 'currency', value: 'BDT' },
@@ -2691,8 +2691,8 @@ async function seedSettings() {
     { group: 'GENERAL', key: 'supported_languages', value: 'en,bn', type: 'array' },
     { group: 'GENERAL', key: 'timezone', value: 'Asia/Dhaka' },
     { group: 'GENERAL', key: 'date_format', value: 'DD/MM/YYYY' },
-    { group: 'GENERAL', key: 'phone', value: '+880-2-1234-5678' },
-    { group: 'GENERAL', key: 'support_email', value: 'support@shopbd.com' },
+    { group: 'GENERAL', key: 'phone', value: '+880-1700-000000' },
+    { group: 'GENERAL', key: 'support_email', value: 'support@veyborn.com' },
     {
       group: 'GENERAL',
       key: 'address',
@@ -2757,8 +2757,8 @@ async function seedSettings() {
     },
 
     // Email
-    { group: 'EMAIL', key: 'from_name', value: 'ShopBD' },
-    { group: 'EMAIL', key: 'from_email', value: 'noreply@shopbd.com' },
+    { group: 'EMAIL', key: 'from_name', value: 'Veyborn' },
+    { group: 'EMAIL', key: 'from_email', value: 'noreply@veyborn.com' },
     { group: 'EMAIL', key: 'smtp_host', value: 'smtp.sendgrid.net' },
     { group: 'EMAIL', key: 'smtp_port', value: '587', type: 'number' },
     { group: 'EMAIL', key: 'smtp_secure', value: 'true', type: 'boolean' },
@@ -2788,18 +2788,18 @@ async function seedSettings() {
     {
       group: 'SEO',
       key: 'meta_title',
-      value: "ShopBD — Bangladesh's #1 Online Shopping Destination",
+      value: "Veyborn — Bangladesh's #1 Online Shopping Destination",
     },
     {
       group: 'SEO',
       key: 'meta_description',
       value:
-        'Shop online at ShopBD for electronics, fashion, groceries & more. Free delivery in Dhaka, Cash on Delivery, bKash & Nagad payment. Trusted by millions.',
+        'Shop online at Veyborn for electronics, fashion, groceries & more. Free delivery in Dhaka, Cash on Delivery, bKash & Nagad payment. Trusted by millions.',
     },
     {
       group: 'SEO',
       key: 'meta_keywords',
-      value: 'online shopping bangladesh, e-commerce bd, buy online dhaka, shopbd',
+      value: 'online shopping bangladesh, e-commerce bd, buy online dhaka, veyborn',
       type: 'array',
     },
     { group: 'SEO', key: 'google_analytics_id', value: '' },
@@ -2807,9 +2807,9 @@ async function seedSettings() {
     { group: 'SEO', key: 'og_image', value: ogImageUrl },
 
     // Social
-    { group: 'SOCIAL', key: 'facebook_url', value: 'https://facebook.com/shopbd' },
-    { group: 'SOCIAL', key: 'instagram_url', value: 'https://instagram.com/shopbd' },
-    { group: 'SOCIAL', key: 'youtube_url', value: 'https://youtube.com/@shopbd' },
+    { group: 'SOCIAL', key: 'facebook_url', value: 'https://facebook.com/veyborn' },
+    { group: 'SOCIAL', key: 'instagram_url', value: 'https://instagram.com/veyborn' },
+    { group: 'SOCIAL', key: 'youtube_url', value: 'https://youtube.com/@veyborn' },
     { group: 'SOCIAL', key: 'twitter_url', value: '' },
     { group: 'SOCIAL', key: 'tiktok_url', value: '' },
     { group: 'SOCIAL', key: 'whatsapp_number', value: '+8801700000000' },
@@ -2842,26 +2842,26 @@ async function seedEmailTemplates() {
   const templates = [
     {
       name: 'welcome',
-      subject: 'Welcome to ShopBD! 🎉',
-      subjectBn: 'শপবিডি-তে স্বাগতম! 🎉',
+      subject: 'Welcome to Veyborn! 🎉',
+      subjectBn: 'ভেইবর্ন-তে স্বাগতম! 🎉',
       body: `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
 <body style="font-family: 'Segoe UI', Arial, sans-serif; background: #f8fafc; padding: 20px;">
   <div style="max-width: 600px; margin: 0 auto; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
     <div style="background: #0f766e; color: #fff; padding: 32px 24px; text-align: center;">
-      <h1 style="margin: 0; font-size: 28px;">Welcome to ShopBD!</h1>
+      <h1 style="margin: 0; font-size: 28px;">Welcome to Veyborn!</h1>
     </div>
     <div style="padding: 32px 24px;">
       <p style="font-size: 16px; color: #334155;">Hi {{firstName}},</p>
-      <p style="font-size: 16px; color: #334155;">Thank you for creating your ShopBD account! You are now ready to explore thousands of products at the best prices.</p>
+      <p style="font-size: 16px; color: #334155;">Thank you for creating your Veyborn account! You are now ready to explore thousands of products at the best prices.</p>
       <div style="text-align: center; margin: 32px 0;">
         <a href="{{shopUrl}}" style="background: #0f766e; color: #fff; padding: 14px 32px; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: 600;">Start Shopping</a>
       </div>
-      <p style="font-size: 14px; color: #64748b;">If you have any questions, reply to this email or contact us at support@shopbd.com.</p>
+      <p style="font-size: 14px; color: #64748b;">If you have any questions, reply to this email or contact us at support@veyborn.com.</p>
     </div>
     <div style="background: #f1f5f9; padding: 16px 24px; text-align: center; font-size: 12px; color: #94a3b8;">
-      <p>&copy; {{year}} ShopBD Technologies Ltd. All rights reserved.</p>
+      <p>&copy; {{year}} Veyborn All rights reserved.</p>
     </div>
   </div>
 </body>
@@ -2900,7 +2900,7 @@ async function seedEmailTemplates() {
       </div>
     </div>
     <div style="background: #f1f5f9; padding: 16px 24px; text-align: center; font-size: 12px; color: #94a3b8;">
-      <p>&copy; {{year}} ShopBD Technologies Ltd. All rights reserved.</p>
+      <p>&copy; {{year}} Veyborn All rights reserved.</p>
     </div>
   </div>
 </body>
@@ -2945,7 +2945,7 @@ async function seedEmailTemplates() {
       </div>
     </div>
     <div style="background: #f1f5f9; padding: 16px 24px; text-align: center; font-size: 12px; color: #94a3b8;">
-      <p>&copy; {{year}} ShopBD Technologies Ltd. All rights reserved.</p>
+      <p>&copy; {{year}} Veyborn All rights reserved.</p>
     </div>
   </div>
 </body>
@@ -2963,8 +2963,8 @@ async function seedEmailTemplates() {
     },
     {
       name: 'password_reset',
-      subject: 'Reset Your ShopBD Password',
-      subjectBn: 'আপনার শপবিডি পাসওয়ার্ড রিসেট করুন',
+      subject: 'Reset Your Veyborn Password',
+      subjectBn: 'আপনার ভেইবর্ন পাসওয়ার্ড রিসেট করুন',
       body: `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
@@ -2975,14 +2975,14 @@ async function seedEmailTemplates() {
     </div>
     <div style="padding: 32px 24px;">
       <p style="font-size: 16px; color: #334155;">Hi {{firstName}},</p>
-      <p style="font-size: 16px; color: #334155;">We received a request to reset your ShopBD password. Click the button below to create a new password:</p>
+      <p style="font-size: 16px; color: #334155;">We received a request to reset your Veyborn password. Click the button below to create a new password:</p>
       <div style="text-align: center; margin: 32px 0;">
         <a href="{{resetUrl}}" style="background: #0f766e; color: #fff; padding: 14px 32px; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: 600;">Reset Password</a>
       </div>
       <p style="font-size: 14px; color: #64748b;">This link will expire in 1 hour. If you did not request this, please ignore this email.</p>
     </div>
     <div style="background: #f1f5f9; padding: 16px 24px; text-align: center; font-size: 12px; color: #94a3b8;">
-      <p>&copy; {{year}} ShopBD Technologies Ltd. All rights reserved.</p>
+      <p>&copy; {{year}} Veyborn All rights reserved.</p>
     </div>
   </div>
 </body>
@@ -2992,8 +2992,8 @@ async function seedEmailTemplates() {
     },
     {
       name: 'email_verification',
-      subject: 'Verify Your Email Address — ShopBD',
-      subjectBn: 'আপনার ইমেল যাচাই করুন — শপবিডি',
+      subject: 'Verify Your Email Address — Veyborn',
+      subjectBn: 'আপনার ইমেল যাচাই করুন — ভেইবর্ন',
       body: `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
@@ -3004,14 +3004,14 @@ async function seedEmailTemplates() {
     </div>
     <div style="padding: 32px 24px;">
       <p style="font-size: 16px; color: #334155;">Hi {{firstName}},</p>
-      <p style="font-size: 16px; color: #334155;">Please verify your email address to complete your ShopBD registration:</p>
+      <p style="font-size: 16px; color: #334155;">Please verify your email address to complete your Veyborn registration:</p>
       <div style="text-align: center; margin: 32px 0;">
         <a href="{{verificationUrl}}" style="background: #0f766e; color: #fff; padding: 14px 32px; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: 600;">Verify Email</a>
       </div>
       <p style="font-size: 14px; color: #64748b;">This link will expire in 24 hours.</p>
     </div>
     <div style="background: #f1f5f9; padding: 16px 24px; text-align: center; font-size: 12px; color: #94a3b8;">
-      <p>&copy; {{year}} ShopBD Technologies Ltd. All rights reserved.</p>
+      <p>&copy; {{year}} Veyborn All rights reserved.</p>
     </div>
   </div>
 </body>
@@ -3040,7 +3040,7 @@ async function seedEmailTemplates() {
       </div>
     </div>
     <div style="background: #f1f5f9; padding: 16px 24px; text-align: center; font-size: 12px; color: #94a3b8;">
-      <p>&copy; {{year}} ShopBD Technologies Ltd. All rights reserved.</p>
+      <p>&copy; {{year}} Veyborn All rights reserved.</p>
     </div>
   </div>
 </body>
