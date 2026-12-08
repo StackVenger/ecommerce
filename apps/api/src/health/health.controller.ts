@@ -1,16 +1,35 @@
+import { totalmem } from 'os';
+
+import { InjectQueue } from '@nestjs/bull';
 import { Controller, Get } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Queue } from 'bull';
 
+import { PrismaService } from '../prisma/prisma.service';
+
+/** A dependency that does not answer within this time counts as down. */
+const CHECK_TIMEOUT_MS = 2000;
+
+function withTimeout<T>(work: Promise<T>): Promise<T> {
+  return Promise.race([
+    work,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error('timed out')), CHECK_TIMEOUT_MS),
+    ),
+  ]);
+}
+
+/**
+ * Public health response. Only up/down per dependency: uptime, environment,
+ * version, memory figures and error text help an attacker, not a monitor.
+ */
 interface HealthCheckResult {
   status: 'ok' | 'error';
   timestamp: string;
-  uptime: number;
-  environment: string;
-  version: string;
   checks: {
-    database: HealthStatus;
-    redis: HealthStatus;
-    memory: MemoryStatus;
+    database: 'up' | 'down';
+    redis: 'up' | 'down';
+    memory: 'up' | 'down';
   };
 }
 
@@ -30,29 +49,33 @@ interface MemoryStatus {
 @ApiTags('Health')
 @Controller()
 export class HealthController {
+  constructor(
+    private readonly prisma: PrismaService,
+    // Any Bull queue shares the app's Redis connection settings.
+    @InjectQueue('email') private readonly queue: Queue,
+  ) {}
+
   @Get('health')
   @ApiOperation({ summary: 'Comprehensive health check' })
   @ApiResponse({ status: 200, description: 'Service is healthy' })
   @ApiResponse({ status: 503, description: 'Service is unhealthy' })
   async healthCheck(): Promise<HealthCheckResult> {
-    const startTime = Date.now();
     const checks = {
       database: await this.checkDatabase(),
       redis: await this.checkRedis(),
       memory: this.checkMemory(),
     };
 
-    const allHealthy = Object.values(checks).every(
-      (check) => check.status === 'up',
-    );
+    const allHealthy = Object.values(checks).every((check) => check.status === 'up');
 
     return {
       status: allHealthy ? 'ok' : 'error',
       timestamp: new Date().toISOString(),
-      uptime: process.uptime(),
-      environment: process.env.NODE_ENV || 'development',
-      version: process.env.APP_VERSION || '1.0.0',
-      checks,
+      checks: {
+        database: checks.database.status,
+        redis: checks.redis.status,
+        memory: checks.memory.status,
+      },
     };
   }
 
@@ -69,8 +92,7 @@ export class HealthController {
   private async checkDatabase(): Promise<HealthStatus> {
     try {
       const start = Date.now();
-      // In production, this would use the actual database connection
-      // e.g., await this.prisma.$queryRaw`SELECT 1`
+      await withTimeout(this.prisma.$queryRaw`SELECT 1`);
       const responseTime = Date.now() - start;
       return { status: 'up', responseTime };
     } catch (error) {
@@ -84,8 +106,7 @@ export class HealthController {
   private async checkRedis(): Promise<HealthStatus> {
     try {
       const start = Date.now();
-      // In production, this would use the actual Redis connection
-      // e.g., await this.redis.ping()
+      await withTimeout(this.queue.client.ping());
       const responseTime = Date.now() - start;
       return { status: 'up', responseTime };
     } catch (error) {
@@ -98,7 +119,7 @@ export class HealthController {
 
   private checkMemory(): MemoryStatus {
     const memUsage = process.memoryUsage();
-    const totalMemory = require('os').totalmem();
+    const totalMemory = totalmem();
     const usedMemory = memUsage.heapUsed;
     const percentage = (usedMemory / totalMemory) * 100;
 
