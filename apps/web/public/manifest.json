@@ -86,7 +86,7 @@
       "url": "/products",
       "icons": [
         {
-          "src": "/icons/shortcut-products.png",
+          "src": "/icons/icon-96x96.png",
           "sizes": "96x96",
           "type": "image/png"
         }
@@ -99,7 +99,7 @@
       "url": "/account/orders",
       "icons": [
         {
-          "src": "/icons/shortcut-orders.png",
+          "src": "/icons/icon-96x96.png",
           "sizes": "96x96",
           "type": "image/png"
         }
@@ -112,7 +112,7 @@
       "url": "/cart",
       "icons": [
         {
-          "src": "/icons/shortcut-cart.png",
+          "src": "/icons/icon-96x96.png",
           "sizes": "96x96",
           "type": "image/png"
         }
