@@ -30,6 +30,23 @@ function isAdminActor(role?: string | null): boolean {
 }
 
 /**
+ * Remove internal pricing (cost price → margins) from a product and its
+ * variants before it is sent to anyone but staff.
+ */
+export function withoutInternalPricing<T extends { costPrice?: unknown; variants?: unknown }>(
+  product: T,
+): T {
+  const { costPrice: _costPrice, ...rest } = product;
+  const variants = Array.isArray(product.variants)
+    ? product.variants.map((v: { costPrice?: unknown }) => {
+        const { costPrice: _variantCost, ...variant } = v;
+        return variant;
+      })
+    : product.variants;
+  return (variants === undefined ? rest : { ...rest, variants }) as T;
+}
+
+/**
  * Map a free-form attribute name to the AttributeType enum so the storefront
  * can render colour-aware swatches without falling back to name matching.
  * Unknown names land in CUSTOM, preserving the previous default.
@@ -445,7 +462,7 @@ export class ProductsService {
     const totalPages = Math.ceil(total / limit);
 
     return {
-      data: products,
+      data: isAdminActor(actorRole) ? products : products.map(withoutInternalPricing),
       meta: {
         total,
         page,
@@ -637,7 +654,7 @@ export class ProductsService {
     }
 
     return {
-      ...product,
+      ...(isAdminActor(actorRole) ? product : withoutInternalPricing(product)),
       reviewSummary: {
         averageRating: reviewStats._avg.rating ?? 0,
         totalReviews: reviewStats._count.rating,
