@@ -68,6 +68,9 @@ function inferAttributeType(name: string): 'COLOR' | 'SIZE' | 'MATERIAL' | 'STYL
   return 'CUSTOM';
 }
 
+/** Statuses a customer can see: on sale, or sold out. */
+const PUBLIC_PRODUCT_STATUSES: string[] = ['ACTIVE', 'OUT_OF_STOCK'];
+
 @Injectable()
 export class ProductsService {
   private readonly logger = new Logger(ProductsService.name);
@@ -302,9 +305,10 @@ export class ProductsService {
 
     const where: Prisma.ProductWhereInput = {};
 
-    if (status) {
+    if (status && (isAdminActor(actorRole) || PUBLIC_PRODUCT_STATUSES.includes(status))) {
       where.status = status;
     } else if (!isAdminActor(actorRole)) {
+      // Customers may not list DRAFT or ARCHIVED products by asking for them.
       // Storefront listings hide DRAFT and ARCHIVED — only ACTIVE products are
       // ever sold to customers. Admins still see everything by default.
       where.status = 'ACTIVE';
@@ -623,7 +627,9 @@ export class ProductsService {
 
     // Hide DRAFT/ARCHIVED products from the storefront — direct-link access
     // to an archived slug should 404, not surface the old PDP.
-    if (product.status !== 'ACTIVE' && !isAdminActor(actorRole)) {
+    // Sold-out products keep their page (shown as out of stock) so links and
+    // search results do not break; drafts and archived products stay hidden.
+    if (!PUBLIC_PRODUCT_STATUSES.includes(product.status) && !isAdminActor(actorRole)) {
       throw new NotFoundException(`Product with slug "${slug}" not found`);
     }
 
