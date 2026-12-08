@@ -629,7 +629,7 @@ export default function ProductPage() {
                   <dt className="text-gray-500">Brand:</dt>
                   <dd>
                     <Link
-                      href={`/brands/${product.brand.slug}`}
+                      href={`/shop?brand=${encodeURIComponent(product.brand.slug)}`}
                       className="font-semibold text-primary hover:underline"
                     >
                       {product.brand.name}

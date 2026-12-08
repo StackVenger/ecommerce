@@ -1,7 +1,9 @@
 'use client';
 
-import { PackageSearch } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { PackageSearch, X } from 'lucide-react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 
 import { ProductCard, ProductCardSkeleton, ProductGrid } from '@/components/products/product-card';
 import { Breadcrumbs, EmptyState, ShopSectionHeading } from '@/components/ui/bento';
@@ -35,6 +37,36 @@ const SORT_OPTIONS = [
   { value: 'popular', label: 'Most Popular' },
 ];
 
+/**
+ * Map a /products item (Decimal strings, image objects, nested brand) to
+ * what the card needs. `salePrice` is the price to pay when the product has a
+ * higher compare-at price, which is then shown struck through as `price`.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function toShopProduct(raw: any): Product {
+  const selling = Number(raw.salePrice ?? raw.price ?? 0);
+  const was =
+    raw.compareAtPrice !== null && raw.compareAtPrice !== undefined
+      ? Number(raw.compareAtPrice)
+      : null;
+  const discounted = was !== null && was > selling;
+  return {
+    id: raw.id,
+    name: raw.name,
+    slug: raw.slug,
+    price: discounted ? was : selling,
+    salePrice: discounted ? selling : null,
+    images: Array.isArray(raw.images)
+      ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        raw.images.map((img: any) => (typeof img === 'string' ? img : img?.url)).filter(Boolean)
+      : [],
+    averageRating: Number(raw.averageRating ?? 0),
+    reviewCount: raw.totalReviews ?? raw.reviewCount ?? 0,
+    categoryName: raw.category?.name ?? raw.categoryName ?? null,
+    brandName: raw.brand?.name ?? raw.brandName ?? null,
+  };
+}
+
 /** UI sort keys → the API's sortBy / sortOrder (ProductFilterDto). */
 const SORT_PARAMS: Record<string, { sortBy: string; sortOrder: 'asc' | 'desc' }> = {
   newest: { sortBy: 'createdAt', sortOrder: 'desc' },
@@ -52,6 +84,17 @@ interface ProductsMeta {
 }
 
 export default function ShopPage() {
+  // useSearchParams needs a Suspense boundary for the static build.
+  return (
+    <Suspense fallback={null}>
+      <ShopContent />
+    </Suspense>
+  );
+}
+
+function ShopContent() {
+  // ?brand=<slug> narrows the list to one brand (linked from product pages).
+  const brandSlug = useSearchParams().get('brand') ?? '';
   const [products, setProducts] = useState<Product[]>([]);
   const [pagination, setPagination] = useState<Pagination | null>(null);
   const [loading, setLoading] = useState(true);
@@ -67,8 +110,12 @@ export default function ShopPage() {
       const sort = SORT_PARAMS[sortBy] ?? SORT_PARAMS.newest!;
       params.set('sortBy', sort.sortBy);
       params.set('sortOrder', sort.sortOrder);
+      if (brandSlug) {
+        params.set('brandSlug', brandSlug);
+      }
       const { data } = await apiClient.get(`/products?${params}`);
-      setProducts(data.data?.products ?? data.data ?? []);
+      const items = data.data?.products ?? data.data ?? [];
+      setProducts(Array.isArray(items) ? items.map(toShopProduct) : []);
       const meta: ProductsMeta | undefined = data.meta;
       setPagination(
         meta
@@ -80,7 +127,13 @@ export default function ShopPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, sortBy]);
+  }, [page, sortBy, brandSlug]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [brandSlug]);
+
+  const brandName = brandSlug ? (products[0]?.brandName ?? brandSlug) : null;
 
   useEffect(() => {
     fetchProducts();
@@ -93,7 +146,21 @@ export default function ShopPage() {
       <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'All Products' }]} />
 
       <div className="site-container px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-        <ShopSectionHeading as="h1" title="All Products" className="mb-6" />
+        <ShopSectionHeading
+          as="h1"
+          title={brandName ? `${brandName} Watches` : 'All Products'}
+          className="mb-6"
+        />
+        {brandSlug && (
+          <Link
+            href="/shop"
+            className="mb-6 inline-flex items-center gap-1.5 border border-gray-200 px-3 py-1.5 text-[13px] text-gray-700 hover:border-gray-400"
+          >
+            Brand: {brandName}
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="sr-only">Clear brand filter</span>
+          </Link>
+        )}
 
         {/* Toolbar */}
         <div className="mb-7 flex items-center justify-between gap-3 border border-gray-200 px-3 py-2.5 sm:px-4 sm:py-3">
