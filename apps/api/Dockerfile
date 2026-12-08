@@ -22,7 +22,7 @@ COPY packages/types/package.json ./packages/types/
 COPY packages/database/package.json ./packages/database/
 COPY apps/api/package.json ./apps/api/
 
-ENV HUSKY=0
+ENV HUSKY=0 PUPPETEER_SKIP_DOWNLOAD=true
 RUN pnpm install --frozen-lockfile --filter @ecommerce/api... --filter @ecommerce/database...
 
 # ───────────────────────────────────────────────────────────
@@ -55,7 +55,13 @@ RUN cd packages/database && pnpm exec prisma generate \
 # ───────────────────────────────────────────────────────────
 FROM node:20-alpine AS runner
 
-RUN apk add --no-cache dumb-init libc6-compat openssl
+# Chromium for invoice PDFs (puppeteer). The Chrome puppeteer downloads is
+# built for glibc and cannot run on Alpine, so use Alpine's own build plus
+# fonts that cover Bengali and the ৳ sign.
+RUN apk add --no-cache dumb-init libc6-compat openssl \
+    chromium nss freetype harfbuzz ca-certificates ttf-freefont font-noto font-noto-bengali
+ENV PUPPETEER_SKIP_DOWNLOAD=true \
+    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
 RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
 
 WORKDIR /app
