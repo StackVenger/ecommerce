@@ -1,8 +1,9 @@
+import { GoogleGenAI, type Content, type FunctionDeclaration } from '@google/genai';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { GoogleGenAI, type Content, type FunctionDeclaration } from '@google/genai';
 
 import { ProductContextService } from './product-context.service';
+
 import type { ChatProductCard, ChatResponse } from './types/chat.types';
 
 const SYSTEM_PROMPT = `You are a helpful shopping assistant for an e-commerce store. You help customers find products, compare options, check availability, and answer questions about products.
@@ -21,8 +22,7 @@ Rules:
 const TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: 'search_products',
-    description:
-      'Search for products by keyword, category, brand, price range, or other filters',
+    description: 'Search for products by keyword, category, brand, price range, or other filters',
     parameters: {
       type: 'object',
       properties: {
@@ -72,8 +72,7 @@ const TOOL_DECLARATIONS: FunctionDeclaration[] = [
   },
   {
     name: 'list_categories',
-    description:
-      'List all product categories with their hierarchy and product counts',
+    description: 'List all product categories with their hierarchy and product counts',
     parameters: {
       type: 'object',
       properties: {},
@@ -106,10 +105,17 @@ export class AiService {
     private readonly configService: ConfigService,
     private readonly productContext: ProductContextService,
   ) {
-    this.ai = new GoogleGenAI({
-      apiKey: this.configService.get<string>('GEMINI_API_KEY'),
-    });
-    this.model = this.configService.get<string>('GEMINI_MODEL') || 'gemini-2.0-flash';
+    const apiKey = this.configService.get<string>('GEMINI_API_KEY');
+    if (!apiKey) {
+      this.logger.warn(
+        'GEMINI_API_KEY is not set: the chat assistant will only send its fallback reply',
+      );
+    }
+    this.ai = new GoogleGenAI({ apiKey });
+    // Google retires pinned model versions (gemini-2.0-flash among them);
+    // the -latest alias keeps pointing at a served Flash model.
+    this.model = this.configService.get<string>('GEMINI_MODEL') || 'gemini-flash-latest';
+    this.logger.log(`Chat assistant model: ${this.model}`);
   }
 
   async chat(
@@ -149,9 +155,7 @@ export class AiService {
       return {
         message: firstResponse.text || 'How can I help you?',
         products: [],
-        suggestedQuestions: this.extractSuggestions(
-          firstResponse.text || '',
-        ),
+        suggestedQuestions: this.extractSuggestions(firstResponse.text || ''),
       };
     }
 
@@ -167,7 +171,7 @@ export class AiService {
     }> = [];
 
     for (const fc of functionCalls) {
-      const args = (fc.args || {}) as Record<string, unknown>;
+      const args = fc.args || {};
       let toolResult: unknown;
 
       try {
@@ -180,9 +184,7 @@ export class AiService {
           }
 
           case 'get_product_details': {
-            const product = await this.productContext.getProductDetails(
-              args.slug as string,
-            );
+            const product = await this.productContext.getProductDetails(args.slug as string);
             if (product) {
               collectedProducts.push(product);
               toolResult = product;
@@ -198,9 +200,7 @@ export class AiService {
           }
 
           case 'compare_products': {
-            const products = await this.productContext.compareProducts(
-              args.slugs as string[],
-            );
+            const products = await this.productContext.compareProducts(args.slugs as string[]);
             collectedProducts = [...collectedProducts, ...products];
             toolResult = products;
             break;
@@ -254,7 +254,9 @@ export class AiService {
   private deduplicateProducts(products: ChatProductCard[]): ChatProductCard[] {
     const seen = new Set<string>();
     return products.filter((p) => {
-      if (seen.has(p.slug)) return false;
+      if (seen.has(p.slug)) {
+        return false;
+      }
       seen.add(p.slug);
       return true;
     });
@@ -267,11 +269,7 @@ export class AiService {
 
     for (const line of lines) {
       const trimmed = line.replace(/^[-•*\d.)\s]+/, '').trim();
-      if (
-        trimmed.endsWith('?') &&
-        trimmed.length > 10 &&
-        trimmed.length < 80
-      ) {
+      if (trimmed.endsWith('?') && trimmed.length > 10 && trimmed.length < 80) {
         suggestions.push(trimmed);
       }
     }
