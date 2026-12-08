@@ -12,6 +12,7 @@ import {
   ORDER_STATUS_TRANSITIONS,
 } from './dto/update-order-status.dto';
 import { ShippingService } from './shipping.service';
+import { SettingsService } from '../settings/settings.service';
 
 /**
  * Recompute Product.status based on effective stock. Duplicated from
@@ -102,6 +103,9 @@ const ADMIN_CANCELLABLE_STATUSES = [
   OrderStatus.PROCESSING,
 ];
 
+/** Bangladeshi mobile number, optionally prefixed with 88 / +88. */
+const BD_MOBILE_REGEX = /^(?:\+?88)?01[3-9]\d{8}$/;
+
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
@@ -112,6 +116,7 @@ export class OrdersService {
     private readonly emailService: EmailService,
     private readonly configService: ConfigService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly settingsService: SettingsService,
   ) {}
 
   // ─── Stock commitment helpers ──────────────────────────────────────────────
@@ -310,6 +315,18 @@ export class OrdersService {
 
     // Address validation: authenticated users use addressId, guests provide inline
     if (isGuest) {
+      // The shop must be able to reach a guest to confirm and deliver the
+      // order (essential for Cash on Delivery), so name and a valid BD
+      // mobile number are required. Email stays optional.
+      if (!(dto.guestFullName || dto.shippingFullName)?.trim()) {
+        errors.push('Full name is required');
+      }
+      const phone = (dto.guestPhone || dto.shippingPhone || '').replace(/[\s-]/g, '');
+      if (!phone) {
+        errors.push('Phone number is required');
+      } else if (!BD_MOBILE_REGEX.test(phone)) {
+        errors.push('Please enter a valid 11-digit Bangladeshi mobile number (e.g. 017XXXXXXXX)');
+      }
       if (!dto.shippingAddressLine1) {
         errors.push('Shipping address is required');
       }
@@ -383,7 +400,9 @@ export class OrdersService {
                 sessionId,
               )
             : await this.shippingService.calculateShippingByDivision(
-                dto.shippingDivision || dto.shippingDistrict || 'Dhaka',
+                // Zone is decided by district: Dhaka *division* also covers
+                // districts like Faridpur that ship at outside-Dhaka rates.
+                dto.shippingDistrict || dto.shippingDivision || 'Dhaka',
                 { subtotal, sessionId, userId },
               );
 
@@ -400,6 +419,13 @@ export class OrdersService {
 
     const total = Math.max(0, subtotal - discount + shippingCost);
 
+    if (dto.paymentMethod === PaymentMethod.COD) {
+      const codError = await this.checkCodAllowed(total);
+      if (codError) {
+        errors.push(codError);
+      }
+    }
+
     return {
       valid: errors.length === 0,
       items: itemValidations,
@@ -410,6 +436,22 @@ export class OrdersService {
       errors,
       warnings,
     };
+  }
+
+  /**
+   * Enforce the admin's Cash on Delivery rules (PAYMENT.enable_cod and
+   * PAYMENT.max_cod_amount). Returns an error message, or null when COD is
+   * allowed for this order total. A max of 0 means "no limit".
+   */
+  private async checkCodAllowed(total: number): Promise<string | null> {
+    const { payment } = await this.settingsService.getPublicSettings();
+    if (!payment.enable_cod) {
+      return 'Cash on Delivery is not available. Please choose another payment method.';
+    }
+    if (payment.max_cod_amount > 0 && total > payment.max_cod_amount) {
+      return `Cash on Delivery is available for orders up to ৳${payment.max_cod_amount.toLocaleString('en-US')}. Please choose another payment method.`;
+    }
+    return null;
   }
 
   // ─── Order Creation ───────────────────────────────────────────────────────────

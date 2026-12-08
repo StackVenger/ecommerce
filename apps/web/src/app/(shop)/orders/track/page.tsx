@@ -12,6 +12,7 @@ import {
   formatOrderAmount,
   type TrackedOrderSummary,
 } from '@/lib/api/orders';
+import { getPaymentMethodLabel } from '@/lib/orders/format';
 
 // ──────────────────────────────────────────────────────────
 // Status Color Map
@@ -167,7 +168,7 @@ export default function TrackOrderPage() {
                     </span>
                     {order.paymentMethod && (
                       <span className="border border-gray-200 px-3 py-1.5">
-                        Payment: {order.paymentMethod === 'COD' ? 'Cash on Delivery' : 'Card'}
+                        Payment: {getPaymentMethodLabel(order.paymentMethod)}
                       </span>
                     )}
                   </div>

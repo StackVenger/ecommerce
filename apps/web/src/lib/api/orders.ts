@@ -323,10 +323,17 @@ export async function calculateShipping(params: {
     searchParams.set('subtotal', String(params.subtotal));
   }
 
-  const response = await apiClient.get<{
-    success: boolean;
-    data: ShippingCalculation;
-  }>(`/shipping/calculate?${searchParams.toString()}`);
-
-  return response.data.data;
+  // GET /shipping/calculate returns the calculation itself, not a
+  // `{ success, data }` envelope. Reading `.data.data` here used to yield
+  // undefined, which pushed checkout onto a hardcoded "Inside Dhaka ৳60"
+  // fallback that disagreed with the server's price. Accept both shapes.
+  const response = await apiClient.get<ShippingCalculation | { data: ShippingCalculation }>(
+    `/shipping/calculate?${searchParams.toString()}`,
+  );
+  const body = response.data;
+  const calc = 'methods' in body ? body : body.data;
+  if (!calc || !Array.isArray(calc.methods)) {
+    throw new Error('Unexpected shipping response');
+  }
+  return calc;
 }

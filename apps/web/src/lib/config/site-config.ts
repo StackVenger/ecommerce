@@ -195,7 +195,7 @@ const DEFAULT_SETTINGS: PublicSettings = {
     enable_stripe: false,
     cod_extra_charge: 0,
     min_order_amount: 0,
-    max_cod_amount: 50000,
+    max_cod_amount: 10000,
   },
   seo: {
     meta_title: '',

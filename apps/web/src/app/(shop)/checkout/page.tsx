@@ -3,10 +3,11 @@
 import { Loader2, MapPin, ShoppingBag, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 
 import { AddressForm } from '@/components/account/address-form';
+import { useCheckoutSettings } from '@/components/checkout/checkout-settings';
 import { Breadcrumbs, EmptyState, PageHeader } from '@/components/ui/bento';
 import { useAuth } from '@/hooks/use-auth';
 import { useCart } from '@/hooks/use-cart';
@@ -24,6 +25,7 @@ import {
   type PlaceOrderPayload,
   type ShippingMethod,
 } from '@/lib/api/orders';
+import { formatAddressLocality } from '@/lib/orders/format';
 
 // ──────────────────────────────────────────────────────────
 // Bangladesh Divisions and Districts
@@ -440,13 +442,14 @@ function GuestInfoForm({ guestInfo, onChange, errors }: GuestInfoFormProps) {
         </div>
       </div>
       <p className="mb-5 text-sm text-gray-500">
-        Please provide your contact information so we can send you order updates.
+        We&apos;ll call this number to confirm your order and arrange delivery. Email is optional
+        and only used for order updates.
       </p>
 
       <div className="space-y-4">
         <div>
           <label htmlFor="guestName" className="field-label">
-            Full Name <span className="font-medium text-gray-400">(optional)</span>
+            Full Name <span className="text-rose-500">*</span>
           </label>
           <input
             id="guestName"
@@ -480,7 +483,7 @@ function GuestInfoForm({ guestInfo, onChange, errors }: GuestInfoFormProps) {
           </div>
           <div>
             <label htmlFor="guestPhone" className="field-label">
-              Phone <span className="font-medium text-gray-400">(optional)</span>
+              Mobile Number <span className="text-rose-500">*</span>
             </label>
             <input
               id="guestPhone"
@@ -944,6 +947,12 @@ export default function CheckoutPage() {
   const [completedSteps, setCompletedSteps] = useState<StepId[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [termsError, setTermsError] = useState(false);
+  const termsRef = useRef<HTMLInputElement>(null);
+  // Synchronous guard: React state updates are async, so a fast double
+  // click could otherwise send two POST /orders before isSubmitting renders.
+  const submittingRef = useRef(false);
+  const checkoutSettings = useCheckoutSettings();
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [checkoutMode, setCheckoutMode] = useState<'guest' | 'login'>('guest');
 
@@ -1005,6 +1014,7 @@ export default function CheckoutPage() {
     'INSIDE_DHAKA',
   );
   const [shippingLoading, setShippingLoading] = useState(false);
+  const [shippingError, setShippingError] = useState<string | null>(null);
 
   const [checkoutData, setCheckoutData] = useState<CheckoutData>({
     addressId: null,
@@ -1055,38 +1065,31 @@ export default function CheckoutPage() {
         params.addressId = checkoutData.addressId;
       } else {
         setShippingLoading(false);
-        return;
+        return false;
       }
       if (cart?.subtotal !== undefined && cart.subtotal !== null) {
         params.subtotal = cart.subtotal;
       }
       const result = await calculateShipping(params);
+      setShippingError(null);
       setShippingMethods(result.methods);
       setShippingZone(result.zone);
+      // Re-price (or clear) a previously chosen method so the summary never
+      // keeps a cost from an earlier address or cart total.
+      setCheckoutData((prev) => {
+        const still = result.methods.find((m) => m.id === prev.shippingMethodId);
+        return still
+          ? { ...prev, shippingCost: still.cost }
+          : { ...prev, shippingMethodId: null, shippingCost: 0 };
+      });
+      return true;
     } catch {
-      // Use fallback methods
-      setShippingMethods([
-        {
-          id: 'standard',
-          name: 'Standard Delivery',
-          zone: 'INSIDE_DHAKA',
-          baseCost: 60,
-          cost: 60,
-          estimatedDays: '1-2 days',
-          freeAbove: 2000,
-          isFree: false,
-        },
-        {
-          id: 'express',
-          name: 'Express Delivery',
-          zone: 'INSIDE_DHAKA',
-          baseCost: 120,
-          cost: 120,
-          estimatedDays: 'Same day',
-          freeAbove: 0,
-          isFree: false,
-        },
-      ]);
+      // Never invent rates here: a guessed zone/price would disagree with
+      // what the server charges when the order is placed.
+      setShippingMethods([]);
+      setCheckoutData((prev) => ({ ...prev, shippingMethodId: null, shippingCost: 0 }));
+      setShippingError('We could not load delivery options for this address. Please try again.');
+      return false;
     } finally {
       setShippingLoading(false);
     }
@@ -1121,15 +1124,34 @@ export default function CheckoutPage() {
     shippingMethods,
   ]);
 
+  // Cash on Delivery follows the admin settings the API also enforces
+  // (PAYMENT.enable_cod / PAYMENT.max_cod_amount; a max of 0 = no limit).
+  const codBlockedReason = !checkoutSettings.enableCod
+    ? 'Cash on Delivery is not available right now.'
+    : checkoutSettings.maxCodAmount > 0 && orderSummary.total > checkoutSettings.maxCodAmount
+      ? `Cash on Delivery is available for orders up to ${formatPrice(checkoutSettings.maxCodAmount)}. Your total is ${formatPrice(orderSummary.total)} — please pay by card.`
+      : null;
+
+  // If the total grows past the COD limit after COD was picked (e.g. a
+  // pricier shipping option), drop the selection rather than keep it.
+  useEffect(() => {
+    if (codBlockedReason && checkoutData.paymentMethod === 'COD') {
+      setCheckoutData((prev) => ({ ...prev, paymentMethod: null }));
+    }
+  }, [codBlockedReason, checkoutData.paymentMethod]);
+
   // Validation for each step (Bangladeshi perspective)
 
   const validateAddressStep = (): boolean => {
     const newErrors: Record<string, string> = {};
 
     if (isGuest) {
-      // 1. Guest Info Validation (optional fields - only validate when they have values)
+      // 1. Guest contact: name and mobile are required so the shop can
+      // confirm the order (essential for Cash on Delivery). Email is optional.
       const guestName = checkoutData.guestInfo.fullName.trim();
-      if (guestName) {
+      if (!guestName) {
+        newErrors.fullName = 'Full name is required';
+      } else {
         if (guestName.length < 3) {
           newErrors.fullName = 'Name must be at least 3 characters long';
         } else if (!/^[a-zA-Z\s.]+$/.test(guestName)) {
@@ -1145,7 +1167,9 @@ export default function CheckoutPage() {
       }
 
       const guestPhone = checkoutData.guestInfo.phone.trim();
-      if (guestPhone) {
+      if (!guestPhone) {
+        newErrors.phone = 'Mobile number is required';
+      } else {
         const cleanPhone = guestPhone.replace(/[\s-]/g, '');
         if (!/^(?:\+?88)?01[3-9]\d{8}$/.test(cleanPhone)) {
           newErrors.phone =
@@ -1261,7 +1285,11 @@ export default function CheckoutPage() {
       toast.error('Please correct the validation errors before continuing');
       return;
     }
-    await loadShipping();
+    const ok = await loadShipping();
+    if (!ok) {
+      toast.error('Could not load delivery options. Please try again.');
+      return;
+    }
     goToNextStep();
   };
 
@@ -1276,10 +1304,32 @@ export default function CheckoutPage() {
 
   // Handle place order
   const handlePlaceOrder = async () => {
-    if (!checkoutData.shippingMethodId || !checkoutData.paymentMethod) {
+    if (submittingRef.current) {
+      return;
+    }
+    if (!termsAccepted) {
+      setTermsError(true);
+      termsRef.current?.focus();
+      termsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (!checkoutData.shippingMethodId) {
+      toast.error('Please choose a delivery option.');
+      setCurrentStep('shipping');
+      return;
+    }
+    if (!checkoutData.paymentMethod) {
+      toast.error('Please choose a payment method.');
+      setCurrentStep('payment');
+      return;
+    }
+    if (checkoutData.paymentMethod === 'COD' && codBlockedReason) {
+      toast.error(codBlockedReason);
+      setCurrentStep('payment');
       return;
     }
 
+    submittingRef.current = true;
     setIsSubmitting(true);
     try {
       const payload: PlaceOrderPayload = {
@@ -1330,6 +1380,7 @@ export default function CheckoutPage() {
     } catch (error) {
       toast.error(getApiErrorMessage(error, 'Failed to place order. Please try again.'));
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -1561,25 +1612,38 @@ export default function CheckoutPage() {
             <h2 className="section-title mb-1">Shipping Method</h2>
             <p className="page-subtitle mb-6">Choose your preferred delivery option</p>
 
-            {/* Zone indicator */}
-            <div
-              className={`mb-6 inline-flex items-center gap-2 border px-4 py-2 text-[13px] font-medium ${
-                shippingZone === 'INSIDE_DHAKA'
-                  ? 'border-brand-200 bg-brand-50 text-brand-700'
-                  : 'border-amber-200 bg-amber-50 text-amber-700'
-              }`}
-            >
-              <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
-              <span>
-                {shippingZone === 'INSIDE_DHAKA'
-                  ? 'Delivering Inside Dhaka'
-                  : 'Delivering Outside Dhaka'}
-              </span>
-            </div>
+            {/* Zone indicator — from the server's calculation, never a default */}
+            {shippingMethods.length > 0 && !shippingLoading && (
+              <div
+                className={`mb-6 inline-flex items-center gap-2 border px-4 py-2 text-[13px] font-medium ${
+                  shippingZone === 'INSIDE_DHAKA'
+                    ? 'border-brand-200 bg-brand-50 text-brand-700'
+                    : 'border-amber-200 bg-amber-50 text-amber-700'
+                }`}
+              >
+                <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
+                <span>
+                  {shippingZone === 'INSIDE_DHAKA'
+                    ? 'Delivering Inside Dhaka'
+                    : 'Delivering Outside Dhaka'}
+                </span>
+              </div>
+            )}
 
             {shippingLoading ? (
               <div className="flex items-center justify-center py-12">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" strokeWidth={2.5} />
+              </div>
+            ) : shippingError ? (
+              <div className="border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">
+                <p>{shippingError}</p>
+                <button
+                  type="button"
+                  onClick={() => void loadShipping()}
+                  className="btn btn-secondary btn-sm mt-3"
+                >
+                  Try again
+                </button>
               </div>
             ) : (
               <div className="space-y-3">
@@ -1601,7 +1665,13 @@ export default function CheckoutPage() {
               <ul className="list-inside list-disc space-y-1">
                 <li>Inside Dhaka: Standard ৳60, Express ৳120</li>
                 <li>Outside Dhaka: Standard ৳120, Express ৳200</li>
-                <li>Free standard shipping on orders above ৳2,000</li>
+                {checkoutSettings.enableFreeShipping && (
+                  <li>
+                    Free standard shipping on orders of{' '}
+                    {formatPrice(checkoutSettings.freeShippingThreshold)} or more, anywhere in
+                    Bangladesh
+                  </li>
+                )}
               </ul>
             </div>
 
@@ -1632,55 +1702,66 @@ export default function CheckoutPage() {
             <p className="page-subtitle mb-6">How would you like to pay?</p>
 
             <div className="space-y-3">
-              {PAYMENT_OPTIONS.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  onClick={() =>
-                    !option.disabled &&
-                    setCheckoutData((prev) => ({ ...prev, paymentMethod: option.id }))
-                  }
-                  disabled={option.disabled}
-                  aria-pressed={checkoutData.paymentMethod === option.id}
-                  className={`w-full border p-4 text-left transition-colors sm:p-5 ${
-                    option.disabled
-                      ? 'cursor-not-allowed border-gray-200 bg-gray-50 opacity-60'
-                      : checkoutData.paymentMethod === option.id
-                        ? 'border-primary bg-brand-50/40 ring-1 ring-primary'
-                        : 'border-gray-200 bg-card hover:border-gray-400'
-                  }`}
-                >
-                  <div className="flex items-center gap-4">
-                    <div
-                      className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border-2 ${
-                        option.disabled
-                          ? 'border-gray-200'
-                          : checkoutData.paymentMethod === option.id
-                            ? 'border-primary'
-                            : 'border-gray-300'
-                      }`}
-                    >
-                      {checkoutData.paymentMethod === option.id && !option.disabled && (
-                        <div className="h-2.5 w-2.5 rounded-full bg-primary" />
-                      )}
-                    </div>
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-gray-900">{option.name}</span>
-                        {option.badge && (
-                          <span
-                            className={`pill ${option.disabled ? 'pill-neutral' : 'pill-brand'}`}
-                          >
-                            {option.badge}
-                          </span>
+              {PAYMENT_OPTIONS.map((baseOption) => {
+                const codBlocked = baseOption.id === 'COD' && Boolean(codBlockedReason);
+                const option = codBlocked
+                  ? { ...baseOption, disabled: true, badge: 'Not available' }
+                  : baseOption;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() =>
+                      !option.disabled &&
+                      setCheckoutData((prev) => ({ ...prev, paymentMethod: option.id }))
+                    }
+                    disabled={option.disabled}
+                    aria-pressed={checkoutData.paymentMethod === option.id}
+                    className={`w-full border p-4 text-left transition-colors sm:p-5 ${
+                      option.disabled
+                        ? 'cursor-not-allowed border-gray-200 bg-gray-50 opacity-60'
+                        : checkoutData.paymentMethod === option.id
+                          ? 'border-primary bg-brand-50/40 ring-1 ring-primary'
+                          : 'border-gray-200 bg-card hover:border-gray-400'
+                    }`}
+                  >
+                    <div className="flex items-center gap-4">
+                      <div
+                        className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border-2 ${
+                          option.disabled
+                            ? 'border-gray-200'
+                            : checkoutData.paymentMethod === option.id
+                              ? 'border-primary'
+                              : 'border-gray-300'
+                        }`}
+                      >
+                        {checkoutData.paymentMethod === option.id && !option.disabled && (
+                          <div className="h-2.5 w-2.5 rounded-full bg-primary" />
                         )}
                       </div>
-                      <p className="mt-1 text-[13px] text-gray-500">{option.description}</p>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-gray-900">{option.name}</span>
+                          {option.badge && (
+                            <span
+                              className={`pill ${option.disabled ? 'pill-neutral' : 'pill-brand'}`}
+                            >
+                              {option.badge}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-[13px] text-gray-500">{option.description}</p>
+                        {codBlocked && (
+                          <p className="mt-1 text-[13px] font-medium text-amber-700">
+                            {codBlockedReason}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </button>
-              ))}
+                  </button>
+                );
+              })}
             </div>
 
             {checkoutData.paymentMethod === 'COD' && (
@@ -1689,7 +1770,9 @@ export default function CheckoutPage() {
                 <ul className="list-inside list-disc space-y-1 text-[13px]">
                   <li>Pay the delivery person when you receive your order</li>
                   <li>Please keep exact change ready</li>
-                  <li>Available for orders up to ৳10,000</li>
+                  {checkoutSettings.maxCodAmount > 0 && (
+                    <li>Available for orders up to {formatPrice(checkoutSettings.maxCodAmount)}</li>
+                  )}
                 </ul>
               </div>
             )}
@@ -1798,11 +1881,7 @@ export default function CheckoutPage() {
                     {reviewAddress.line1}
                     {reviewAddress.line2 && `, ${reviewAddress.line2}`}
                   </p>
-                  <p className="text-gray-500">
-                    {reviewAddress.area}, {reviewAddress.district}
-                    {reviewAddress.division && `, ${reviewAddress.division}`}
-                    {reviewAddress.postalCode && ` ${reviewAddress.postalCode}`}
-                  </p>
+                  <p className="text-gray-500">{formatAddressLocality(reviewAddress)}</p>
                 </div>
               </div>
             )}
@@ -1915,11 +1994,23 @@ export default function CheckoutPage() {
 
             {/* Terms */}
             <div className="mb-6">
-              <label className="flex items-start gap-3 cursor-pointer">
+              <label
+                className={`flex items-start gap-3 cursor-pointer ${
+                  termsError ? 'border border-rose-300 bg-rose-50 p-3' : ''
+                }`}
+              >
                 <input
+                  ref={termsRef}
                   type="checkbox"
                   checked={termsAccepted}
-                  onChange={(e) => setTermsAccepted(e.target.checked)}
+                  onChange={(e) => {
+                    setTermsAccepted(e.target.checked);
+                    if (e.target.checked) {
+                      setTermsError(false);
+                    }
+                  }}
+                  aria-invalid={termsError}
+                  aria-describedby={termsError ? 'terms-error' : undefined}
                   className="mt-0.5 h-4 w-4 border-gray-300 accent-primary focus:ring-primary"
                 />
                 <span className="text-sm text-gray-600">
@@ -1934,6 +2025,11 @@ export default function CheckoutPage() {
                   .
                 </span>
               </label>
+              {termsError && (
+                <p id="terms-error" role="alert" className="field-error mt-2">
+                  Please accept the Terms &amp; Conditions to place your order.
+                </p>
+              )}
             </div>
 
             <div className="flex flex-col-reverse gap-3 border-t border-gray-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
@@ -1947,11 +2043,10 @@ export default function CheckoutPage() {
               <button
                 type="button"
                 onClick={handlePlaceOrder}
-                disabled={!termsAccepted || isSubmitting}
+                disabled={isSubmitting}
+                aria-disabled={!termsAccepted || isSubmitting}
                 className={`btn btn-lg w-full sm:w-auto ${
-                  termsAccepted && !isSubmitting
-                    ? 'btn-primary'
-                    : 'cursor-not-allowed bg-gray-200 text-gray-500'
+                  termsAccepted && !isSubmitting ? 'btn-primary' : 'bg-gray-200 text-gray-500'
                 }`}
               >
                 {isSubmitting ? (
