@@ -326,7 +326,7 @@ function buildPublicSettings(raw: Record<string, string>): PublicSettings {
       enable_stripe: bool('PAYMENT.enable_stripe', false),
       cod_extra_charge: num('PAYMENT.cod_extra_charge', 0),
       min_order_amount: num('PAYMENT.min_order_amount', 0),
-      max_cod_amount: num('PAYMENT.max_cod_amount', 50000),
+      max_cod_amount: num('PAYMENT.max_cod_amount', 10000),
     },
     seo: {
       meta_title: str('SEO.meta_title'),

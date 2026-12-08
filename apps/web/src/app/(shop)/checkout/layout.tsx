@@ -2,6 +2,7 @@ import { Lock } from 'lucide-react';
 
 import type { Metadata } from 'next';
 
+import { CheckoutSettingsProvider } from '@/components/checkout/checkout-settings';
 import { getSiteConfig } from '@/lib/config/site-config';
 
 export const metadata: Metadata = {
@@ -18,6 +19,12 @@ export const metadata: Metadata = {
 export default async function CheckoutLayout({ children }: { children: React.ReactNode }) {
   const { settings } = await getSiteConfig();
   const siteName = settings.general.site_name;
+  const checkoutSettings = {
+    enableCod: settings.payment.enable_cod,
+    maxCodAmount: settings.payment.max_cod_amount,
+    enableFreeShipping: settings.shipping.enable_free_shipping,
+    freeShippingThreshold: settings.shipping.free_shipping_threshold,
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -36,7 +43,9 @@ export default async function CheckoutLayout({ children }: { children: React.Rea
       </header>
 
       {/* Main content */}
-      <main>{children}</main>
+      <main>
+        <CheckoutSettingsProvider value={checkoutSettings}>{children}</CheckoutSettingsProvider>
+      </main>
     </div>
   );
 }

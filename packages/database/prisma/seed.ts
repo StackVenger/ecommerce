@@ -2878,7 +2878,7 @@ async function seedSettings() {
     { group: 'PAYMENT', key: 'enable_stripe', value: 'false', type: 'boolean' },
     { group: 'PAYMENT', key: 'cod_extra_charge', value: '0', type: 'number' },
     { group: 'PAYMENT', key: 'min_order_amount', value: '100', type: 'number' },
-    { group: 'PAYMENT', key: 'max_cod_amount', value: '50000', type: 'number' },
+    { group: 'PAYMENT', key: 'max_cod_amount', value: '10000', type: 'number' },
 
     // SEO
     {

@@ -25,7 +25,7 @@ const DEFAULTS: PaymentSettings = {
   enable_cod: 'true',
   cod_extra_charge: '0',
   min_order_amount: '100',
-  max_cod_amount: '50000',
+  max_cod_amount: '10000',
   enable_bkash: 'false',
   enable_nagad: 'false',
   enable_rocket: 'false',

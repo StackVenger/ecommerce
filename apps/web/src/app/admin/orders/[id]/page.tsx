@@ -23,6 +23,7 @@ import StatusUpdateDialog from '@/components/admin/orders/status-update-dialog';
 import { EmptyState, LoadingState, PageHeader, SectionHeader } from '@/components/ui/bento';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
+import { formatAddressLocality, getPaymentMethodLabel } from '@/lib/orders/format';
 
 type OrderStatus =
   | 'PENDING'
@@ -112,9 +113,11 @@ function AddressBlock({ address }: { address: OrderDetail['shippingAddress'] }) 
       <p className="mt-3 text-sm font-medium leading-relaxed text-gray-600">
         {address.address}
         <br />
-        {address.area}, {address.city}
-        <br />
-        {address.postalCode}
+        {formatAddressLocality({
+          area: address.area,
+          district: address.city,
+          postalCode: address.postalCode,
+        })}
       </p>
     </div>
   );
@@ -496,7 +499,9 @@ export default function AdminOrderDetailPage() {
             <div className="space-y-3">
               <div className="flex items-center justify-between text-sm">
                 <span className="font-bold text-gray-500">Method</span>
-                <span className="font-black capitalize text-gray-900">{order.paymentMethod}</span>
+                <span className="font-black text-gray-900">
+                  {order.paymentMethod ? getPaymentMethodLabel(order.paymentMethod) : '—'}
+                </span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="font-bold text-gray-500">Status</span>
