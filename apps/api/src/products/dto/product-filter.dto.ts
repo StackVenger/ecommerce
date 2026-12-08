@@ -72,6 +72,8 @@ export class ProductFilterDto {
   @Type(() => Number)
   priceMax?: number;
 
+  // "  casio  " and "casio" are the same search; blank means no search.
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() || undefined : value))
   @IsString()
   @IsOptional()
   search?: string;
