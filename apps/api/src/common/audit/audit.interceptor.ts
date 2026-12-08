@@ -26,16 +26,20 @@ export class AuditInterceptor implements NestInterceptor {
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    const meta = this.reflector.getAllAndOverride<AuditLogMetadata | undefined>(AUDIT_LOG_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
+    const req = context
+      .switchToHttp()
+      .getRequest<Request & { user?: { id?: string; role?: string } }>();
+    // Explicit @AuditLog wins; otherwise every write by staff is recorded.
+    const meta =
+      this.reflector.getAllAndOverride<AuditLogMetadata | undefined>(AUDIT_LOG_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? staffWriteMeta(req);
 
     if (!meta) {
       return next.handle();
     }
 
-    const req = context.switchToHttp().getRequest<Request & { user?: { id?: string } }>();
     const userId = typeof req.user?.id === 'string' ? req.user.id : undefined;
     const ipAddress = extractIp(req);
     const userAgent =
@@ -63,6 +67,51 @@ export class AuditInterceptor implements NestInterceptor {
   }
 }
 
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const STAFF_ROLES = new Set(['ADMIN', 'SUPER_ADMIN']);
+/** Staff's own account and shopping actions are not store changes. */
+const PERSONAL_SEGMENTS = new Set(['auth', 'cart', 'wishlist', 'users', 'chat', 'newsletter']);
+
+/**
+ * Audit metadata for a write made by an admin on a route without
+ * @AuditLog. The entity is named from the route, e.g.
+ * /api/v1/admin/orders/:id/status -> "Order", /api/v1/coupons -> "Coupon".
+ * Returns undefined for reads, non-staff callers and personal routes.
+ */
+export function staffWriteMeta(req: {
+  method: string;
+  user?: { role?: string };
+  route?: { path?: string };
+  originalUrl?: string;
+}): AuditLogMetadata | undefined {
+  if (!WRITE_METHODS.has(req.method.toUpperCase()) || !STAFF_ROLES.has(req.user?.role ?? '')) {
+    return undefined;
+  }
+  const path = (req.route?.path ?? req.originalUrl ?? '').split('?')[0] ?? '';
+  const segments = path
+    .split('/')
+    .filter((seg) => seg && !seg.startsWith(':') && seg !== 'api' && !/^v\d+$/.test(seg));
+  const isAdminRoute = segments[0] === 'admin';
+  const resource = isAdminRoute ? segments[1] : segments[0];
+  if (!resource || (!isAdminRoute && PERSONAL_SEGMENTS.has(resource))) {
+    return undefined;
+  }
+  return { entity: entityName(resource) };
+}
+
+/** "orders" -> "Order", "categories" -> "Category", "product-questions" -> "ProductQuestion". */
+function entityName(resource: string): string {
+  const singular = resource.endsWith('ies')
+    ? `${resource.slice(0, -3)}y`
+    : resource.endsWith('s') && !resource.endsWith('ss')
+      ? resource.slice(0, -1)
+      : resource;
+  return singular
+    .split('-')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join('');
+}
+
 function deriveAction(method: string): string {
   switch (method.toUpperCase()) {
     case 'POST':
@@ -82,6 +131,12 @@ function extractEntityId(req: Request, response: unknown): string | undefined {
   const params = req.params as Record<string, string | undefined> | undefined;
   if (params?.id) {
     return params.id;
+  }
+  if (params?.orderId) {
+    return params.orderId;
+  }
+  if (params?.productId) {
+    return params.productId;
   }
   if (params?.slug) {
     return params.slug;
