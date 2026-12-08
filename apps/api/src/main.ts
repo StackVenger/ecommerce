@@ -57,7 +57,6 @@ async function bootstrap(): Promise<void> {
       transformOptions: {
         enableImplicitConversion: true,
       },
-      disableErrorMessages: configService.get<string>('NODE_ENV') === 'production',
     }),
   );
 

@@ -15,10 +15,11 @@ import {
 import { CouponsService } from './coupons.service';
 import { CreateCouponDto } from './dto/create-coupon.dto';
 import { UpdateCouponDto } from './dto/update-coupon.dto';
+import { ValidateCouponDto } from './dto/validate-coupon.dto';
+import { CurrentUser, AuthenticatedUser } from '../auth/decorators/current-user.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { Roles } from '../auth/decorators/roles.decorator';
-import { CurrentUser, AuthenticatedUser } from '../auth/decorators/current-user.decorator';
 
 /**
  * Coupons controller.
@@ -137,15 +138,8 @@ export class CouponsController {
    */
   @Post('coupons/validate')
   @UseGuards(JwtAuthGuard)
-  async validateCoupon(
-    @Body() body: { code: string; orderAmount: number },
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    const result = await this.couponsService.validateCoupon(
-      body.code,
-      body.orderAmount,
-      user.id,
-    );
+  async validateCoupon(@Body() body: ValidateCouponDto, @CurrentUser() user: AuthenticatedUser) {
+    const result = await this.couponsService.validateCoupon(body.code, body.orderAmount, user.id);
 
     return {
       success: true,

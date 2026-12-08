@@ -183,9 +183,9 @@ export class PaymentService {
   async processRefund(orderId: string, type: RefundType, amountBDT?: number, reason?: string) {
     const payment = await this.getPaymentByOrderId(orderId);
 
-    if (payment.status !== 'COMPLETED') {
+    if (payment.status !== 'PAID') {
       throw new BadRequestException(
-        `Cannot refund payment with status ${payment.status}. Only COMPLETED payments can be refunded.`,
+        `Cannot refund payment with status ${payment.status}. Only PAID payments can be refunded.`,
       );
     }
 
@@ -313,30 +313,27 @@ export class PaymentService {
   async markCODPaid(orderId: string) {
     const payment = await this.getPaymentByOrderId(orderId);
 
-    if (payment.method !== 'COD') {
+    if (payment.method !== 'CASH_ON_DELIVERY') {
       throw new BadRequestException('This payment is not a Cash on Delivery payment');
     }
 
-    if (payment.status === 'COMPLETED') {
+    if (payment.status === 'PAID') {
       throw new BadRequestException('This COD payment is already marked as paid');
     }
 
     await this.prisma.payment.update({
       where: { id: payment.id },
       data: {
-        status: 'COMPLETED',
-        metadata: {
-          collectedAt: new Date().toISOString(),
-          collectionMethod: 'CASH',
-        },
-        updatedAt: new Date(),
+        status: 'PAID',
+        paidAt: new Date(),
+        providerResponse: { collectionMethod: 'CASH' },
       },
     });
 
     // Payment.status is the SOT for payment state — Order.status stays
     // wherever the admin/fulfilment moved it last. No order.update here.
     this.logger.log(
-      `COD payment for order ${orderId} marked as PAID: ${formatBDT(payment.amount)}`,
+      `COD payment for order ${orderId} marked as PAID: ${formatBDT(Number(payment.amount))}`,
     );
 
     // Customer-facing "we received your payment" email. Listeners can be
@@ -351,10 +348,10 @@ export class PaymentService {
     return {
       paymentId: payment.id,
       orderId,
-      amountBDT: payment.amount,
-      amountFormatted: formatBDT(payment.amount),
-      status: 'COMPLETED',
-      message: `Cash on Delivery payment of ${formatBDT(payment.amount)} collected successfully`,
+      amountBDT: Number(payment.amount),
+      amountFormatted: formatBDT(Number(payment.amount)),
+      status: 'PAID',
+      message: `Cash on Delivery payment of ${formatBDT(Number(payment.amount))} collected successfully`,
     };
   }
 
@@ -375,13 +372,13 @@ export class PaymentService {
       await this.prisma.payment.update({
         where: { id: payment.id },
         data: {
-          status: 'COMPLETED',
+          status: 'PAID',
           stripePaymentIntentId: session.payment_intent as string,
           updatedAt: new Date(),
         },
       });
 
-      // Order has no paymentStatus column — Payment.status (COMPLETED) is the SOT.
+      // Order has no paymentStatus column — Payment.status (PAID) is the SOT.
       // Flip order status to CONFIRMED for fulfilment.
       await this.prisma.order.update({
         where: { id: orderId },
@@ -406,8 +403,8 @@ export class PaymentService {
       where: { stripePaymentIntentId: paymentIntent.id },
     });
 
-    if (payment && payment.status !== 'COMPLETED') {
-      await this.updatePaymentStatus(payment.id, 'COMPLETED');
+    if (payment && payment.status !== 'PAID') {
+      await this.updatePaymentStatus(payment.id, 'PAID');
     }
   }
 
@@ -508,15 +505,17 @@ export class PaymentService {
     const [totalRevenue, totalPayments, pendingPayments] = await Promise.all([
       this.prisma.payment.aggregate({
         _sum: { amount: true },
-        where: { status: 'COMPLETED' },
+        where: { status: 'PAID' },
       }),
-      this.prisma.payment.count({ where: { status: 'COMPLETED' } }),
+      this.prisma.payment.count({ where: { status: 'PAID' } }),
       this.prisma.payment.count({ where: { status: 'PENDING' } }),
     ]);
 
+    // Payment.amount is a Decimal; convert before formatting.
+    const revenue = Number(totalRevenue._sum.amount ?? 0);
     return {
-      totalRevenue: totalRevenue._sum.amount || 0,
-      totalRevenueFormatted: formatBDT(totalRevenue._sum.amount || 0),
+      totalRevenue: revenue,
+      totalRevenueFormatted: formatBDT(revenue),
       totalPayments,
       pendingPayments,
       currency: 'BDT',
