@@ -40,6 +40,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         status: true,
         emailVerified: true,
         avatar: true,
+        refreshToken: true,
       },
     });
 
@@ -51,6 +52,13 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new UnauthorizedException('Account is deactivated or suspended');
     }
 
-    return user;
+    // Every login stores a refresh token and logout clears it, so no refresh
+    // token means the session was ended: refuse access tokens issued before.
+    const { refreshToken, ...activeUser } = user;
+    if (!refreshToken) {
+      throw new UnauthorizedException('Session has ended. Please log in again.');
+    }
+
+    return activeUser;
   }
 }
