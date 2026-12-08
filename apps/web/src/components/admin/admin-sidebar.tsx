@@ -210,7 +210,7 @@ export function AdminSidebar({
         {/* Footer */}
         {!collapsed && (
           <div className="border-t border-gray-200 px-6 py-4">
-            <p className="text-xs text-gray-400">ShopBD Admin v1.0</p>
+            <p className="text-xs text-gray-400">Veyborn Admin v1.0</p>
           </div>
         )}
       </aside>
@@ -250,7 +250,7 @@ export function AdminSidebar({
         </nav>
 
         <div className="border-t border-gray-200 px-6 py-4">
-          <p className="text-xs text-gray-400">ShopBD Admin v1.0</p>
+          <p className="text-xs text-gray-400">Veyborn Admin v1.0</p>
         </div>
       </aside>
     </>

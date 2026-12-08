@@ -17,7 +17,7 @@ const EMAIL_TEMPLATES = [
 ] as const;
 
 const SAMPLE_DATA: Record<string, Record<string, any>> = {
-  welcome: { name: 'Rahim Ahmed', shopUrl: 'https://bdshop.com.bd' },
+  welcome: { name: 'Rahim Ahmed', shopUrl: 'https://veyborn.com' },
   'verify-email': { name: 'Rahim Ahmed', verifyUrl: '#', expiresIn: '24 hours' },
   'password-reset': { name: 'Rahim Ahmed', resetUrl: '#', expiresIn: '1 hour' },
   'order-confirmation': {

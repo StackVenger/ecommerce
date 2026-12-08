@@ -8,13 +8,13 @@ import { EmptyState, LoadingState } from '@/components/ui/bento';
 import { apiClient } from '@/lib/api/client';
 
 const STORE_INFO = {
-  name: 'BDShop',
-  nameBn: 'বিডিশপ',
+  name: 'Veyborn',
+  nameBn: 'ভেইবর্ন',
   address: '123 Gulshan Avenue, Dhaka-1212',
   addressBn: '১২৩ গুলশান এভিনিউ, ঢাকা-১২১২',
   phone: '+880-1700-000000',
-  email: 'info@bdshop.com',
-  website: 'www.bdshop.com',
+  email: 'info@veyborn.com',
+  website: 'www.veyborn.com',
   logo: '',
   taxId: '',
 };

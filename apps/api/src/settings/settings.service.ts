@@ -289,8 +289,8 @@ function buildPublicSettings(raw: Record<string, string>): PublicSettings {
 
   return {
     general: {
-      site_name: str('GENERAL.site_name', 'ShopBD'),
-      site_name_bn: str('GENERAL.site_name_bn', 'শপবিডি'),
+      site_name: str('GENERAL.site_name', 'Veyborn'),
+      site_name_bn: str('GENERAL.site_name_bn', 'ভেইবর্ন'),
       site_tagline: str('GENERAL.site_tagline', ''),
       site_tagline_bn: str('GENERAL.site_tagline_bn', ''),
       currency: str('GENERAL.currency', 'BDT'),
