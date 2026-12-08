@@ -836,7 +836,13 @@ export class OrdersService {
       throw new NotFoundException(`Order ${cleaned} not found`);
     }
 
-    return order;
+    // Orders have no payment column; surface the latest payment's method and
+    // status at the top level so clients need not dig into payments[].
+    return {
+      ...order,
+      paymentMethod: order.payments[0]?.method ?? null,
+      paymentStatus: order.payments[0]?.status ?? null,
+    };
   }
 
   async findAllOrders(
