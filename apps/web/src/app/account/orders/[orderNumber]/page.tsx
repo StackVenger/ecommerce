@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, CreditCard, MapPin, Receipt, XCircle } from 'lucide-react';
+import { CheckCircle2, CreditCard, MapPin, Receipt, Truck, XCircle } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -460,6 +460,27 @@ export default function OrderDetailPage() {
 
         {/* Right column: Details */}
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-1">
+          {/* Delivery tracking (shown once the shop has shipped the order) */}
+          {order.shipping?.trackingNumber && (
+            <section className="bento-card p-5 sm:p-6">
+              <div className="mb-4 flex items-center gap-2 border-b border-gray-200 pb-3">
+                <Truck className="h-4 w-4 text-primary" strokeWidth={1.75} />
+                <h3 className="font-heading text-base font-semibold text-gray-900">Delivery</h3>
+              </div>
+              <div className="space-y-1 text-sm text-gray-600">
+                {order.shipping.carrier && (
+                  <p className="font-medium text-gray-900">{order.shipping.carrier}</p>
+                )}
+                <p>
+                  Tracking number:{' '}
+                  <span className="break-all font-mono text-gray-900">
+                    {order.shipping.trackingNumber}
+                  </span>
+                </p>
+              </div>
+            </section>
+          )}
+
           {/* Shipping Address */}
           {addr && (
             <section className="bento-card p-5 sm:p-6">

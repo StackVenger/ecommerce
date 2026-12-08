@@ -172,7 +172,8 @@ export default function StatusUpdateDialog({
     try {
       // Backend expects ORDER_STATUS uppercase enum (PENDING, CONFIRMED, ...);
       // local UI uses lowercase. Normalize on the wire. Tracking info is
-      // folded into the optional note (no separate columns yet).
+      // saved on the order's shipping record and also kept in the note so
+      // the status history shows it.
       const noteParts = [
         notes.trim(),
         trackingProvider.trim() && `Carrier: ${trackingProvider.trim()}`,
@@ -182,6 +183,8 @@ export default function StatusUpdateDialog({
       await apiClient.patch(`/admin/orders/${orderId}/status`, {
         status: selectedStatus.toUpperCase(),
         notifyCustomer,
+        ...(trackingNumber.trim() ? { trackingNumber: trackingNumber.trim() } : {}),
+        ...(trackingProvider.trim() ? { carrier: trackingProvider.trim() } : {}),
         ...(noteParts.length ? { note: noteParts.join(' — ') } : {}),
       });
 

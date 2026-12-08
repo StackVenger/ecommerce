@@ -87,6 +87,7 @@ interface OrderDetail {
   totalAmount: number;
   shippingMethod: string;
   trackingNumber: string | null;
+  carrier?: string | null;
   notes: string | null;
   timeline: TimelineEvent[];
   createdAt: string;
@@ -295,9 +296,12 @@ export default function AdminOrderDetailPage() {
         <div className="bento-card col-span-2 flex flex-col justify-between gap-2 p-6 lg:col-span-1">
           <p className="eyebrow">Tracking</p>
           {order.trackingNumber ? (
-            <p className="truncate font-mono text-sm font-bold text-gray-900">
-              {order.trackingNumber}
-            </p>
+            <div className="min-w-0">
+              <p className="truncate font-mono text-sm font-bold text-gray-900">
+                {order.trackingNumber}
+              </p>
+              {order.carrier && <p className="truncate text-xs text-gray-500">{order.carrier}</p>}
+            </div>
           ) : (
             <p className="text-sm text-gray-500">Not assigned yet</p>
           )}

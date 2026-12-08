@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, IsEnum, IsOptional, IsBoolean } from 'class-validator';
+import { IsNotEmpty, IsString, IsEnum, IsOptional, IsBoolean, MaxLength } from 'class-validator';
 
 /**
  * Valid order statuses and their allowed transitions.
@@ -58,4 +58,16 @@ export class UpdateOrderStatusDto {
   @IsBoolean()
   @IsOptional()
   notifyCustomer?: boolean;
+
+  /** Courier's tracking number, saved on the order when it ships. */
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  trackingNumber?: string;
+
+  /** Courier name (e.g. Pathao, Steadfast), saved with the tracking number. */
+  @IsString()
+  @IsOptional()
+  @MaxLength(60)
+  carrier?: string;
 }
