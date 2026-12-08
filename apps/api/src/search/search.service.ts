@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -22,11 +23,10 @@ interface SearchResult {
   price: number;
   salePrice: number | null;
   images: string[];
-  averageRating: number | null;
+  averageRating: number;
   reviewCount: number;
   categoryName: string | null;
   brandName: string | null;
-  rank: number;
 }
 
 interface SuggestResult {
@@ -39,124 +39,131 @@ interface SuggestResult {
   categoryName: string | null;
 }
 
+/** Only products customers can buy are searchable. */
+const SEARCHABLE: Prisma.ProductWhereInput = { status: 'ACTIVE' };
+
+const MAX_LIMIT = 100;
+
+/**
+ * Every word of the query must match the name, SKU, brand, tags or
+ * description. Plain substring matching (not to_tsquery) so terms like
+ * "G-Shock" or "GA-2100" match as typed.
+ */
+export function buildSearchWhere(params: {
+  query?: string;
+  categoryId?: string;
+  brandId?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  inStock?: boolean;
+}): Prisma.ProductWhereInput {
+  const words = (params.query ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 8);
+  const and: Prisma.ProductWhereInput[] = words.map((word) => ({
+    OR: [
+      { name: { contains: word, mode: 'insensitive' } },
+      { sku: { contains: word, mode: 'insensitive' } },
+      { brand: { name: { contains: word, mode: 'insensitive' } } },
+      { tags: { has: word.toLowerCase() } },
+      { description: { contains: word, mode: 'insensitive' } },
+    ],
+  }));
+
+  if (params.categoryId) {
+    and.push({ categoryId: params.categoryId });
+  }
+  if (params.brandId) {
+    and.push({ brandId: params.brandId });
+  }
+  if (params.minPrice !== undefined && Number.isFinite(params.minPrice)) {
+    and.push({ price: { gte: params.minPrice } });
+  }
+  if (params.maxPrice !== undefined && Number.isFinite(params.maxPrice)) {
+    and.push({ price: { lte: params.maxPrice } });
+  }
+  if (params.inStock) {
+    and.push({ quantity: { gt: 0 } });
+  }
+
+  return { ...SEARCHABLE, AND: and };
+}
+
+/**
+ * The storefront shows `salePrice` as the price to pay and `price` struck
+ * through. Products store the selling price in `price` and the old price in
+ * `compareAtPrice`, so map them when the product is discounted.
+ */
+export function toDisplayPrices(price: unknown, compareAtPrice: unknown) {
+  const selling = Number(price);
+  const was =
+    compareAtPrice === null || compareAtPrice === undefined ? null : Number(compareAtPrice);
+  return was !== null && was > selling
+    ? { price: was, salePrice: selling }
+    : { price: selling, salePrice: null };
+}
+
+function orderFor(sortBy: SearchParams['sortBy']): Prisma.ProductOrderByWithRelationInput[] {
+  switch (sortBy) {
+    case 'price_asc':
+      return [{ price: 'asc' }];
+    case 'price_desc':
+      return [{ price: 'desc' }];
+    case 'newest':
+      return [{ createdAt: 'desc' }];
+    case 'rating':
+      return [{ averageRating: 'desc' }, { totalReviews: 'desc' }];
+    default:
+      return [{ isFeatured: 'desc' }, { viewCount: 'desc' }, { createdAt: 'desc' }];
+  }
+}
+
 @Injectable()
 export class SearchService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Full-text search using PostgreSQL ts_vector and ts_rank.
+   * Product search with filters. An empty query lists everything that
+   * matches the filters (the category page uses it that way).
    */
   async search(params: SearchParams) {
-    const {
-      query,
-      page = 1,
-      limit = 20,
-      categoryId,
-      brandId,
-      minPrice,
-      maxPrice,
-      sortBy = 'relevance',
-      inStock,
-    } = params;
+    const page = Math.max(1, Math.floor(Number(params.page) || 1));
+    const limit = Math.min(MAX_LIMIT, Math.max(1, Math.floor(Number(params.limit) || 20)));
+    const where = buildSearchWhere(params);
 
-    const offset = (page - 1) * limit;
-
-    const tsQuery = query
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((word) => `${word}:*`)
-      .join(' & ');
-
-    if (!tsQuery) {
-      return { products: [], pagination: { total: 0, page, limit, pages: 0 } };
-    }
-
-    const conditions: string[] = [
-      `p."isPublished" = true`,
-      `(
-        to_tsvector('english', COALESCE(p.name, '') || ' ' || COALESCE(p.description, '') || ' ' || COALESCE(p.sku, ''))
-        @@ to_tsquery('english', $1)
-      )`,
-    ];
-
-    const queryParams: (string | number | boolean)[] = [tsQuery];
-    let paramIndex = 2;
-
-    if (categoryId) {
-      conditions.push(`p."categoryId" = $${paramIndex}`);
-      queryParams.push(categoryId);
-      paramIndex++;
-    }
-
-    if (brandId) {
-      conditions.push(`p."brandId" = $${paramIndex}`);
-      queryParams.push(brandId);
-      paramIndex++;
-    }
-
-    if (minPrice !== undefined) {
-      conditions.push(`COALESCE(p."salePrice", p.price) >= $${paramIndex}`);
-      queryParams.push(minPrice);
-      paramIndex++;
-    }
-
-    if (maxPrice !== undefined) {
-      conditions.push(`COALESCE(p."salePrice", p.price) <= $${paramIndex}`);
-      queryParams.push(maxPrice);
-      paramIndex++;
-    }
-
-    if (inStock) {
-      conditions.push(`p.stock > 0`);
-    }
-
-    const whereClause = conditions.join(' AND ');
-
-    const orderClause =
-      sortBy === 'price_asc'
-        ? 'COALESCE(p."salePrice", p.price) ASC'
-        : sortBy === 'price_desc'
-          ? 'COALESCE(p."salePrice", p.price) DESC'
-          : sortBy === 'newest'
-            ? 'p."createdAt" DESC'
-            : sortBy === 'rating'
-              ? 'avg_rating DESC NULLS LAST'
-              : 'rank DESC';
-
-    const sql = `
-      SELECT
-        p.id, p.name, p.slug, p.description, p.price, p."salePrice", p.images,
-        c.name AS "categoryName",
-        b.name AS "brandName",
-        COALESCE(AVG(r.rating), 0) AS "averageRating",
-        COUNT(r.id)::int AS "reviewCount",
-        ts_rank(
-          to_tsvector('english', COALESCE(p.name, '') || ' ' || COALESCE(p.description, '') || ' ' || COALESCE(p.sku, '')),
-          to_tsquery('english', $1)
-        ) AS rank
-      FROM products p
-      LEFT JOIN categories c ON c.id = p."categoryId"
-      LEFT JOIN brands b ON b.id = p."brandId"
-      LEFT JOIN reviews r ON r."productId" = p.id AND r.status = 'APPROVED'
-      WHERE ${whereClause}
-      GROUP BY p.id, c.name, b.name
-      ORDER BY ${orderClause}
-      LIMIT ${limit} OFFSET ${offset}
-    `;
-
-    const countSql = `
-      SELECT COUNT(DISTINCT p.id)::int AS total
-      FROM products p
-      WHERE ${whereClause}
-    `;
-
-    const [products, countResult] = await Promise.all([
-      this.prisma.$queryRawUnsafe<SearchResult[]>(sql, ...queryParams),
-      this.prisma.$queryRawUnsafe<[{ total: number }]>(countSql, ...queryParams),
+    const [rows, total] = await Promise.all([
+      this.prisma.product.findMany({
+        where,
+        orderBy: orderFor(params.sortBy),
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          shortDescription: true,
+          price: true,
+          compareAtPrice: true,
+          averageRating: true,
+          totalReviews: true,
+          images: { orderBy: { sortOrder: 'asc' }, select: { url: true } },
+          category: { select: { name: true } },
+          brand: { select: { name: true } },
+        },
+      }),
+      this.prisma.product.count({ where }),
     ]);
 
-    const total = countResult[0]?.total ?? 0;
+    const products: SearchResult[] = rows.map((p) => ({
+      id: p.id,
+      name: p.name,
+      slug: p.slug,
+      description: p.shortDescription,
+      ...toDisplayPrices(p.price, p.compareAtPrice),
+      images: p.images.map((i) => i.url),
+      averageRating: Number(p.averageRating),
+      reviewCount: p.totalReviews,
+      categoryName: p.category?.name ?? null,
+      brandName: p.brand?.name ?? null,
+    }));
 
     return {
       products,
@@ -165,42 +172,51 @@ export class SearchService {
   }
 
   /**
-   * Autocomplete suggestions — lightweight search returning top 8 matches.
-   * Uses ILIKE for prefix matching + ts_rank for relevance ordering.
+   * Autocomplete suggestions: name or SKU contains the text, names that
+   * start with it first.
    */
   async suggest(query: string, limit = 8): Promise<SuggestResult[]> {
-    if (!query || query.trim().length < 2) {
+    const text = (query ?? '').trim();
+    if (text.length < 2) {
       return [];
     }
+    const take = Math.min(20, Math.max(1, Math.floor(Number(limit) || 8)));
 
-    const searchTerm = `%${query.trim()}%`;
+    const rows = await this.prisma.product.findMany({
+      where: {
+        ...SEARCHABLE,
+        OR: [
+          { name: { contains: text, mode: 'insensitive' } },
+          { sku: { contains: text, mode: 'insensitive' } },
+          { brand: { name: { contains: text, mode: 'insensitive' } } },
+        ],
+      },
+      orderBy: [{ viewCount: 'desc' }, { name: 'asc' }],
+      take: take * 3,
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        price: true,
+        compareAtPrice: true,
+        images: { orderBy: { sortOrder: 'asc' }, take: 1, select: { url: true } },
+        category: { select: { name: true } },
+      },
+    });
 
-    const results = await this.prisma.$queryRawUnsafe<SuggestResult[]>(
-      `
-      SELECT
-        p.id,
-        p.name,
-        p.slug,
-        p.price,
-        p."salePrice",
-        p.images[1] AS image,
-        c.name AS "categoryName"
-      FROM products p
-      LEFT JOIN categories c ON c.id = p."categoryId"
-      WHERE p."isPublished" = true
-        AND (p.name ILIKE $1 OR p.sku ILIKE $1)
-      ORDER BY
-        CASE WHEN p.name ILIKE $2 THEN 0 ELSE 1 END,
-        p."salesCount" DESC NULLS LAST,
-        p.name ASC
-      LIMIT $3
-      `,
-      searchTerm,
-      `${query.trim()}%`, // prefix match gets priority
-      limit,
-    );
-
-    return results;
+    const lower = text.toLowerCase();
+    return rows
+      .map((p, index) => ({ p, index, prefix: p.name.toLowerCase().startsWith(lower) ? 0 : 1 }))
+      .sort((a, b) => a.prefix - b.prefix || a.index - b.index)
+      .slice(0, take)
+      .map(({ p }) => ({
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        ...toDisplayPrices(p.price, p.compareAtPrice),
+        image: p.images[0]?.url ?? null,
+        categoryName: p.category?.name ?? null,
+      }));
   }
 
   /**
@@ -208,7 +224,9 @@ export class SearchService {
    */
   async logSearch(term: string, resultsCount: number): Promise<void> {
     const trimmed = term.trim().toLowerCase();
-    if (!trimmed) return;
+    if (!trimmed) {
+      return;
+    }
     await this.prisma.searchLog.create({
       data: { term: trimmed, resultsCount },
     });

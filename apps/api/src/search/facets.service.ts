@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { buildSearchWhere } from './search.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 interface FacetBucket {
@@ -30,77 +31,32 @@ export class FacetsService {
    * Generate faceted filters for product listing.
    * Can be scoped by category or search query.
    */
-  async getFacets(params: {
-    categoryId?: string;
-    query?: string;
-  }): Promise<FacetResult> {
+  async getFacets(params: { categoryId?: string; query?: string }): Promise<FacetResult> {
     const { categoryId, query } = params;
 
-    const baseWhere: Record<string, unknown> = { isPublished: true };
-    if (categoryId) baseWhere.categoryId = categoryId;
+    // Same matching as product search; Prisma parameterises every value.
+    const baseWhere = buildSearchWhere({ query, categoryId });
 
-    // For query-based filtering, use a simpler approach
-    if (query) {
-      baseWhere.OR = [
-        { name: { contains: query, mode: 'insensitive' } },
-        { description: { contains: query, mode: 'insensitive' } },
-      ];
-    }
-
-    const [
-      categoryFacets,
-      brandFacets,
-      priceAgg,
-      ratingFacets,
-      availabilityFacets,
-    ] = await Promise.all([
-      // Category facets
-      this.prisma.product.groupBy({
-        by: ['categoryId'],
-        where: baseWhere,
-        _count: { id: true },
-      }),
-
-      // Brand facets
-      this.prisma.product.groupBy({
-        by: ['brandId'],
-        where: baseWhere,
-        _count: { id: true },
-      }),
-
-      // Price range
-      this.prisma.product.aggregate({
-        where: baseWhere,
-        _min: { price: true },
-        _max: { price: true },
-      }),
-
-      // Rating distribution (from reviews)
-      this.prisma.$queryRawUnsafe<{ rating: number; count: number }[]>(`
-        SELECT
-          FLOOR(COALESCE(AVG(r.rating), 0))::int AS rating,
-          COUNT(DISTINCT p.id)::int AS count
-        FROM products p
-        LEFT JOIN reviews r ON r."productId" = p.id AND r.status = 'APPROVED'
-        WHERE p."isPublished" = true
-        ${categoryId ? `AND p."categoryId" = '${categoryId}'` : ''}
-        GROUP BY FLOOR(COALESCE(AVG(r.rating), 0))
-        HAVING FLOOR(COALESCE(AVG(r.rating), 0)) > 0
-        ORDER BY rating DESC
-      `),
-
-      // Availability
-      this.prisma.product.groupBy({
-        by: ['stock'],
-        where: baseWhere,
-        _count: { id: true },
-      }),
-    ]);
+    const [categoryFacets, brandFacets, priceAgg, ratingFacets, inStock, outOfStock] =
+      await Promise.all([
+        this.prisma.product.groupBy({ by: ['categoryId'], where: baseWhere, _count: { id: true } }),
+        this.prisma.product.groupBy({ by: ['brandId'], where: baseWhere, _count: { id: true } }),
+        this.prisma.product.aggregate({
+          where: baseWhere,
+          _min: { price: true },
+          _max: { price: true },
+        }),
+        // Products by whole-star rating, from the stored review average.
+        this.prisma.product.findMany({
+          where: { AND: [baseWhere, { averageRating: { gte: 1 } }] },
+          select: { averageRating: true },
+        }),
+        this.prisma.product.count({ where: { AND: [baseWhere, { quantity: { gt: 0 } }] } }),
+        this.prisma.product.count({ where: { AND: [baseWhere, { quantity: { lte: 0 } }] } }),
+      ]);
 
     // Resolve category names
-    const categoryIds = categoryFacets
-      .map((f) => f.categoryId)
-      .filter(Boolean) as string[];
+    const categoryIds = categoryFacets.map((f) => f.categoryId).filter(Boolean);
     const categories = categoryIds.length
       ? await this.prisma.category.findMany({
           where: { id: { in: categoryIds } },
@@ -109,9 +65,7 @@ export class FacetsService {
       : [];
 
     // Resolve brand names
-    const brandIds = brandFacets
-      .map((f) => f.brandId)
-      .filter(Boolean) as string[];
+    const brandIds = brandFacets.map((f) => f.brandId).filter(Boolean) as string[];
     const brands = brandIds.length
       ? await this.prisma.brand.findMany({
           where: { id: { in: brandIds } },
@@ -120,20 +74,18 @@ export class FacetsService {
       : [];
 
     // Build price ranges (BDT)
-    const minPrice = priceAgg._min.price ?? 0;
-    const maxPrice = priceAgg._max.price ?? 10000;
+    const minPrice = Number(priceAgg._min.price ?? 0);
+    const maxPrice = Number(priceAgg._max.price ?? 10000);
     const priceRanges = this.buildPriceRanges(minPrice, maxPrice);
 
-    // Calculate availability
-    let inStock = 0;
-    let outOfStock = 0;
-    for (const f of availabilityFacets) {
-      if ((f.stock as unknown as number) > 0) {
-        inStock += f._count.id;
-      } else {
-        outOfStock += f._count.id;
-      }
+    const ratingCounts = new Map<number, number>();
+    for (const { averageRating } of ratingFacets) {
+      const stars = Math.floor(Number(averageRating));
+      ratingCounts.set(stars, (ratingCounts.get(stars) ?? 0) + 1);
     }
+    const ratings = [...ratingCounts.entries()]
+      .sort(([a], [b]) => b - a)
+      .map(([rating, count]) => ({ rating, count }));
 
     return {
       categories: categoryFacets.map((f) => {
@@ -156,7 +108,7 @@ export class FacetsService {
         }),
       priceRange: { min: minPrice, max: maxPrice },
       priceRanges,
-      ratings: ratingFacets.map((r) => ({
+      ratings: ratings.map((r) => ({
         value: String(r.rating),
         label: `${r.rating}+ stars`,
         count: r.count,
