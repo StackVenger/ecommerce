@@ -152,6 +152,17 @@ export class CartService {
       if (!variant.isActive) {
         throw new BadRequestException('The selected variant is not available');
       }
+    } else {
+      // A product sold in options (size, strap, colour…) needs one chosen;
+      // otherwise the line would use the base product's price and stock.
+      const activeVariants = await this.prisma.productVariant.count({
+        where: { productId: dto.productId, isActive: true },
+      });
+      if (activeVariants > 0) {
+        throw new BadRequestException(
+          'Please choose an option for this product on its page before adding it to the cart.',
+        );
+      }
     }
 
     const availableStock = variant ? variant.quantity : product.quantity;
