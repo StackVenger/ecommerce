@@ -166,7 +166,7 @@ function RegisterContent() {
     setServerError(null);
 
     try {
-      await registerUser({
+      const { verificationEmailSent } = await registerUser({
         firstName: values.firstName,
         lastName: values.lastName,
         email: values.email,
@@ -174,7 +174,13 @@ function RegisterContent() {
         acceptTerms: values.acceptTerms,
       });
 
-      toast.success('Account created! Please check your email to verify.');
+      if (verificationEmailSent) {
+        toast.success('Account created! Please check your email to verify.');
+      } else {
+        toast.warning(
+          'Account created, but we could not send the verification email. Use "Resend" on the next page.',
+        );
+      }
       router.push('/verify-email');
     } catch (error) {
       if (error instanceof ApiClientError) {

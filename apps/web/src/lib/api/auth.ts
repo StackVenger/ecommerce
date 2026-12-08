@@ -93,9 +93,15 @@ export async function login(
 /**
  * Register a new customer account.
  */
-export async function register(payload: RegisterRequest): Promise<AuthResponse> {
+export async function register(
+  payload: RegisterRequest,
+): Promise<AuthResponse & { verificationEmailSent: boolean }> {
   const { data } = await apiClient.post<ApiResponse<any>>('/auth/register', payload);
-  return normalizeAuthResponse(data.data);
+  // Older APIs did not report this; assume the email went out.
+  return {
+    ...normalizeAuthResponse(data.data),
+    verificationEmailSent: data.data?.verificationEmailSent !== false,
+  };
 }
 
 /**

@@ -33,7 +33,7 @@ const defaultAuthValue: AuthContextValue = {
   isSubmitting: false,
   isAuthenticated: false,
   login: async () => {},
-  register: async () => {},
+  register: async () => ({ verificationEmailSent: false }),
   loginWithFirebase: async () => {},
   logout: async () => {},
   deleteAccount: async () => {},

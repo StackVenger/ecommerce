@@ -132,11 +132,14 @@ export class AuthController {
 
     return {
       statusCode: HttpStatus.CREATED,
-      message: 'Registration successful. Please verify your email address.',
+      message: result.verificationEmailSent
+        ? 'Registration successful. Please verify your email address.'
+        : 'Registration successful. We could not send the verification email; you can resend it from your account.',
       data: {
         user: result.user,
         accessToken: result.accessToken,
         refreshToken: result.refreshToken,
+        verificationEmailSent: result.verificationEmailSent,
       },
     };
   }

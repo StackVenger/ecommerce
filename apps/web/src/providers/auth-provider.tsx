@@ -32,7 +32,8 @@ export interface AuthContextValue {
   /** Log in with email and password. */
   login: (payload: LoginRequest) => Promise<void>;
   /** Create a new account and auto-login. */
-  register: (payload: RegisterRequest) => Promise<void>;
+  /** Resolves with whether the verification email could be sent. */
+  register: (payload: RegisterRequest) => Promise<{ verificationEmailSent: boolean }>;
   /** Log in with a Firebase ID token (Google / Facebook via Firebase Auth). */
   loginWithFirebase: (idToken: string) => Promise<void>;
   /** Log out and clear tokens. */
@@ -156,6 +157,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         setTokens(tokens.accessToken, tokens.refreshToken, tokens.expiresIn);
         setUser(authUser);
         startAutoRefresh();
+        return { verificationEmailSent: response.verificationEmailSent };
       } finally {
         setIsSubmitting(false);
       }
