@@ -11,7 +11,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+
 import { NewsletterService, SubscribeDto, NewsletterSubscription } from './newsletter.service';
+import { AdminGuard } from '../admin/guards/admin.guard';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @ApiTags('Newsletter')
 @Controller('newsletter')
@@ -36,9 +39,7 @@ export class NewsletterController {
   @ApiOperation({ summary: 'Unsubscribe from newsletter' })
   @ApiResponse({ status: 200, description: 'Successfully unsubscribed' })
   @ApiResponse({ status: 404, description: 'Subscription not found' })
-  async unsubscribe(
-    @Param('token') token: string,
-  ): Promise<{ message: string }> {
+  async unsubscribe(@Param('token') token: string): Promise<{ message: string }> {
     await this.newsletterService.unsubscribe(token);
     return {
       message: 'Successfully unsubscribed from the newsletter',
@@ -58,6 +59,7 @@ export class NewsletterController {
   }
 
   @Get('subscribers')
+  @UseGuards(JwtAuthGuard, AdminGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'List all subscribers (admin)' })
   @ApiResponse({ status: 200, description: 'List of subscribers' })

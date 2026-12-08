@@ -6,16 +6,18 @@ import {
   Body,
   Param,
   Headers,
-  Query,
   Req,
   RawBodyRequest,
   UseGuards,
+  BadRequestException,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Request } from 'express';
 
-import { PaymentService } from './payment.service';
 import { RefundDto } from './dto/refund.dto';
+import { PaymentService } from './payment.service';
+import { AdminGuard } from '../admin/guards/admin.guard';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { OptionalAuthGuard } from '../auth/guards/optional-auth.guard';
 
 interface CreateCheckoutSessionDto {
@@ -42,10 +44,7 @@ export class PaymentController {
 
   @Post('stripe/create-session')
   @UseGuards(OptionalAuthGuard)
-  async createCheckoutSession(
-    @Body() body: CreateCheckoutSessionDto,
-    @Req() req: Request,
-  ) {
+  async createCheckoutSession(@Body() body: CreateCheckoutSessionDto, @Req() req: Request) {
     const user = req.user as any;
     // Use user email for authenticated, or body.customerEmail for guests
     const customerEmail = user?.email || body.customerEmail || '';
@@ -69,8 +68,8 @@ export class PaymentController {
     @Headers('stripe-signature') signature: string,
   ) {
     const rawBody = req.rawBody;
-    if (!rawBody) {
-      return { success: false, error: 'Missing raw body' };
+    if (!rawBody || !signature) {
+      throw new BadRequestException('Missing webhook body or signature');
     }
 
     const result = await this.paymentService.handleWebhook(rawBody, signature);
@@ -82,11 +81,8 @@ export class PaymentController {
   }
 
   @Post('admin/refund/:orderId')
-  @UseGuards(AuthGuard('jwt'))
-  async processRefund(
-    @Param('orderId') orderId: string,
-    @Body() refundDto: RefundDto,
-  ) {
+  @UseGuards(AuthGuard('jwt'), AdminGuard)
+  async processRefund(@Param('orderId') orderId: string, @Body() refundDto: RefundDto) {
     const result = await this.paymentService.processRefund(
       orderId,
       refundDto.type,
@@ -103,10 +99,7 @@ export class PaymentController {
   @Post('cod/create')
   @UseGuards(OptionalAuthGuard)
   async createCODPayment(@Body() body: CreateCODPaymentDto) {
-    const result = await this.paymentService.createCODPayment(
-      body.orderId,
-      body.amountBDT,
-    );
+    const result = await this.paymentService.createCODPayment(body.orderId, body.amountBDT);
 
     return {
       success: true,
@@ -115,7 +108,7 @@ export class PaymentController {
   }
 
   @Patch('admin/cod/:orderId/paid')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), AdminGuard)
   async markCODPaid(@Param('orderId') orderId: string) {
     const result = await this.paymentService.markCODPaid(orderId);
 
@@ -126,9 +119,12 @@ export class PaymentController {
   }
 
   @Get('order/:orderId')
-  @UseGuards(OptionalAuthGuard)
-  async getPaymentByOrder(@Param('orderId') orderId: string) {
-    const payment = await this.paymentService.getPaymentByOrderId(orderId);
+  @UseGuards(AuthGuard('jwt'))
+  async getPaymentByOrder(
+    @Param('orderId') orderId: string,
+    @CurrentUser() user: { id: string; role: string },
+  ) {
+    const payment = await this.paymentService.getPaymentForViewer(orderId, user);
 
     return {
       success: true,
@@ -137,7 +133,7 @@ export class PaymentController {
   }
 
   @Get('stats')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), AdminGuard)
   async getPaymentStats() {
     const stats = await this.paymentService.getPaymentStats();
 

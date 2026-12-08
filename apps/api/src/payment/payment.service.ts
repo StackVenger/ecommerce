@@ -439,6 +439,34 @@ export class PaymentService {
     return payment;
   }
 
+  /**
+   * Payment summary for the order's owner or an admin. Anyone else gets a 404,
+   * so the endpoint does not reveal which order ids exist.
+   */
+  async getPaymentForViewer(orderId: string, viewer: { id: string; role: string }) {
+    const payment = await this.prisma.payment.findFirst({
+      where: { orderId },
+      select: {
+        id: true,
+        orderId: true,
+        method: true,
+        amount: true,
+        currency: true,
+        status: true,
+        createdAt: true,
+        order: { select: { userId: true, orderNumber: true } },
+      },
+    });
+
+    const isAdmin = viewer.role === 'ADMIN' || viewer.role === 'SUPER_ADMIN';
+    if (!payment || (!isAdmin && payment.order.userId !== viewer.id)) {
+      throw new NotFoundException(`Payment not found for order ${orderId}`);
+    }
+
+    const { order, ...summary } = payment;
+    return { ...summary, orderNumber: order.orderNumber };
+  }
+
   async createPaymentRecord(data: {
     orderId: string;
     method: 'STRIPE' | 'COD';
