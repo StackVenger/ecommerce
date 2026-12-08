@@ -8,6 +8,7 @@ import {
   UnauthorizedException,
   ForbiddenException,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -75,7 +76,10 @@ export class AuthService {
    * Send the verify-email template containing the 6-digit OTP. Failures are logged
    * but never thrown — registration must not fail because SMTP is misconfigured.
    */
-  private async deliverVerificationEmail(to: string, name: string, otp: string): Promise<void> {
+  // Returns false when the email could not be sent (logged). Callers decide
+  // what the customer sees; a mail outage must not fail a registration whose
+  // account was already created.
+  private async deliverVerificationEmail(to: string, name: string, otp: string): Promise<boolean> {
     try {
       await this.emailService.sendEmail({
         to,
@@ -83,13 +87,14 @@ export class AuthService {
         template: 'verify-email',
         context: { name, code: otp, expiresIn: '24 hours' },
       });
+      return true;
     } catch (error) {
       const err = error as Error & { code?: string; response?: string };
       this.logger.error(
         `Verification email failed for ${to}: ${err.message} (code=${err.code ?? 'n/a'})`,
         err.stack,
       );
-      throw error;
+      return false;
     }
   }
 
@@ -180,7 +185,9 @@ export class AuthService {
 
     this.logger.log(`New user registered: ${user.email}`);
 
-    await this.deliverVerificationEmail(
+    // The account exists at this point. If the email fails, still sign the
+    // customer in; they can resend the code from the verify-email page.
+    const verificationEmailSent = await this.deliverVerificationEmail(
       user.email,
       `${user.firstName} ${user.lastName}`.trim(),
       verifyToken,
@@ -189,6 +196,7 @@ export class AuthService {
     return {
       user,
       ...tokens,
+      verificationEmailSent,
     };
   }
 
@@ -428,11 +436,16 @@ export class AuthService {
 
     this.logger.log(`Verification email resent to: ${user.email}`);
 
-    await this.deliverVerificationEmail(
+    const sent = await this.deliverVerificationEmail(
       user.email,
       `${user.firstName} ${user.lastName}`.trim(),
       verifyToken,
     );
+    if (!sent) {
+      throw new ServiceUnavailableException(
+        'We could not send the email right now. Please try again in a few minutes.',
+      );
+    }
 
     return {
       message: 'If an account with this email exists, a verification email has been sent.',
