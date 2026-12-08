@@ -11,6 +11,9 @@ import { setupSwagger } from './common/swagger/swagger.config';
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // Keep the unparsed body on req.rawBody: Stripe webhook signatures are
+    // computed over the exact bytes, so they cannot be verified without it.
+    rawBody: true,
     logger: ['log', 'error', 'warn', 'debug', 'verbose'],
   });
 

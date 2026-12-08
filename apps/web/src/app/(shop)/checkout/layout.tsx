@@ -21,6 +21,7 @@ export default async function CheckoutLayout({ children }: { children: React.Rea
   const siteName = settings.general.site_name;
   const checkoutSettings = {
     enableCod: settings.payment.enable_cod,
+    enableStripe: settings.payment.enable_stripe,
     maxCodAmount: settings.payment.max_cod_amount,
     enableFreeShipping: settings.shipping.enable_free_shipping,
     freeShippingThreshold: settings.shipping.free_shipping_threshold,

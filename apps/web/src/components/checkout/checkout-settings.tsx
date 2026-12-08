@@ -9,6 +9,8 @@ import { createContext, useContext } from 'react';
  */
 export interface CheckoutSettings {
   enableCod: boolean;
+  /** Card payments via Stripe (PAYMENT.enable_stripe). Off = card not offered. */
+  enableStripe: boolean;
   /** Highest order total allowed on Cash on Delivery; 0 = no limit. */
   maxCodAmount: number;
   enableFreeShipping: boolean;
@@ -17,6 +19,7 @@ export interface CheckoutSettings {
 
 const DEFAULTS: CheckoutSettings = {
   enableCod: true,
+  enableStripe: false,
   maxCodAmount: 10000,
   enableFreeShipping: true,
   freeShippingThreshold: 2000,
