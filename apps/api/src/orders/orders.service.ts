@@ -822,6 +822,9 @@ export class OrdersService {
           orderBy: { createdAt: 'desc' as const },
           take: 1,
         },
+        shipping: {
+          select: { trackingNumber: true, carrier: true, shippedAt: true, deliveredAt: true },
+        },
       },
     });
 
@@ -1253,6 +1256,7 @@ export class OrdersService {
       totalAmount: Number(order.totalAmount),
       shippingMethod: order.shipping?.shippingMethod?.name ?? '',
       trackingNumber: order.shipping?.trackingNumber ?? null,
+      carrier: order.shipping?.carrier ?? null,
       notes: order.notes,
       timeline: [],
       createdAt: order.createdAt,
@@ -1408,6 +1412,26 @@ export class OrdersService {
         data: updateData,
         include: { items: true },
       });
+
+      // Record courier details and ship / delivery times on the order's
+      // shipping row, which the admin and customer order pages read.
+      if (dto.status === OrderStatus.SHIPPED) {
+        const tracking = {
+          shippedAt: new Date(),
+          ...(dto.trackingNumber?.trim() ? { trackingNumber: dto.trackingNumber.trim() } : {}),
+          ...(dto.carrier?.trim() ? { carrier: dto.carrier.trim() } : {}),
+        };
+        await tx.orderShipping.upsert({
+          where: { orderId },
+          update: tracking,
+          create: { orderId, cost: next.shippingCost, ...tracking },
+        });
+      } else if (dto.status === OrderStatus.DELIVERED) {
+        await tx.orderShipping.updateMany({
+          where: { orderId },
+          data: { deliveredAt: new Date() },
+        });
+      }
 
       // When the order completes, also mark the latest Payment row as
       // PAID so the admin list reflects post-delivery payment state.

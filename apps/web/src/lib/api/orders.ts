@@ -173,6 +173,13 @@ export interface OrderDetail {
   updatedAt: string;
   shippingAddress: OrderShippingAddress;
   payments: Array<{ method: string; status: string }>;
+  /** Courier details, set by the shop when the order ships. */
+  shipping?: {
+    trackingNumber: string | null;
+    carrier: string | null;
+    shippedAt: string | null;
+    deliveredAt: string | null;
+  } | null;
   items: OrderDetailItem[];
 }
 
