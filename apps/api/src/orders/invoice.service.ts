@@ -135,6 +135,9 @@ export class InvoiceService {
 
     const browser = await puppeteer.launch({
       headless: true,
+      // Set in the Docker image to the system Chromium; unset in local dev,
+      // where puppeteer uses the browser it downloaded.
+      executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--font-render-hinting=none'],
     });
 
