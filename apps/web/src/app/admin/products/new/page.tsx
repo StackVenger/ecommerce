@@ -11,7 +11,9 @@ import { PricingForm } from '@/components/admin/products/pricing-form';
 import { SeoForm } from '@/components/admin/products/seo-form';
 import { VariantsForm } from '@/components/admin/products/variants-form';
 import { RichTextEditor } from '@/components/admin/ui/rich-text-editor';
+import { toastProductErrors } from '@/lib/admin/product-form';
 import { apiClient } from '@/lib/api/client';
+import { getApiErrorMessage } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 
 // ──────────────────────────────────────────────────────────
@@ -185,6 +187,9 @@ export default function AdminProductCreatePage() {
     }
 
     setErrors(newErrors);
+    if (Object.keys(newErrors).length > 0) {
+      toastProductErrors(newErrors);
+    }
     return { ok: Object.keys(newErrors).length === 0, firstTab };
   };
 
@@ -196,11 +201,6 @@ export default function AdminProductCreatePage() {
       if (firstTab) {
         setActiveTab(firstTab);
       }
-      toast.error(
-        errors.categoryId && !formData.categoryId
-          ? 'Please select a category before saving'
-          : 'Please fix the errors before saving',
-      );
       return;
     }
 
@@ -290,8 +290,8 @@ export default function AdminProductCreatePage() {
       router.push(`/admin/products/${product.id}/edit`);
     } catch (err) {
       console.error('Failed to create product:', err);
-      const msg = err instanceof Error ? err.message : 'Failed to create product';
-      toast.error(msg);
+      // The API explains what it rejected (e.g. a duplicate SKU or slug).
+      toast.error(getApiErrorMessage(err, 'Failed to create product'));
     } finally {
       setIsSaving(false);
     }
