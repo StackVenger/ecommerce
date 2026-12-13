@@ -54,10 +54,12 @@ export class EmailService implements OnModuleInit {
     });
 
     handlebars.registerHelper('formatDate', (date: string | Date) => {
+      // Customers read dates in Bangladesh time, whatever the server clock is.
       return new Date(date).toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
+        timeZone: 'Asia/Dhaka',
       });
     });
 
