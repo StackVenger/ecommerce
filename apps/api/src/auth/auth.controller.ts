@@ -11,6 +11,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
 
 import { AuthService } from './auth.service';
@@ -126,6 +127,7 @@ export class AuthController {
    * Register a new user account.
    */
   @Post('register')
+  @Throttle({ default: { limit: 10, ttl: 60 * 60_000 } })
   @HttpCode(HttpStatus.CREATED)
   async register(@Body() dto: RegisterDto) {
     const result = await this.authService.register(dto);
@@ -148,7 +150,9 @@ export class AuthController {
    * POST /auth/login
    * Authenticate user with email and password.
    */
+  // Per IP: slows password guessing against any account, admin included.
   @Post('login')
+  @Throttle({ default: { limit: 10, ttl: 15 * 60_000 } })
   @HttpCode(HttpStatus.OK)
   async login(@Body() dto: LoginDto, @Req() req: Request) {
     const ipAddress = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip;
@@ -192,6 +196,7 @@ export class AuthController {
    * Verify a user's email address using the verification token.
    */
   @Post('verify-email')
+  @Throttle({ default: { limit: 10, ttl: 15 * 60_000 } })
   @HttpCode(HttpStatus.OK)
   async verifyEmail(@Body() dto: VerifyEmailDto) {
     const result = await this.authService.verifyEmail(dto);
@@ -207,6 +212,7 @@ export class AuthController {
    * Resend the email verification token.
    */
   @Post('resend-verification')
+  @Throttle({ default: { limit: 5, ttl: 15 * 60_000 } })
   @HttpCode(HttpStatus.OK)
   async resendVerification(@Body() dto: ResendVerificationDto) {
     const result = await this.authService.resendVerification(dto);
@@ -222,6 +228,7 @@ export class AuthController {
    * Initiate the password reset flow.
    */
   @Post('forgot-password')
+  @Throttle({ default: { limit: 5, ttl: 15 * 60_000 } })
   @HttpCode(HttpStatus.OK)
   async forgotPassword(@Body() dto: ForgotPasswordDto) {
     const result = await this.authService.forgotPassword(dto);
@@ -237,6 +244,7 @@ export class AuthController {
    * Reset the password using a valid reset token.
    */
   @Post('reset-password')
+  @Throttle({ default: { limit: 10, ttl: 15 * 60_000 } })
   @HttpCode(HttpStatus.OK)
   async resetPassword(@Body() dto: ResetPasswordDto) {
     const result = await this.authService.resetPassword(dto);

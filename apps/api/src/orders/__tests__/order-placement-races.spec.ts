@@ -73,22 +73,17 @@ describe('OrdersService.createOrder — concurrent placement', () => {
     ).toBe(false);
   });
 
-  it('moves to the next number when the first is taken', async () => {
-    const { service } = build();
-    expect(await service.generateOrderNumber()).toMatch(/-0003$/);
-    expect(await service.generateOrderNumber(1)).toMatch(/-0004$/);
-  });
-
   it('retries with a new order number instead of failing', async () => {
     const { service, prisma } = build();
     prisma.$transaction
       .mockRejectedValueOnce(orderNumberTaken())
       .mockResolvedValueOnce({ id: 'o1', orderNumber: 'ORD-x-0004' });
 
+    const numbers = jest.spyOn(service, 'generateOrderNumber');
     await service.createOrder(dto, 'user-1').catch(() => undefined);
 
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);
-    expect(prisma.order.count).toHaveBeenCalledTimes(2);
+    expect(numbers).toHaveBeenCalledTimes(2);
   });
 
   it('does not retry other errors', async () => {

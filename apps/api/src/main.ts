@@ -6,6 +6,7 @@ import { NestFactory } from '@nestjs/core';
 import { type NestExpressApplication } from '@nestjs/platform-express';
 
 import { AppModule } from './app.module';
+import { correlationId, securityHeaders } from './common/http/security.middleware';
 import { setupSwagger } from './common/swagger/swagger.config';
 
 async function bootstrap(): Promise<void> {
@@ -18,6 +19,14 @@ async function bootstrap(): Promise<void> {
   });
 
   const configService = app.get(ConfigService);
+
+  // nginx is the one proxy in front of the API: trust exactly one hop, so
+  // req.ip is the customer's address (rate limits work per customer) and a
+  // spoofed X-Forwarded-For sent by the client cannot change it.
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+  app.use(correlationId);
+  app.use(securityHeaders);
 
   // Serve static uploads
   const uploadDir = configService.get<string>('UPLOAD_DIR', join(process.cwd(), 'uploads'));
@@ -43,7 +52,8 @@ async function bootstrap(): Promise<void> {
   app.enableCors({
     origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Session-Id'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Session-Id', 'Idempotency-Key'],
+    exposedHeaders: ['X-Correlation-Id'],
     credentials: true,
     maxAge: 86400,
   });

@@ -4,7 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 
 import { AdminModule } from './admin/admin.module';
 import { AppController } from './app.controller';
@@ -17,6 +17,7 @@ import { CartModule } from './cart/cart.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ChatModule } from './chat/chat.module';
 import { AuditInterceptor } from './common/audit/audit.interceptor';
+import { ClientThrottlerGuard } from './common/http/client-throttler.guard';
 import { RevalidateModule } from './common/revalidate/revalidate.module';
 import { CouponsModule } from './coupons/coupons.module';
 import { EmailModule } from './email/email.module';
@@ -103,7 +104,7 @@ import { WishlistModule } from './wishlist/wishlist.module';
     // Global ThrottlerGuard so every endpoint picks up the default
     // cap. Individual routes that need different behaviour use the
     // @Throttle / @SkipThrottle decorators.
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: ClientThrottlerGuard },
     // Global AuditInterceptor: any handler decorated with @AuditLog
     // lands an AuditLog row on successful completion. No-op for
     // everything else.
