@@ -1,14 +1,13 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 
 import { getSiteConfig } from '@/lib/config/site-config';
-import { serverGet } from '@/lib/server-api';
+import { serverGet, serverGetEntity } from '@/lib/server-api';
 import { absoluteUrl } from '@/lib/site-url';
 
 import { type Product, availableStock, normaliseProduct } from './product-data';
 import ProductView from './product-view';
 
 import type { Metadata } from 'next';
-
 
 interface ProductPageProps {
   params: { slug: string };
@@ -26,9 +25,12 @@ export function generateStaticParams(): { slug: string }[] {
 }
 
 async function getProduct(slug: string): Promise<Product | null> {
-  const raw = await serverGet<Record<string, unknown>>(`/products/${encodeURIComponent(slug)}`, {
-    tags: ['products', `product:${slug}`],
-  });
+  const raw = await serverGetEntity<Record<string, unknown>>(
+    `/products/${encodeURIComponent(slug)}`,
+    {
+      tags: ['products', `product:${slug}`],
+    },
+  );
   return raw && typeof raw.slug === 'string' ? normaliseProduct(raw) : null;
 }
 

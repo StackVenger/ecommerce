@@ -2,6 +2,7 @@ import { type Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { getSiteConfig } from '@/lib/config/site-config';
+import { serverGetEntity } from '@/lib/server-api';
 
 interface CmsPageProps {
   params: { slug: string };
@@ -23,35 +24,18 @@ interface ApiPage {
   updatedAt: string;
 }
 
-/** Resolve the API base URL for server-to-server calls. */
-function apiBaseUrl(): string {
-  const base = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
-  return base.endsWith('/api/v1') ? base : `${base}/api/v1`;
-}
-
 /**
  * Fetch a CMS page by slug. Uses Next's tagged cache so admin edits
  * invalidate via the /api/revalidate webhook on tag `pages`. DRAFT /
  * ARCHIVED pages resolve to null so we never render them.
  */
 async function getCmsPage(slug: string): Promise<ApiPage | null> {
-  try {
-    const res = await fetch(`${apiBaseUrl()}/pages/${slug}`, {
-      next: { tags: ['pages', `page:${slug}`], revalidate: 300 },
-      headers: { accept: 'application/json' },
-    });
-    if (!res.ok) {
-      return null;
-    }
-    const payload = (await res.json()) as { data?: ApiPage } | ApiPage;
-    const page = 'data' in payload && payload.data ? payload.data : (payload as ApiPage);
-    if (!page || page.status !== 'PUBLISHED') {
-      return null;
-    }
-    return page;
-  } catch {
-    return null;
-  }
+  // null only when the API says the page doesn't exist; an outage throws,
+  // so it is never cached as a 404 (see serverGetEntity).
+  const page = await serverGetEntity<ApiPage>(`/pages/${encodeURIComponent(slug)}`, {
+    tags: ['pages', `page:${slug}`],
+  });
+  return page && page.status === 'PUBLISHED' ? page : null;
 }
 
 export async function generateMetadata({ params }: CmsPageProps): Promise<Metadata> {

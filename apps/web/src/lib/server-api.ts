@@ -48,3 +48,32 @@ export async function serverGetRaw<T>(
     return null;
   }
 }
+
+/**
+ * GET the one thing a page is about (a product, category or CMS page).
+ * Resolves to null only when the API answers that it doesn't exist (4xx),
+ * so the page can call notFound(). A network error, timeout or 5xx throws
+ * instead: Next.js never caches a thrown render, so a short API outage (a
+ * restart during a deploy) can't leave a live product cached as a 404.
+ * During a background refresh the last good copy keeps being served.
+ */
+export async function serverGetEntity<T>(
+  path: string,
+  { tags = [], revalidate = 300 }: { tags?: string[]; revalidate?: number } = {},
+): Promise<T | null> {
+  const res = await fetch(`${apiBaseUrl()}${path}`, {
+    headers: { accept: 'application/json' },
+    next: { tags, revalidate },
+  });
+  if (res.status >= 400 && res.status < 500) {
+    return null;
+  }
+  if (!res.ok) {
+    throw new Error(`API ${res.status} for ${path}`);
+  }
+  const body = (await res.json()) as unknown;
+  if (body && typeof body === 'object' && 'data' in body && Object.keys(body).length <= 4) {
+    return (body as { data: T }).data;
+  }
+  return body as T;
+}
