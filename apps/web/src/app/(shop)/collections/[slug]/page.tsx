@@ -13,13 +13,43 @@ interface Product {
   id: string;
   name: string;
   slug: string;
+  /** What the customer pays. */
   price: number;
-  salePrice: number | null;
+  /** The crossed-out price when the product is discounted, else null. */
+  originalPrice: number | null;
+  /** Image URLs, first = cover. */
   images: string[];
-  averageRating: number;
-  reviewCount: number;
-  categoryName: string | null;
-  brandName: string | null;
+}
+
+/**
+ * The products API sends images as objects ({ url, thumbnailUrl, … }) and a
+ * discount as compareAtPrice; turn one item into what the card needs.
+ */
+function toCardProduct(raw: Record<string, unknown>): Product {
+  const images = Array.isArray(raw.images)
+    ? (raw.images as unknown[])
+        .map((img) =>
+          typeof img === 'string'
+            ? img
+            : ((img as { url?: string; thumbnailUrl?: string })?.url ??
+              (img as { thumbnailUrl?: string })?.thumbnailUrl ??
+              ''),
+        )
+        .filter(Boolean)
+    : [];
+  const price = Number(raw.price ?? 0);
+  const compareAt =
+    raw.compareAtPrice === null || raw.compareAtPrice === undefined
+      ? null
+      : Number(raw.compareAtPrice);
+  return {
+    id: String(raw.id),
+    name: String(raw.name ?? ''),
+    slug: String(raw.slug ?? ''),
+    price,
+    originalPrice: compareAt !== null && compareAt > price ? compareAt : null,
+    images,
+  };
 }
 
 export default function CollectionPage() {
@@ -38,8 +68,8 @@ export default function CollectionPage() {
     apiClient
       .get(`/products?tag=${encodeURIComponent(slug)}&limit=30`)
       .then(({ data }) => {
-        const items: Product[] = data.data?.products ?? data.data ?? [];
-        setProducts(items);
+        const raw: Record<string, unknown>[] = data.data?.products ?? data.data ?? [];
+        setProducts(Array.isArray(raw) ? raw.map(toCardProduct) : []);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -98,15 +128,15 @@ export default function CollectionPage() {
                 key={product.id}
                 href={`/products/${product.slug}`}
                 name={product.name}
-                image={product.images?.[0]}
-                price={product.salePrice ?? product.price}
-                originalPrice={product.salePrice ? product.price : null}
+                image={product.images[0]}
+                price={product.price}
+                originalPrice={product.originalPrice}
                 formatPrice={formatPrice}
                 badges={
-                  product.salePrice
+                  product.originalPrice
                     ? [
                         {
-                          label: `${Math.round(((product.price - product.salePrice) / product.price) * 100)}% OFF`,
+                          label: `${Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}% OFF`,
                           tone: 'sale',
                         },
                       ]
