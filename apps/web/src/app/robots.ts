@@ -1,8 +1,7 @@
 import type { MetadataRoute } from 'next';
 
 import { getSiteConfig } from '@/lib/config/site-config';
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+import { SITE_URL } from '@/lib/site-url';
 
 /**
  * robots.txt is admin-gated via Settings.seo.allow_indexing. Turning
@@ -16,7 +15,6 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     return {
       rules: [{ userAgent: '*', disallow: '/' }],
       sitemap: `${SITE_URL}/sitemap.xml`,
-      host: SITE_URL,
     };
   }
 
@@ -31,16 +29,14 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     '/forgot-password',
     '/reset-password',
     '/verify-email',
-    '/_next/',
+    '/orders/track',
+    '/search',
   ];
 
   return {
-    rules: [
-      { userAgent: '*', allow: '/', disallow: privateRoutes },
-      { userAgent: 'Googlebot', allow: '/', disallow: privateRoutes },
-      { userAgent: 'Bingbot', allow: '/', disallow: privateRoutes },
-    ],
+    // /_next/ stays crawlable: search engines need the scripts and styles
+    // to render pages.
+    rules: [{ userAgent: '*', allow: '/', disallow: privateRoutes }],
     sitemap: `${SITE_URL}/sitemap.xml`,
-    host: SITE_URL,
   };
 }
