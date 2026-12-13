@@ -12,7 +12,7 @@ import {
   formatOrderAmount,
   type TrackedOrderSummary,
 } from '@/lib/api/orders';
-import { getPaymentMethodLabel } from '@/lib/orders/format';
+import { getPaymentMethodLabel, TRACK_CONTACT_KEY } from '@/lib/orders/format';
 
 // ──────────────────────────────────────────────────────────
 // Status Color Map
@@ -43,18 +43,24 @@ function getStatusColor(status: string): string {
 
 export default function TrackOrderPage() {
   const searchParams = useSearchParams();
-  // `email` may still be present in legacy URLs from old confirmation emails;
-  // we read but ignore it (the backend ignores it too).
   const prefillOrderNumber = searchParams.get('orderNumber') || '';
+  // Links from emails carry the email; right after checkout the guest's
+  // phone is handed over in session storage (kept out of the URL).
+  const prefillContact =
+    searchParams.get('email') ||
+    searchParams.get('phone') ||
+    (typeof window !== 'undefined' ? sessionStorage.getItem(TRACK_CONTACT_KEY) : null) ||
+    '';
 
   const [orderNumber, setOrderNumber] = useState(prefillOrderNumber);
+  const [contact, setContact] = useState(prefillContact);
   const [order, setOrder] = useState<TrackedOrderSummary | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
 
   // Auto-search if prefilled from checkout redirect or a tracking-email link
   useEffect(() => {
-    if (prefillOrderNumber) {
+    if (prefillOrderNumber && prefillContact) {
       handleSearch();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -65,15 +71,19 @@ export default function TrackOrderPage() {
       toast.error('Please enter your order number');
       return;
     }
+    if (!contact.trim()) {
+      toast.error('Please enter the phone number or email used for the order');
+      return;
+    }
 
     setIsLoading(true);
     setHasSearched(true);
     try {
-      const result = await trackGuestOrder(orderNumber.trim());
+      const result = await trackGuestOrder(orderNumber.trim(), contact);
       setOrder(result);
     } catch {
       setOrder(null);
-      toast.error('Order not found. Please check your order number.');
+      toast.error('No order matches these details. Check the order number and phone or email.');
     } finally {
       setIsLoading(false);
     }
@@ -91,7 +101,7 @@ export default function TrackOrderPage() {
         <div className="max-w-5xl">
           <PageHeader
             title="Track Your Order"
-            description="Enter your order number to view your order status."
+            description="Enter your order number and the phone number or email you ordered with."
           />
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -117,7 +127,23 @@ export default function TrackOrderPage() {
                     type="text"
                     value={orderNumber}
                     onChange={(e) => setOrderNumber(e.target.value)}
-                    placeholder="e.g. ORD-20260217-XXXXX"
+                    placeholder="e.g. ORD-261209-X8K2P"
+                    className="field-input"
+                    required
+                  />
+                </div>
+                <div>
+                  <label htmlFor="trackContact" className="field-label">
+                    Phone number or email
+                  </label>
+                  <input
+                    id="trackContact"
+                    type="text"
+                    inputMode="email"
+                    autoComplete="tel"
+                    value={contact}
+                    onChange={(e) => setContact(e.target.value)}
+                    placeholder="01XXXXXXXXX"
                     className="field-input"
                     required
                   />
@@ -219,6 +245,14 @@ export default function TrackOrderPage() {
                         )}
                       </span>
                     </div>
+                    {(order.discount ?? 0) > 0 && (
+                      <div className="flex justify-between gap-3">
+                        <span className="text-gray-600">Discount</span>
+                        <span className="font-semibold tabular-nums text-emerald-600">
+                          −{formatOrderAmount(order.discount ?? 0)}
+                        </span>
+                      </div>
+                    )}
                     <div className="my-2 border-t border-gray-200" />
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="font-heading text-base font-semibold text-gray-900">

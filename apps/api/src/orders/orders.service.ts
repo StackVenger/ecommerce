@@ -1,4 +1,8 @@
+import { randomBytes } from 'crypto';
+
 import {
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -46,15 +50,18 @@ async function recomputeProductStatus(
   if (product.status === 'ARCHIVED' || product.status === 'DRAFT') {
     return;
   }
-  const effectiveStock =
-    product.variants.length > 0
-      ? product.variants.reduce((s, v) => s + v.quantity, 0)
-      : product.quantity;
+  const hasVariants = product.variants.length > 0;
+  const effectiveStock = hasVariants
+    ? product.variants.reduce((s, v) => s + v.quantity, 0)
+    : product.quantity;
   const desired = effectiveStock <= 0 ? 'OUT_OF_STOCK' : 'ACTIVE';
-  if (desired !== product.status) {
+  // A product sold in options has no stock of its own: its quantity is the
+  // sum of its active options, kept in step here.
+  const syncQuantity = hasVariants && product.quantity !== effectiveStock;
+  if (desired !== product.status || syncQuantity) {
     await tx.product.update({
       where: { id: productId },
-      data: { status: desired },
+      data: { status: desired, ...(syncQuantity ? { quantity: effectiveStock } : {}) },
     });
   }
 }
@@ -112,6 +119,42 @@ const ADMIN_CANCELLABLE_STATUSES = [
 
 /** Bangladeshi mobile number, optionally prefixed with 88 / +88. */
 const BD_MOBILE_REGEX = /^(?:\+?88)?01[3-9]\d{8}$/;
+
+/** Characters for order-number suffixes: no 0/O or 1/I/L to misread. */
+const ORDER_SUFFIX_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+export function randomOrderSuffix(length = 5): string {
+  const bytes = randomBytes(length);
+  let out = '';
+  for (const b of bytes) {
+    out += ORDER_SUFFIX_ALPHABET[b % ORDER_SUFFIX_ALPHABET.length];
+  }
+  return out;
+}
+
+/** YYMMDD of the given moment in Asia/Dhaka (UTC+6, no daylight saving). */
+export function dhakaDateStamp(at: Date): string {
+  const dhaka = new Date(at.getTime() + 6 * 60 * 60 * 1000);
+  const yy = String(dhaka.getUTCFullYear() % 100).padStart(2, '0');
+  const mm = String(dhaka.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dhaka.getUTCDate()).padStart(2, '0');
+  return `${yy}${mm}${dd}`;
+}
+
+/**
+ * A Bangladeshi mobile number as 01XXXXXXXXX (accepts +880 / 880 / spaces /
+ * dashes), or null when it is not one.
+ */
+export function normalizeBdPhone(raw: string | null | undefined): string | null {
+  if (!raw) {
+    return null;
+  }
+  const digits = raw.replace(/\D/g, '').replace(/^(?:00)?880/, '0');
+  return /^01[3-9]\d{8}$/.test(digits) ? digits : null;
+}
+
+/** Orders one phone number (guest) or account may place per hour. */
+export const ORDERS_PER_HOUR_LIMIT = 5;
 
 /** The COD order-total limit in force; 0 means no limit. */
 export function effectiveCodLimit(payment: {
@@ -173,8 +216,8 @@ export class OrdersService {
           data: { quantity: { decrement: item.quantity } },
         });
         if (v.quantity < 0) {
-          throw new BadRequestException(
-            `Insufficient stock for variant of "${label}" (would go to ${v.quantity}).`,
+          throw new ConflictException(
+            `Sorry, the option you chose for "${label}" has just sold out.`,
           );
         }
       } else {
@@ -183,9 +226,7 @@ export class OrdersService {
           data: { quantity: { decrement: item.quantity } },
         });
         if (p.quantity < 0) {
-          throw new BadRequestException(
-            `Insufficient stock for "${label}" (would go to ${p.quantity}).`,
-          );
+          throw new ConflictException(`Sorry, "${label}" has just sold out.`);
         }
       }
       touched.add(item.productId);
@@ -226,32 +267,14 @@ export class OrdersService {
    * count, so two checkouts at the same moment can get the same number; the
    * unique index rejects the second and createOrder retries with `offset`.
    */
-  async generateOrderNumber(offset = 0): Promise<string> {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    const dateStr = `${year}${month}${day}`;
-
-    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const endOfDay = new Date(startOfDay);
-    endOfDay.setDate(endOfDay.getDate() + 1);
-
-    const todayCount = await this.prisma.order.count({
-      where: {
-        createdAt: {
-          gte: startOfDay,
-          lt: endOfDay,
-        },
-      },
-    });
-
-    const sequence = String(todayCount + 1 + offset).padStart(4, '0');
-    const orderNumber = `ORD-${dateStr}-${sequence}`;
-
-    this.logger.debug(`Generated order number: ${orderNumber}`);
-
-    return orderNumber;
+  /**
+   * ORD-YYMMDD-XXXXX: the date in Bangladesh time (an order at 00:30 on
+   * 9 December carries 9 December, not the UTC date) and 5 random characters,
+   * so numbers cannot be guessed or used to count daily orders. A clash is
+   * retried by the caller.
+   */
+  async generateOrderNumber(_attempt = 0): Promise<string> {
+    return `ORD-${dhakaDateStamp(new Date())}-${randomOrderSuffix()}`;
   }
 
   // ─── Checkout Validation ──────────────────────────────────────────────────────
@@ -497,6 +520,35 @@ export class OrdersService {
     return 'Online payment is coming soon. Please choose Cash on Delivery.';
   }
 
+  /**
+   * Stop one phone number (guests) or account placing more than
+   * ORDERS_PER_HOUR_LIMIT orders an hour: fake Cash on Delivery orders tie up
+   * stock and courier costs. The route also has a per-IP limit.
+   */
+  private async assertOrderRateLimit(dto: CheckoutDto, userId?: string): Promise<void> {
+    const since = new Date(Date.now() - 60 * 60 * 1000);
+    let where: Prisma.OrderWhereInput;
+    if (userId) {
+      where = { userId, createdAt: { gte: since } };
+    } else {
+      const phone = normalizeBdPhone(dto.guestPhone || dto.shippingPhone);
+      if (!phone) {
+        return; // validateCheckout already rejected a missing/invalid phone
+      }
+      where = {
+        createdAt: { gte: since },
+        OR: [{ guestPhone: phone }, { shippingAddress: { phone } }],
+      };
+    }
+    const recent = await this.prisma.order.count({ where });
+    if (recent >= ORDERS_PER_HOUR_LIMIT) {
+      throw new HttpException(
+        'Too many orders in a short time. Please call or WhatsApp us to place more orders.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
   // ─── Order Creation ───────────────────────────────────────────────────────────
 
   async createOrder(dto: CheckoutDto, userId?: string, sessionId?: string) {
@@ -509,6 +561,8 @@ export class OrdersService {
         errors: validation.errors,
       });
     }
+
+    await this.assertOrderRateLimit(dto, userId);
 
     // Look up cart
     const cartWhere: any = userId ? { userId } : { sessionId, userId: null };
@@ -547,7 +601,9 @@ export class OrdersService {
       address = await this.prisma.address.create({
         data: {
           fullName: dto.shippingFullName || dto.guestFullName || 'Guest',
-          phone: dto.shippingPhone || dto.guestPhone || '',
+          phone:
+            normalizeBdPhone(dto.shippingPhone || dto.guestPhone) ??
+            (dto.shippingPhone || dto.guestPhone || ''),
           addressLine1: dto.shippingAddressLine1 || '',
           addressLine2: dto.shippingAddressLine2 || null,
           division: dto.shippingDivision || '',
@@ -615,7 +671,9 @@ export class OrdersService {
             shippingAddressId: address.id,
             // Guest contact info
             guestEmail: isGuest ? dto.guestEmail : null,
-            guestPhone: isGuest ? dto.guestPhone : null,
+            guestPhone: isGuest
+              ? (normalizeBdPhone(dto.guestPhone || dto.shippingPhone) ?? dto.guestPhone)
+              : null,
             guestFullName: isGuest ? dto.guestFullName : null,
             items: {
               create: cart.items.map((item) => ({
@@ -1280,22 +1338,34 @@ export class OrdersService {
   /**
    * Look up a guest order by order number + email verification.
    */
-  async findGuestOrder(orderNumber: string) {
+  async findGuestOrder(orderNumber: string, contact: { phone?: string; email?: string } = {}) {
     if (!orderNumber) {
       throw new BadRequestException('Order number is required');
     }
+    const phone = normalizeBdPhone(contact.phone);
+    const email = contact.email?.trim().toLowerCase() || null;
+    if (!phone && !email) {
+      throw new BadRequestException('Enter the phone number or email used for the order');
+    }
+    // One answer for "no such order" and "details do not match", so the
+    // tracker cannot be used to discover which order numbers exist.
+    const notFound = () =>
+      new NotFoundException(
+        'No order matches these details. Check the order number and the phone number or email.',
+      );
 
     // Accept "#ORD-...", " ORD-... ", or "ord-..." — confirmation pages and
     // emails sometimes show the # prefix and customers paste it back in.
     const cleaned = orderNumber.trim().replace(/^#+/, '').toUpperCase();
 
-    // Public tracker is intentionally order-number-only (the prior email
-    // gate locked out guests who checked out without an email). The
-    // response below is minimal — everything not displayed on the tracker
-    // page is omitted so we don't leak PII (userId, address, contact info).
+    // The order number alone is not enough: the customer must also give the
+    // phone or email on the order (guests may not have an email, so either
+    // works). The response is minimal: nothing the tracker does not display.
     const order = await this.prisma.order.findUnique({
       where: { orderNumber: cleaned },
       include: {
+        user: { select: { email: true, phone: true } },
+        shippingAddress: { select: { phone: true } },
         items: {
           select: {
             id: true,
@@ -1314,7 +1384,15 @@ export class OrdersService {
     });
 
     if (!order) {
-      throw new NotFoundException(`Order ${cleaned} not found`);
+      throw notFound();
+    }
+    const phones = [order.guestPhone, order.shippingAddress?.phone, order.user?.phone].map((p) =>
+      normalizeBdPhone(p),
+    );
+    const emails = [order.guestEmail, order.user?.email].map((e) => e?.trim().toLowerCase());
+    const matches = (phone && phones.includes(phone)) || (email && emails.includes(email));
+    if (!matches) {
+      throw notFound();
     }
 
     const payment = order.payments[0];
@@ -1326,6 +1404,7 @@ export class OrdersService {
       paymentMethod: payment?.method ?? null,
       subtotal: Number(order.subtotal),
       shippingCost: Number(order.shippingCost),
+      discount: Number(order.discountAmount),
       total: Number(order.totalAmount),
       items: order.items.map((item) => ({
         id: item.id,

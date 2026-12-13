@@ -26,7 +26,7 @@ import {
   type ShippingMethod,
   type ShippingZone,
 } from '@/lib/api/orders';
-import { formatAddressLocality } from '@/lib/orders/format';
+import { formatAddressLocality, TRACK_CONTACT_KEY } from '@/lib/orders/format';
 
 // ──────────────────────────────────────────────────────────
 // Bangladesh Divisions and Districts
@@ -804,6 +804,13 @@ function ShippingMethodCard({ method, isSelected, onSelect }: ShippingMethodCard
 // Payment Options
 // ──────────────────────────────────────────────────────────
 
+/** A random Idempotency-Key for one order attempt. */
+function newAttemptKey(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+}
+
 const PAYMENT_OPTIONS: Array<{
   id: PaymentMethodType;
   name: string;
@@ -964,6 +971,8 @@ export default function CheckoutPage() {
   // Synchronous guard: React state updates are async, so a fast double
   // click could otherwise send two POST /orders before isSubmitting renders.
   const submittingRef = useRef(false);
+  // One key per order attempt: a retried or double submit returns the same order.
+  const orderAttemptKey = useRef(newAttemptKey());
   const checkoutSettings = useCheckoutSettings();
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [checkoutMode, setCheckoutMode] = useState<'guest' | 'login'>('guest');
@@ -1383,15 +1392,17 @@ export default function CheckoutPage() {
       }
 
       const sessionId = isGuest ? getSessionId() : undefined;
-      const result = await placeOrder(payload, sessionId);
+      const result = await placeOrder(payload, sessionId, orderAttemptKey.current);
+      // The next order (after this one went through) gets a fresh key.
+      orderAttemptKey.current = newAttemptKey();
 
       toast.success(`Order placed successfully! Order #${result.orderNumber}`);
       await refreshCart();
 
       if (isGuest) {
-        router.push(
-          `/orders/track?orderNumber=${result.orderNumber}&email=${encodeURIComponent(checkoutData.guestInfo.email)}`,
-        );
+        // The tracker needs the phone too; hand it over without putting it in the URL.
+        sessionStorage.setItem(TRACK_CONTACT_KEY, checkoutData.guestInfo.phone.trim());
+        router.push(`/orders/track?orderNumber=${encodeURIComponent(result.orderNumber)}`);
       } else {
         router.push(`/account/orders`);
       }

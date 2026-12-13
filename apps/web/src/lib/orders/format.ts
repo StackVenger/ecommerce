@@ -74,3 +74,6 @@ export function formatAddressLocality(address: AddressLocality): string {
   places.push('Bangladesh');
   return places.join(', ');
 }
+
+/** Session-storage key the checkout uses to hand a guest's phone to the tracker. */
+export const TRACK_CONTACT_KEY = 'track-contact';

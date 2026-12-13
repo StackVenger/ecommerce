@@ -40,6 +40,8 @@ export interface TrackedOrderSummary {
   paymentMethod: string | null;
   subtotal: number;
   shippingCost: number;
+  /** Coupon discount; total = subtotal + shippingCost - discount. */
+  discount?: number;
   total: number;
   items: OrderItem[];
 }
@@ -237,10 +239,15 @@ export interface PlaceOrderResult {
 export async function placeOrder(
   payload: PlaceOrderPayload,
   sessionId?: string,
+  idempotencyKey?: string,
 ): Promise<PlaceOrderResult> {
   const headers: Record<string, string> = {};
   if (sessionId) {
     headers['X-Session-Id'] = sessionId;
+  }
+  // The same key on a retried submit returns the first order, not a second.
+  if (idempotencyKey) {
+    headers['Idempotency-Key'] = idempotencyKey;
   }
 
   const response = await apiClient.post<{
@@ -272,14 +279,20 @@ export async function validateCheckout(
 }
 
 /**
- * Look up an order on the public tracker by order number alone.
- * Returns the minimal shape used by `/orders/track` — no PII.
+ * Look up an order on the public tracker. Needs the order number and the
+ * phone number or email used on the order. Returns the minimal shape used
+ * by `/orders/track`, with no personal details.
  */
-export async function trackGuestOrder(orderNumber: string): Promise<TrackedOrderSummary> {
+export async function trackGuestOrder(
+  orderNumber: string,
+  contact: string,
+): Promise<TrackedOrderSummary> {
+  const params = new URLSearchParams({ orderNumber });
+  params.set(contact.includes('@') ? 'email' : 'phone', contact.trim());
   const response = await apiClient.get<{
     success: boolean;
     data: TrackedOrderSummary;
-  }>(`/orders/guest?orderNumber=${encodeURIComponent(orderNumber)}`);
+  }>(`/orders/guest?${params.toString()}`);
 
   return response.data.data;
 }

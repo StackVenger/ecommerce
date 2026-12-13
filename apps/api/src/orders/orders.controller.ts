@@ -15,10 +15,12 @@ import {
   DefaultValuePipe,
   ParseIntPipe,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
 
 import { CheckoutDto } from './dto/checkout.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
+import { IdempotencyCache, parseIdempotencyKey } from './idempotency';
 import { InvoiceService } from './invoice.service';
 import { OrdersService } from './orders.service';
 import { ShippingService } from './shipping.service';
@@ -35,6 +37,8 @@ import { RolesGuard } from '../auth/guards/roles.guard';
  * Checkout and order creation support both authenticated and guest users.
  * Admin endpoints require ADMIN role.
  */
+const orderRequests = new IdempotencyCache<unknown>();
+
 @Controller()
 @UseGuards(OptionalAuthGuard)
 export class OrdersController {
@@ -69,12 +73,21 @@ export class OrdersController {
    * POST /orders
    */
   @Post('orders')
+  // Per IP; the service also limits orders per phone number / account.
+  @Throttle({ default: { limit: 5, ttl: 10 * 60_000 } })
   async createOrder(
     @Body() dto: CheckoutDto,
     @CurrentUser() user: AuthenticatedUser | null,
     @Headers('x-session-id') sessionId?: string,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    const order = await this.ordersService.createOrder(dto, user?.id, sessionId);
+    const key = parseIdempotencyKey(idempotencyKey);
+    const create = () => this.ordersService.createOrder(dto, user?.id, sessionId);
+    // Scope the key to the buyer so one customer's key never returns
+    // another customer's order.
+    const order = key
+      ? await orderRequests.run(`${user?.id ?? sessionId ?? 'anon'}:${key}`, create)
+      : await create();
     return {
       success: true,
       data: order,
@@ -84,16 +97,20 @@ export class OrdersController {
   // ─── Guest Order Lookup ─────────────────────────────────────────────────────
 
   /**
-   * Look up an order for the public tracker page by order number alone.
-   * The response is intentionally minimal — only the fields the tracker UI
-   * renders. No address, no contact info, no internal IDs. Any extra query
-   * params (e.g. legacy `&email=`) are ignored.
+   * Look up an order for the public tracker page. Needs the order number
+   * and the phone number or email used on the order. The response is
+   * minimal: only the fields the tracker UI renders.
    *
-   * GET /orders/guest?orderNumber=X
+   * GET /orders/guest?orderNumber=X&phone=01XXXXXXXXX (or &email=)
    */
   @Get('orders/guest')
-  async findGuestOrder(@Query('orderNumber') orderNumber: string) {
-    const result = await this.ordersService.findGuestOrder(orderNumber);
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async findGuestOrder(
+    @Query('orderNumber') orderNumber: string,
+    @Query('phone') phone?: string,
+    @Query('email') email?: string,
+  ) {
+    const result = await this.ordersService.findGuestOrder(orderNumber, { phone, email });
     return { success: true, data: result };
   }
 
