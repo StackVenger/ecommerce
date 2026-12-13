@@ -31,6 +31,8 @@ import { VerifyEmailDto, ResendVerificationDto } from './dto/verify-email.dto';
 /** Wrong codes allowed per email before verification is locked for a while. */
 export const MAX_VERIFY_FAILURES = 5;
 const VERIFY_LOCK_MS = 15 * 60 * 1000;
+/** Verification attempts per email per day, whatever number of new codes. */
+const MAX_VERIFY_ATTEMPTS_PER_DAY = 20;
 
 @Injectable()
 export class AuthService {
@@ -366,19 +368,36 @@ export class AuthService {
    * the lock, so a stranger cannot keep the real owner out. In memory: the
    * API runs as one instance.
    */
-  private readonly verifyAttempts = new Map<string, { count: number; lockedUntil: number }>();
+  private readonly verifyAttempts = new Map<
+    string,
+    { count: number; lockedUntil: number; day: number; dayCount: number }
+  >();
 
   /** Count an attempt for this email, or refuse it while locked. */
   private reserveVerifyAttempt(email: string): void {
     const key = email.toLowerCase();
     const now = Date.now();
-    const entry = this.verifyAttempts.get(key) ?? { count: 0, lockedUntil: 0 };
+    const day = Math.floor(now / 86_400_000);
+    const entry = this.verifyAttempts.get(key) ?? { count: 0, lockedUntil: 0, day, dayCount: 0 };
+    if (entry.day !== day) {
+      entry.day = day;
+      entry.dayCount = 0;
+    }
+    // A daily cap that new codes do not reset, so cycling resends cannot buy
+    // unlimited guesses.
+    if (entry.dayCount >= MAX_VERIFY_ATTEMPTS_PER_DAY) {
+      throw new HttpException(
+        'Too many attempts today. Please try again tomorrow or contact us.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     if (entry.lockedUntil > now) {
       throw new HttpException(
         'Too many wrong codes. Request a new code, or wait 15 minutes and try again.',
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
+    entry.dayCount += 1;
     entry.count = entry.lockedUntil !== 0 ? 1 : entry.count + 1; // a lapsed lock starts afresh
     entry.lockedUntil = entry.count >= MAX_VERIFY_FAILURES ? now + VERIFY_LOCK_MS : 0;
     if (entry.lockedUntil) {
@@ -387,8 +406,13 @@ export class AuthService {
     this.verifyAttempts.set(key, entry);
   }
 
+  /** After success or a new code: reset the per-code count and lock, keep the daily count. */
   private clearVerifyAttempts(email: string): void {
-    this.verifyAttempts.delete(email.toLowerCase());
+    const entry = this.verifyAttempts.get(email.toLowerCase());
+    if (entry) {
+      entry.count = 0;
+      entry.lockedUntil = 0;
+    }
   }
 
   /** Attach guest orders placed with this (verified) email to the account. */
