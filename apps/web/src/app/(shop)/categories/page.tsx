@@ -1,11 +1,18 @@
-'use client';
-
 import { LayoutGrid } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+
+import type { Metadata } from 'next';
 
 import { Breadcrumbs, EmptyState, ShopSectionHeading } from '@/components/ui/bento';
-import { apiClient } from '@/lib/api/client';
+import { serverGet } from '@/lib/server-api';
+
+export const revalidate = 300;
+
+export const metadata: Metadata = {
+  title: 'Browse Categories',
+  description: 'Every category in our store, with the number of products in each.',
+  alternates: { canonical: '/categories' },
+};
 
 interface Category {
   id: string;
@@ -25,40 +32,16 @@ function getCatProductCount(cat: Category): number {
   return own + childTotal;
 }
 
-// Fallback cover images for categories that have no `image` set in the DB.
-const CATEGORY_IMAGES: Record<string, string> = {
-  electronics:
-    'https://images.unsplash.com/photo-1498049794561-7780e7231661?w=800&h=600&fit=crop&q=80',
-  fashion: 'https://images.unsplash.com/photo-1445205170230-053b83016050?w=800&h=600&fit=crop&q=80',
-  'home-living':
-    'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=800&h=600&fit=crop&q=80',
-  'beauty-health':
-    'https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=800&h=600&fit=crop&q=80',
-  groceries: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&h=600&fit=crop&q=80',
-  'baby-kids':
-    'https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4?w=800&h=600&fit=crop&q=80',
-  'sports-outdoors':
-    'https://images.unsplash.com/photo-1461896836934-bd45ba8a0bca?w=800&h=600&fit=crop&q=80',
-  'books-stationery':
-    'https://images.unsplash.com/photo-1524578271613-d550eacf6090?w=800&h=600&fit=crop&q=80',
-  automotive:
-    'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=800&h=600&fit=crop&q=80',
-  pets: 'https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=800&h=600&fit=crop&q=80',
-};
-
-export default function CategoriesPage() {
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    apiClient
-      .get('/categories?tree=true')
-      .then(({ data }) => {
-        setCategories(data.data ?? data ?? []);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+/**
+ * Rendered on the server, so the first HTML already has every category and
+ * the real counts (it used to say "0 categories" until scripts loaded).
+ */
+export default async function CategoriesPage() {
+  const tree = await serverGet<Category[]>('/categories?tree=true', { tags: ['categories'] });
+  // Only categories a customer can open: with products, or with subcategories.
+  const categories = (Array.isArray(tree) ? tree : []).filter(
+    (cat) => getCatProductCount(cat) > 0 || (cat.children?.length ?? 0) > 0,
+  );
 
   const totalProducts = categories.reduce((sum, cat) => sum + getCatProductCount(cat), 0);
 
@@ -79,7 +62,7 @@ export default function CategoriesPage() {
                   {' '}
                   with{' '}
                   <span className="font-medium text-gray-900">
-                    {totalProducts.toLocaleString()}+
+                    {totalProducts.toLocaleString()}
                   </span>{' '}
                   products
                 </>
@@ -89,19 +72,7 @@ export default function CategoriesPage() {
         />
 
         {/* Category grid */}
-        {loading ? (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-7 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="animate-pulse">
-                <div className="aspect-[4/3] bg-gray-100" />
-                <div className="space-y-2.5 border border-t-0 border-gray-200 p-5">
-                  <div className="h-4 w-1/2 bg-gray-100" />
-                  <div className="h-3 w-1/3 bg-gray-100" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : categories.length === 0 ? (
+        {categories.length === 0 ? (
           <EmptyState
             icon={LayoutGrid}
             title="No categories found."
@@ -112,12 +83,7 @@ export default function CategoriesPage() {
             {categories.map((cat) => {
               const totalCount = getCatProductCount(cat);
               const hasChildren = cat.children && cat.children.length > 0;
-              const bgImage = cat.image || CATEGORY_IMAGES[cat.slug];
-
-              // Skip categories with zero products and no children
-              if (totalCount === 0 && !hasChildren) {
-                return null;
-              }
+              const bgImage = cat.image;
 
               return (
                 <section

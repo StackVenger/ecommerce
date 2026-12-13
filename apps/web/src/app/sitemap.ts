@@ -1,16 +1,11 @@
 import type { MetadataRoute } from 'next';
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+import { apiBaseUrl } from '@/lib/server-api';
+import { SITE_URL } from '@/lib/site-url';
 
 interface SitemapEntry {
   slug: string;
   updatedAt: string;
-}
-
-/** Resolve the API base URL for server-to-server calls. */
-function apiBaseUrl(): string {
-  const base = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
-  return base.endsWith('/api/v1') ? base : `${base}/api/v1`;
 }
 
 /**
@@ -79,23 +74,51 @@ function normaliseList(raw: unknown): SitemapEntry[] {
     .filter((x): x is SitemapEntry => x !== null);
 }
 
+/** Every product, page by page (the API returns at most 100 at a time). */
+async function fetchAllProducts(): Promise<SitemapEntry[]> {
+  const all: SitemapEntry[] = [];
+  for (let page = 1; page <= 50; page++) {
+    try {
+      const res = await fetch(`${apiBaseUrl()}/products?limit=100&page=${page}`, {
+        next: { tags: ['products', 'sitemap'], revalidate: 3600 },
+        headers: { accept: 'application/json' },
+      });
+      if (!res.ok) {
+        break;
+      }
+      const body = (await res.json()) as { meta?: { totalPages?: number } };
+      const items = normaliseList(body);
+      all.push(...items);
+      const totalPages = body.meta?.totalPages ?? 1;
+      if (items.length === 0 || page >= totalPages) {
+        break;
+      }
+    } catch {
+      break;
+    }
+  }
+  return all;
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [products, categories, brands, pages] = await Promise.all([
-    fetchList('/products?limit=500', 'products'),
+  const [products, categories, pages] = await Promise.all([
+    fetchAllProducts(),
     fetchList('/categories/flat', 'categories'),
-    fetchList('/brands?limit=200', 'brands'),
-    fetchList('/admin/pages?status=PUBLISHED&limit=200', 'pages'),
+    fetchList('/pages', 'pages'),
   ]);
 
-  const now = new Date();
+  // Listing pages change when their products do: use the newest product edit.
+  const newest = products.reduce<Date | undefined>((latest, p) => {
+    const d = new Date(p.updatedAt);
+    return !latest || d > latest ? d : latest;
+  }, undefined);
+
   const staticPages: MetadataRoute.Sitemap = [
-    { url: SITE_URL, lastModified: now, changeFrequency: 'daily', priority: 1.0 },
-    { url: `${SITE_URL}/shop`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
-    { url: `${SITE_URL}/products`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
-    { url: `${SITE_URL}/categories`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${SITE_URL}/brands`, lastModified: now, changeFrequency: 'weekly', priority: 0.7 },
-    { url: `${SITE_URL}/deals`, lastModified: now, changeFrequency: 'daily', priority: 0.8 },
-    { url: `${SITE_URL}/search`, lastModified: now, changeFrequency: 'weekly', priority: 0.5 },
+    { url: SITE_URL, lastModified: newest, changeFrequency: 'daily', priority: 1.0 },
+    { url: `${SITE_URL}/shop`, lastModified: newest, changeFrequency: 'daily', priority: 0.9 },
+    { url: `${SITE_URL}/categories`, changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${SITE_URL}/brands`, changeFrequency: 'weekly', priority: 0.7 },
+    { url: `${SITE_URL}/deals`, lastModified: newest, changeFrequency: 'daily', priority: 0.7 },
   ];
 
   const productUrls: MetadataRoute.Sitemap = products.map((p) => ({
@@ -112,19 +135,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
-  const brandUrls: MetadataRoute.Sitemap = brands.map((b) => ({
-    url: `${SITE_URL}/shop?brand=${encodeURIComponent(b.slug)}`,
-    lastModified: new Date(b.updatedAt),
-    changeFrequency: 'monthly',
-    priority: 0.6,
-  }));
-
   const pageUrls: MetadataRoute.Sitemap = pages.map((p) => ({
     url: `${SITE_URL}/${p.slug}`,
     lastModified: new Date(p.updatedAt),
     changeFrequency: 'monthly',
-    priority: 0.5,
+    priority: 0.4,
   }));
 
-  return [...staticPages, ...productUrls, ...categoryUrls, ...brandUrls, ...pageUrls];
+  return [...staticPages, ...productUrls, ...categoryUrls, ...pageUrls];
 }

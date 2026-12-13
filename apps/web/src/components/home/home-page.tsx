@@ -138,47 +138,11 @@ interface PromoBanner {
 // replace these with real promotions in /admin/banners.
 const DEFAULT_HERO_SLIDES: HeroSlide[] = [
   {
-    id: 'default-eid',
-    title: 'Eid Collection 2026',
-    subtitle: 'Discover the finest traditional & modern wear',
+    id: 'default-shop',
+    title: 'New Arrivals',
+    subtitle: 'The latest additions to our collection',
     cta: 'Shop Now',
-    href: '/categories/fashion',
-    image:
-      'https://images.unsplash.com/photo-1607082349566-187342175e2f?w=1400&h=700&fit=crop&q=80',
-  },
-  {
-    id: 'default-electronics',
-    title: 'Electronics Festival',
-    subtitle: 'Up to 40% off on smartphones & gadgets',
-    cta: 'Explore Deals',
-    href: '/categories/electronics',
-    image:
-      'https://images.unsplash.com/photo-1468495244123-6c6c332eeece?w=1400&h=700&fit=crop&q=80',
-  },
-  {
-    id: 'default-home',
-    title: 'Home & Living Sale',
-    subtitle: 'Transform your space with up to 30% off furniture & decor',
-    cta: 'Shop Home',
-    href: '/categories/home-living',
-    image:
-      'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=1400&h=700&fit=crop&q=80',
-  },
-  {
-    id: 'default-beauty',
-    title: 'Beauty & Wellness',
-    subtitle: 'Premium skincare, makeup & self-care essentials',
-    cta: 'Explore Beauty',
-    href: '/categories/beauty-health',
-    image:
-      'https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=1400&h=700&fit=crop&q=80',
-  },
-  {
-    id: 'default-free-delivery',
-    title: 'Free Delivery Week',
-    subtitle: 'Free shipping on all orders over ৳1,000',
-    cta: 'Shop All',
-    href: '/products',
+    href: '/shop',
     image: 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=1400&h=700&fit=crop&q=80',
   },
 ];
@@ -259,9 +223,38 @@ interface HomePageProps {
    */
   heroBanners?: unknown;
   sidebarBanners?: unknown;
+  /** Store name and tagline: the page's single H1 and the hero eyebrow. */
+  siteName: string;
+  tagline: string;
+  /** Free standard delivery from this order total; null when free delivery is off. */
+  freeShippingThreshold: number | null;
+  returnDays: number;
+  /** The biggest discount in the catalogue right now, in whole percent (0 = none). */
+  maxDiscountPercent: number;
 }
 
-export function HomePage({ heroBanners, sidebarBanners: sidebarBannerRows }: HomePageProps) {
+export function HomePage({
+  heroBanners,
+  sidebarBanners: sidebarBannerRows,
+  siteName,
+  tagline,
+  freeShippingThreshold,
+  returnDays,
+  maxDiscountPercent,
+}: HomePageProps) {
+  // Claims on the page come from settings and catalogue data, not fixed copy.
+  const trustItems: { title: string; caption: string; icon: LucideIcon }[] = [
+    freeShippingThreshold !== null
+      ? {
+          title: 'Free Delivery',
+          caption: `On orders of ৳${freeShippingThreshold.toLocaleString('en-IN')} or more`,
+          icon: Truck,
+        }
+      : { title: 'Nationwide Delivery', caption: 'Anywhere in Bangladesh', icon: Truck },
+    { title: 'Cash on Delivery', caption: 'Pay when your order arrives', icon: ShieldCheck },
+    { title: `${returnDays}-Day Returns`, caption: 'Unused, with tags and box', icon: RotateCcw },
+    { title: '100% Authentic', caption: 'Genuine and quality checked', icon: Sparkles },
+  ];
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
   const [newArrivals, setNewArrivals] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -370,6 +363,8 @@ export function HomePage({ heroBanners, sidebarBanners: sidebarBannerRows }: Hom
 
   return (
     <div className="min-h-screen bg-background pb-16">
+      {/* The page's one H1; slide titles are H2s. */}
+      <h1 className="sr-only">{tagline ? `${siteName} — ${tagline}` : siteName}</h1>
       {/* ─── Hero slider ─────────────────────────────────────────────── */}
       <section
         className="relative h-[420px] overflow-hidden bg-gray-50 sm:h-[480px] lg:h-[560px]"
@@ -396,13 +391,22 @@ export function HomePage({ heroBanners, sidebarBanners: sidebarBannerRows }: Hom
 
             <div className="site-container relative flex h-full items-center px-4 sm:px-6 lg:px-8">
               <div className="max-w-xl">
-                <h1
+                {tagline && (
+                  <p
+                    className={`eyebrow mb-3 text-primary transition-all delay-100 duration-700 ${
+                      i === heroIndex ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
+                    }`}
+                  >
+                    {tagline}
+                  </p>
+                )}
+                <h2
                   className={`font-heading text-3xl font-semibold leading-tight text-gray-900 transition-all delay-200 duration-700 sm:text-4xl lg:text-[3.125rem] ${
                     i === heroIndex ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
                   }`}
                 >
                   {slide.title}
-                </h1>
+                </h2>
                 {slide.subtitle && (
                   <p
                     className={`mt-4 text-base text-gray-700 transition-all delay-300 duration-700 sm:text-lg ${
@@ -471,7 +475,7 @@ export function HomePage({ heroBanners, sidebarBanners: sidebarBannerRows }: Hom
       {/* ─── Feature strip ───────────────────────────────────────────── */}
       <section className="site-container px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 gap-x-4 gap-y-6 border-b border-gray-200 py-7 sm:py-8 lg:grid-cols-4">
-          {TRUST_ITEMS.map((item) => (
+          {trustItems.map((item) => (
             <div key={item.title} className="flex items-center gap-3 sm:gap-4">
               <item.icon
                 className="h-9 w-9 shrink-0 text-primary sm:h-10 sm:w-10"
@@ -490,7 +494,7 @@ export function HomePage({ heroBanners, sidebarBanners: sidebarBannerRows }: Hom
       <section className="site-container px-4 pt-12 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Link
-            href="/categories/electronics"
+            href="/deals"
             className="group relative flex min-h-[200px] flex-col justify-center overflow-hidden bg-ink p-8 text-white sm:min-h-[220px] sm:p-10"
           >
             <Zap
@@ -498,10 +502,12 @@ export function HomePage({ heroBanners, sidebarBanners: sidebarBannerRows }: Hom
               strokeWidth={1}
               aria-hidden
             />
-            <p className="text-sm uppercase tracking-wide text-primary">Limited time</p>
-            <h3 className="mt-2 font-heading text-2xl font-semibold sm:text-3xl">Flash Sale</h3>
+            <p className="text-sm uppercase tracking-wide text-primary">Offers</p>
+            <h3 className="mt-2 font-heading text-2xl font-semibold sm:text-3xl">Deals</h3>
             <p className="mt-2 text-sm text-white/80">
-              Up to 50% off on electronics — limited time!
+              {maxDiscountPercent > 0
+                ? `Save up to ${maxDiscountPercent}% on selected items`
+                : 'Handpicked offers, updated regularly'}
             </p>
             <span className="mt-5 w-fit border-b-2 border-white pb-0.5 font-heading text-sm font-semibold uppercase tracking-wide transition-colors group-hover:border-primary group-hover:text-primary">
               View Deals
@@ -509,7 +515,7 @@ export function HomePage({ heroBanners, sidebarBanners: sidebarBannerRows }: Hom
           </Link>
 
           <Link
-            href="/categories/fashion"
+            href="/brands"
             className="group relative flex min-h-[200px] flex-col justify-center overflow-hidden bg-gray-100 p-8 sm:min-h-[220px] sm:items-end sm:p-10 sm:text-right"
           >
             <Sparkles
@@ -519,13 +525,11 @@ export function HomePage({ heroBanners, sidebarBanners: sidebarBannerRows }: Hom
             />
             <p className="text-sm uppercase tracking-wide text-primary">Collection</p>
             <h3 className="mt-2 font-heading text-2xl font-semibold text-gray-900 sm:text-3xl">
-              Traditional Wear
+              Shop by Brand
             </h3>
-            <p className="mt-2 text-sm text-gray-600">
-              Authentic Bangladeshi clothing for every occasion
-            </p>
+            <p className="mt-2 text-sm text-gray-600">Every brand we carry, in one place</p>
             <span className="mt-5 w-fit border-b-2 border-gray-900 pb-0.5 font-heading text-sm font-semibold uppercase tracking-wide text-gray-900 transition-colors group-hover:border-primary group-hover:text-primary">
-              Shop Now
+              Browse Brands
             </span>
           </Link>
         </div>
@@ -681,10 +685,3 @@ export function HomePage({ heroBanners, sidebarBanners: sidebarBannerRows }: Hom
     </div>
   );
 }
-
-const TRUST_ITEMS: { title: string; caption: string; icon: LucideIcon }[] = [
-  { title: 'Free Delivery', caption: 'On orders over ৳2,000', icon: Truck },
-  { title: 'Secure Payment', caption: 'bKash, Nagad, Cards', icon: ShieldCheck },
-  { title: 'Easy Returns', caption: '7-day return policy', icon: RotateCcw },
-  { title: 'Made in Bangladesh', caption: 'Supporting local businesses', icon: Sparkles },
-];

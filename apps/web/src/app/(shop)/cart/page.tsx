@@ -395,9 +395,9 @@ function EmptyCartPage() {
   return (
     <div className="mx-auto max-w-2xl py-10 text-center sm:py-16">
       <ShoppingBag className="mx-auto h-12 w-12 text-gray-300" strokeWidth={1.25} />
-      <h2 className="mt-5 font-heading text-2xl font-semibold text-gray-900 sm:text-[1.75rem]">
+      <h1 className="mt-5 font-heading text-2xl font-semibold text-gray-900 sm:text-[1.75rem]">
         Your cart is empty
-      </h2>
+      </h1>
       <p className="mx-auto mt-3 max-w-md text-sm text-gray-500">
         Looks like you haven&apos;t added anything to your cart yet. Browse our products and find
         something you love!
@@ -423,6 +423,7 @@ export default function CartPage() {
       <>
         <Breadcrumbs items={CART_CRUMBS} />
         <div className="site-container px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+          <PageHeader title="Shopping Cart" />
           <LoadingState label="Loading your cart…" className="py-20" />
         </div>
       </>
