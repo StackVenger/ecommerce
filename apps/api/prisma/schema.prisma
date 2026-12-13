@@ -42,6 +42,10 @@ model User {
   phone          String?
   avatar         String?
   role           UserRole   @default(CUSTOMER)
+  /// Custom staff role (Admin > Roles). Limits what an ADMIN may do;
+  /// null = the built-in role's access.
+  staffRoleId    String?
+  staffRole      StaffRole? @relation(fields: [staffRoleId], references: [id], onDelete: SetNull)
   status         UserStatus @default(ACTIVE)
   emailVerified  Boolean    @default(false)
   phoneVerified  Boolean    @default(false)
@@ -74,6 +78,21 @@ model User {
   @@index([role])
   @@index([status])
   @@map("users")
+}
+
+/// A custom staff role created in Admin > Roles: a named set of permissions
+/// (e.g. "orders:view") given to ADMIN users.
+model StaffRole {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  permissions String[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users User[]
+
+  @@map("staff_roles")
 }
 
 model Account {

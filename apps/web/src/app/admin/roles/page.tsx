@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
 import { EmptyState, PageHeader } from '@/components/ui/bento';
+import { useAuth } from '@/hooks/use-auth';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
 
@@ -20,6 +21,8 @@ interface Role {
   name: string;
   description: string | null;
   permissions: string[];
+  /** Fixed account type (Super admin, Admin, Vendor, Customer); read-only. */
+  builtIn?: boolean;
   _count: { users: number };
 }
 
@@ -34,7 +37,12 @@ export default function AdminRolesPage() {
     description: '',
     permissions: [] as string[],
   });
+  const [saving, setSaving] = useState(false);
   const { confirm, dialog: confirmDialog } = useConfirm();
+  // Creating and changing roles decides who can do what: super admins only
+  // (the API enforces this too).
+  const { user } = useAuth();
+  const canManage = (user as { role?: string } | null)?.role === 'SUPER_ADMIN';
 
   useEffect(() => {
     Promise.all([apiClient.get('/admin/roles'), apiClient.get('/admin/roles/permissions')])
@@ -77,22 +85,34 @@ export default function AdminRolesPage() {
   };
 
   const handleSave = async () => {
+    if (!form.name.trim()) {
+      toast.error('Please enter a role name');
+      return;
+    }
+    if (form.permissions.length === 0) {
+      toast.error('Choose at least one permission');
+      return;
+    }
+    setSaving(true);
     try {
+      const body = {
+        name: form.name.trim(),
+        description: form.description.trim(),
+        permissions: form.permissions,
+      };
       if (editingRole) {
-        await apiClient.patch(`/admin/roles/${editingRole.id}`, form);
+        await apiClient.patch(`/admin/roles/${editingRole.id}`, body);
       } else {
-        await apiClient.post('/admin/roles', form);
+        await apiClient.post('/admin/roles', body);
       }
       const { data } = await apiClient.get('/admin/roles');
       setRoles(data.data ?? data ?? []);
       setShowForm(false);
-      toast.success('Role saved');
-    } catch (err: any) {
-      const msg =
-        err?.response?.status === 501
-          ? 'Custom roles are not yet supported'
-          : 'Failed to save role';
-      toast.error(msg);
+      toast.success(editingRole ? 'Role updated' : 'Role created');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to save role'));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -109,12 +129,8 @@ export default function AdminRolesPage() {
       await apiClient.delete(`/admin/roles/${id}`);
       setRoles((prev) => prev.filter((r) => r.id !== id));
       toast.success('Role deleted');
-    } catch (err: any) {
-      const msg =
-        err?.response?.status === 501
-          ? 'Built-in roles cannot be deleted'
-          : 'Cannot delete role with assigned users';
-      toast.error(msg);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to delete role'));
     }
   };
 
@@ -127,12 +143,14 @@ export default function AdminRolesPage() {
       {confirmDialog}
       <PageHeader
         title="Roles & Permissions"
-        description="Manage access control for your team"
+        description="Create custom roles to limit what an admin can do, then give them to admin users on their profile page."
         actions={
-          <button type="button" onClick={handleNew} className="btn btn-primary">
-            <Plus className="h-4 w-4" strokeWidth={2.5} />
-            Create Role
-          </button>
+          canManage ? (
+            <button type="button" onClick={handleNew} className="btn btn-primary">
+              <Plus className="h-4 w-4" strokeWidth={2.5} />
+              Create Role
+            </button>
+          ) : undefined
         }
       />
 
@@ -163,7 +181,10 @@ export default function AdminRolesPage() {
                     )}
                   </div>
                 </div>
-                <span className="pill pill-neutral shrink-0">{role._count.users} users</span>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="pill pill-neutral">{role._count.users} users</span>
+                  {role.builtIn && <span className="pill pill-info">Built-in</span>}
+                </div>
               </div>
               <div className="mt-5 flex flex-1 flex-wrap content-start gap-1.5">
                 {role.permissions.slice(0, 5).map((p) => (
@@ -180,24 +201,26 @@ export default function AdminRolesPage() {
                   </span>
                 )}
               </div>
-              <div className="mt-5 flex gap-2 border-t border-gray-200 pt-5">
-                <button
-                  type="button"
-                  onClick={() => handleEdit(role)}
-                  className="btn btn-soft btn-sm"
-                >
-                  <Pencil className="h-3.5 w-3.5" strokeWidth={2.5} />
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(role.id)}
-                  className="btn btn-danger-soft btn-sm"
-                >
-                  <Trash2 className="h-3.5 w-3.5" strokeWidth={2.5} />
-                  Delete
-                </button>
-              </div>
+              {canManage && !role.builtIn && (
+                <div className="mt-5 flex gap-2 border-t border-gray-200 pt-5">
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(role)}
+                    className="btn btn-soft btn-sm"
+                  >
+                    <Pencil className="h-3.5 w-3.5" strokeWidth={2.5} />
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(role.id)}
+                    className="btn btn-danger-soft btn-sm"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={2.5} />
+                    Delete
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -225,7 +248,7 @@ export default function AdminRolesPage() {
                   type="text"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="Role name"
+                  placeholder="e.g. Order Desk"
                   className="field-input"
                 />
               </div>
@@ -280,8 +303,13 @@ export default function AdminRolesPage() {
               <button type="button" onClick={() => setShowForm(false)} className="btn btn-soft">
                 Cancel
               </button>
-              <button type="button" onClick={handleSave} className="btn btn-primary">
-                {editingRole ? 'Update Role' : 'Create Role'}
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="btn btn-primary"
+              >
+                {saving ? 'Saving...' : editingRole ? 'Update Role' : 'Create Role'}
               </button>
             </div>
           </div>

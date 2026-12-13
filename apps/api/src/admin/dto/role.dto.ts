@@ -1,4 +1,4 @@
-import { IsArray, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 
 export enum Permission {
   // Products
@@ -32,6 +32,10 @@ export enum Permission {
   BANNERS_EDIT = 'banners:edit',
   MENUS_EDIT = 'menus:edit',
 
+  // Coupons
+  COUPONS_VIEW = 'coupons:view',
+  COUPONS_EDIT = 'coupons:edit',
+
   // Reports
   REPORTS_VIEW = 'reports:view',
   AUDIT_VIEW = 'audit:view',
@@ -39,6 +43,8 @@ export enum Permission {
 
 export class CreateRoleDto {
   @IsString()
+  @IsNotEmpty({ message: 'Role name is required' })
+  @MaxLength(50)
   name: string;
 
   @IsOptional()
@@ -63,4 +69,15 @@ export class UpdateRoleDto {
   @IsArray()
   @IsString({ each: true })
   permissions?: string[];
+}
+
+export class AssignRoleDto {
+  @IsString()
+  @IsNotEmpty()
+  userId: string;
+
+  /** A role id or built-in role name; null removes the user's custom role. */
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  roleId: string | null;
 }

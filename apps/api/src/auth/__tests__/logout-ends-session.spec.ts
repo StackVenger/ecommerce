@@ -14,7 +14,7 @@ describe('JwtStrategy.validate after logout', () => {
 
   it('accepts a signed-in user and never returns the refresh token hash', async () => {
     const user = await build({ ...base, refreshToken: 'hash' }).validate(payload);
-    expect(user).toEqual(base);
+    expect(user).toEqual({ ...base, staffRoleName: null, staffPermissions: null });
     expect(user).not.toHaveProperty('refreshToken');
   });
 
