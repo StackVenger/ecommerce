@@ -1,20 +1,32 @@
 import { type CheckoutDto, PaymentMethod } from '../dto/checkout.dto';
 import { OrdersService } from '../orders.service';
+import { SHIPPING_SETTINGS } from './shipping-fixtures';
 import { ShippingService } from '../shipping.service';
 
 /**
  * Checkout business rules that the storefront promises customers:
- * - Cash on Delivery is capped at the admin-configured max_cod_amount.
- * - Card is only accepted while Stripe is enabled; bKash is not accepted yet.
+ * - Cash on Delivery has no limit unless the admin turns the COD limit on.
+ * - No online payment is accepted yet (card, bKash, Nagad, Rocket).
  * - Shipping zone follows the delivery district, not the division.
  * - Guests must leave a name and a valid Bangladeshi mobile number.
  */
 describe('OrdersService.validateCheckout — checkout rules', () => {
   const publicSettings = (
-    payment: Partial<{ enable_cod: boolean; enable_stripe: boolean; max_cod_amount: number }>,
+    payment: Partial<{
+      enable_cod: boolean;
+      enable_stripe: boolean;
+      max_cod_amount: number;
+      cod_limit_enabled: boolean;
+    }>,
   ) => ({
-    shipping: { free_shipping_threshold: 2000, enable_free_shipping: true },
-    payment: { enable_cod: true, enable_stripe: false, max_cod_amount: 10000, ...payment },
+    shipping: SHIPPING_SETTINGS,
+    payment: {
+      enable_cod: true,
+      enable_stripe: false,
+      max_cod_amount: 10000,
+      cod_limit_enabled: false,
+      ...payment,
+    },
   });
 
   function build(price: number, payment = {}) {
@@ -65,39 +77,36 @@ describe('OrdersService.validateCheckout — checkout rules', () => {
     ...overrides,
   });
 
-  it('rejects Cash on Delivery above the configured COD limit', async () => {
-    const { service } = build(13500);
+  it('accepts Cash on Delivery of any amount while the COD limit is off', async () => {
+    const { service } = build(185000);
+    const result = await service.validateCheckout(guestDto(), undefined, 'sess');
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
+  });
+
+  it('rejects Cash on Delivery above the limit once the admin turns it on', async () => {
+    const { service } = build(13500, { cod_limit_enabled: true });
     const result = await service.validateCheckout(guestDto(), undefined, 'sess');
     expect(result.valid).toBe(false);
     expect(result.errors.join(' ')).toMatch(/Cash on Delivery.*10,000/);
   });
 
   it('accepts Cash on Delivery at or below the COD limit', async () => {
-    const { service } = build(9000);
+    const { service } = build(9000, { cod_limit_enabled: true });
     const result = await service.validateCheckout(guestDto(), undefined, 'sess');
     expect(result.errors).toEqual([]);
     expect(result.valid).toBe(true);
   });
 
-  it('allows card payment above the COD limit when Stripe is enabled', async () => {
-    const { service } = build(13500, { enable_stripe: true });
-    const result = await service.validateCheckout(
-      guestDto({ paymentMethod: PaymentMethod.CARD }),
-      undefined,
-      'sess',
-    );
-    expect(result.valid).toBe(true);
-  });
-
-  it('rejects card payment while Stripe is disabled (the order could never be paid)', async () => {
-    const { service } = build(3000, { enable_stripe: false });
+  it('rejects card payment even if Stripe is switched on (not connected yet)', async () => {
+    const { service } = build(3000, { enable_stripe: true });
     const result = await service.validateCheckout(
       guestDto({ paymentMethod: PaymentMethod.CARD }),
       undefined,
       'sess',
     );
     expect(result.valid).toBe(false);
-    expect(result.errors.join(' ')).toMatch(/Card payment is not available/);
+    expect(result.errors.join(' ')).toMatch(/coming soon/i);
   });
 
   it('rejects bKash, which has no payment gateway yet', async () => {
@@ -108,7 +117,7 @@ describe('OrdersService.validateCheckout — checkout rules', () => {
       'sess',
     );
     expect(result.valid).toBe(false);
-    expect(result.errors.join(' ')).toMatch(/bKash/);
+    expect(result.errors.join(' ')).toMatch(/coming soon/i);
   });
 
   it('rejects Cash on Delivery when COD is disabled', async () => {

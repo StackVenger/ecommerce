@@ -7,7 +7,7 @@ import { getSiteConfig } from '@/lib/config/site-config';
 
 export const metadata: Metadata = {
   title: 'Checkout',
-  description: 'Complete your order — secure checkout with multiple payment options.',
+  description: 'Complete your order with Cash on Delivery.',
 };
 
 /**
@@ -22,9 +22,18 @@ export default async function CheckoutLayout({ children }: { children: React.Rea
   const checkoutSettings = {
     enableCod: settings.payment.enable_cod,
     enableStripe: settings.payment.enable_stripe,
-    maxCodAmount: settings.payment.max_cod_amount,
+    // The COD limit is in force only while the admin has switched it on.
+    maxCodAmount:
+      settings.payment.cod_limit_enabled && settings.payment.max_cod_amount > 0
+        ? settings.payment.max_cod_amount
+        : 0,
     enableFreeShipping: settings.shipping.enable_free_shipping,
     freeShippingThreshold: settings.shipping.free_shipping_threshold,
+    homeCity: settings.shipping.home_city,
+    standardInside: settings.shipping.standard_inside,
+    standardOutside: settings.shipping.standard_outside,
+    expressInside: settings.shipping.express_inside,
+    expressOutside: settings.shipping.express_outside,
   };
 
   return (

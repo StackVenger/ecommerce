@@ -11,6 +11,7 @@ interface PaymentSettings {
   cod_extra_charge: string;
   min_order_amount: string;
   max_cod_amount: string;
+  cod_limit_enabled: string;
   enable_bkash: string;
   enable_nagad: string;
   enable_rocket: string;
@@ -26,6 +27,7 @@ const DEFAULTS: PaymentSettings = {
   cod_extra_charge: '0',
   min_order_amount: '100',
   max_cod_amount: '10000',
+  cod_limit_enabled: 'false',
   enable_bkash: 'false',
   enable_nagad: 'false',
   enable_rocket: 'false',
@@ -71,10 +73,10 @@ export default function PaymentSettingsPage() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
-      <h2 className="text-lg font-black text-gray-900 tracking-tight">Payment Settings</h2>
+      <h2 className="text-lg font-heading font-semibold text-gray-900">Payment Settings</h2>
 
       {/* Cash on Delivery */}
-      <section className="space-y-4 rounded-[1.5rem] border border-foreground/[0.05] p-4">
+      <section className="space-y-4 rounded-xl border border-gray-200 p-4">
         <div className="flex items-center justify-between">
           <h3 className="font-medium text-gray-800">Cash on Delivery (COD)</h3>
           <label className="flex items-center gap-2">
@@ -108,120 +110,42 @@ export default function PaymentSettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-sm text-gray-600">Max COD (৳)</label>
-              <input
-                type="number"
-                value={form.max_cod_amount}
-                onChange={(e) => handleChange('max_cod_amount', e.target.value)}
-                className="field-input w-full"
-              />
+              <label className="flex items-center gap-2 text-sm text-gray-600">
+                <input
+                  type="checkbox"
+                  checked={form.cod_limit_enabled === 'true'}
+                  onChange={(e) => handleChange('cod_limit_enabled', String(e.target.checked))}
+                  className="rounded border-gray-300 text-brand-600"
+                />
+                Limit COD order total
+              </label>
+              {form.cod_limit_enabled === 'true' ? (
+                <input
+                  type="number"
+                  min={1}
+                  value={form.max_cod_amount}
+                  onChange={(e) => handleChange('max_cod_amount', e.target.value)}
+                  className="field-input mt-1 w-full"
+                  aria-label="Maximum COD order total (৳)"
+                  placeholder="Max order total (৳)"
+                />
+              ) : (
+                <p className="mt-1 text-xs text-gray-500">
+                  No limit: COD is offered for any order total.
+                </p>
+              )}
             </div>
           </div>
         )}
       </section>
 
-      {/* Mobile Banking */}
-      <section className="space-y-4 rounded-[1.5rem] border border-foreground/[0.05] p-4">
-        <h3 className="font-medium text-gray-800">Mobile Banking</h3>
-        <div className="flex gap-6">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={form.enable_bkash === 'true'}
-              onChange={(e) => handleChange('enable_bkash', String(e.target.checked))}
-              className="rounded border-gray-300 text-pink-600"
-            />
-            <span className="text-sm text-gray-700">bKash</span>
-          </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={form.enable_nagad === 'true'}
-              onChange={(e) => handleChange('enable_nagad', String(e.target.checked))}
-              className="rounded border-gray-300 text-orange-600"
-            />
-            <span className="text-sm text-gray-700">Nagad</span>
-          </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={form.enable_rocket === 'true'}
-              onChange={(e) => handleChange('enable_rocket', String(e.target.checked))}
-              className="rounded border-gray-300 text-purple-600"
-            />
-            <span className="text-sm text-gray-700">Rocket</span>
-          </label>
-        </div>
-      </section>
-
-      {/* Stripe */}
-      <section className="space-y-4 rounded-[1.5rem] border border-foreground/[0.05] p-4">
-        <div className="flex items-center justify-between">
-          <h3 className="font-medium text-gray-800">Stripe</h3>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={form.enable_stripe === 'true'}
-              onChange={(e) => handleChange('enable_stripe', String(e.target.checked))}
-              className="rounded border-gray-300 text-brand-600"
-            />
-            <span className="text-sm text-gray-600">Enabled</span>
-          </label>
-        </div>
-
-        {form.enable_stripe === 'true' && (
-          <div className="grid grid-cols-1 gap-4">
-            <div>
-              <label className="field-label">Publishable Key</label>
-              <input
-                type="text"
-                value={form.stripe_public_key}
-                onChange={(e) => handleChange('stripe_public_key', e.target.value)}
-                className="field-input block w-full"
-                placeholder="pk_live_..."
-              />
-            </div>
-            <div>
-              <label className="field-label">Secret Key</label>
-              <input
-                type="password"
-                value={form.stripe_secret_key}
-                onChange={(e) => handleChange('stripe_secret_key', e.target.value)}
-                className="field-input block w-full"
-                placeholder="sk_live_..."
-              />
-            </div>
-            <div>
-              <label className="field-label">Webhook Secret</label>
-              <input
-                type="password"
-                value={form.stripe_webhook_secret}
-                onChange={(e) => handleChange('stripe_webhook_secret', e.target.value)}
-                className="field-input block w-full"
-                placeholder="whsec_..."
-              />
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* Currency Conversion */}
-      <section className="space-y-3 rounded-[1.5rem] border border-foreground/[0.05] p-4">
-        <h3 className="font-medium text-gray-800">Currency Conversion</h3>
-        <p className="text-sm text-gray-500">
-          Stripe processes in USD. Set the BDT to USD exchange rate.
+      {/* Online payments are not connected yet */}
+      <section className="space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-4">
+        <h3 className="font-medium text-gray-800">Online payments</h3>
+        <p className="text-sm text-gray-600">
+          bKash, Nagad and card payments are not connected yet. Customers see them at checkout as
+          &ldquo;Coming soon&rdquo; and cannot choose them; every order is Cash on Delivery.
         </p>
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-gray-600">1 USD =</span>
-          <input
-            type="number"
-            value={form.bdt_to_usd_rate}
-            onChange={(e) => handleChange('bdt_to_usd_rate', e.target.value)}
-            className="field-input w-28 py-2.5"
-            step="0.01"
-          />
-          <span className="text-sm text-gray-600">৳ BDT</span>
-        </div>
       </section>
 
       <div className="flex justify-end">

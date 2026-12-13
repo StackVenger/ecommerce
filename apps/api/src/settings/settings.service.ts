@@ -156,6 +156,16 @@ const PUBLIC_KEYS: [string, string][] = [
   // SHIPPING
   ['SHIPPING', 'free_shipping_threshold'],
   ['SHIPPING', 'enable_free_shipping'],
+  ['SHIPPING', 'home_city'],
+  ['SHIPPING', 'home_districts'],
+  ['SHIPPING', 'standard_inside'],
+  ['SHIPPING', 'standard_outside'],
+  ['SHIPPING', 'express_inside'],
+  ['SHIPPING', 'express_outside'],
+  ['SHIPPING', 'standard_inside_days'],
+  ['SHIPPING', 'standard_outside_days'],
+  ['SHIPPING', 'express_inside_days'],
+  ['SHIPPING', 'express_outside_days'],
   // TAX
   ['TAX', 'vat_percentage'],
   ['TAX', 'vat_included_in_price'],
@@ -169,6 +179,7 @@ const PUBLIC_KEYS: [string, string][] = [
   ['PAYMENT', 'cod_extra_charge'],
   ['PAYMENT', 'min_order_amount'],
   ['PAYMENT', 'max_cod_amount'],
+  ['PAYMENT', 'cod_limit_enabled'],
   // SEO
   ['SEO', 'meta_title'],
   ['SEO', 'meta_description'],
@@ -211,6 +222,19 @@ export interface PublicSettings {
   shipping: {
     free_shipping_threshold: number;
     enable_free_shipping: boolean;
+    /** The store's home city: deliveries there use the "inside" rates. */
+    home_city: string;
+    /** Districts charged at the inside rate (defaults to the home city). */
+    home_districts: string[];
+    standard_inside: number;
+    standard_outside: number;
+    /** 0 hides express delivery for that zone. */
+    express_inside: number;
+    express_outside: number;
+    standard_inside_days: string;
+    standard_outside_days: string;
+    express_inside_days: string;
+    express_outside_days: string;
   };
   tax: {
     vat_percentage: number;
@@ -226,6 +250,8 @@ export interface PublicSettings {
     cod_extra_charge: number;
     min_order_amount: number;
     max_cod_amount: number;
+    /** When false (the default) COD has no order-total limit. */
+    cod_limit_enabled: boolean;
   };
   seo: {
     meta_title: string;
@@ -312,6 +338,18 @@ function buildPublicSettings(raw: Record<string, string>): PublicSettings {
     shipping: {
       free_shipping_threshold: num('SHIPPING.free_shipping_threshold', 2000),
       enable_free_shipping: bool('SHIPPING.enable_free_shipping', true),
+      home_city: str('SHIPPING.home_city', 'Dhaka'),
+      home_districts: raw['SHIPPING.home_districts']
+        ? arr('SHIPPING.home_districts')
+        : ['Dhaka', 'Gazipur', 'Narayanganj', 'Munshiganj', 'Manikganj', 'Narsingdi'],
+      standard_inside: num('SHIPPING.standard_inside', 60),
+      standard_outside: num('SHIPPING.standard_outside', 120),
+      express_inside: num('SHIPPING.express_inside', 120),
+      express_outside: num('SHIPPING.express_outside', 200),
+      standard_inside_days: str('SHIPPING.standard_inside_days', '1-2 days'),
+      standard_outside_days: str('SHIPPING.standard_outside_days', '3-5 days'),
+      express_inside_days: str('SHIPPING.express_inside_days', 'Same day'),
+      express_outside_days: str('SHIPPING.express_outside_days', '1-2 days'),
     },
     tax: {
       vat_percentage: num('TAX.vat_percentage', 15),
@@ -327,6 +365,7 @@ function buildPublicSettings(raw: Record<string, string>): PublicSettings {
       cod_extra_charge: num('PAYMENT.cod_extra_charge', 0),
       min_order_amount: num('PAYMENT.min_order_amount', 0),
       max_cod_amount: num('PAYMENT.max_cod_amount', 10000),
+      cod_limit_enabled: bool('PAYMENT.cod_limit_enabled', false),
     },
     seo: {
       meta_title: str('SEO.meta_title'),
