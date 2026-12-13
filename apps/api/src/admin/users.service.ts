@@ -9,7 +9,12 @@ import {
 import * as bcrypt from 'bcrypt';
 
 import { PrismaService } from '../prisma/prisma.service';
-import { AdminUserQueryDto, CreateAdminUserDto, UpdateAdminUserDto } from './dto/admin-user.dto';
+import {
+  AdminUserQueryDto,
+  CreateAdminUserDto,
+  UpdateAdminUserDto,
+  UserRole,
+} from './dto/admin-user.dto';
 
 const STAFF_ROLES = new Set(['ADMIN', 'SUPER_ADMIN']);
 
@@ -142,6 +147,20 @@ export class AdminUsersService {
       throw new ConflictException('Email already registered');
     }
 
+    // A custom staff role limits a new admin; only a super admin gives one.
+    if (dto.staffRoleId) {
+      if (actorRole !== 'SUPER_ADMIN') {
+        throw new ForbiddenException('Only a super admin can give a staff role');
+      }
+      if (dto.role !== UserRole.ADMIN) {
+        throw new BadRequestException('Custom roles can only be given to admin users');
+      }
+      const staffRole = await this.prisma.staffRole.findUnique({ where: { id: dto.staffRoleId } });
+      if (!staffRole) {
+        throw new NotFoundException('Role not found');
+      }
+    }
+
     const hashedPassword = await bcrypt.hash(dto.password, 12);
 
     return this.prisma.user.create({
@@ -155,6 +174,7 @@ export class AdminUsersService {
         status: 'ACTIVE',
         // Created by staff: no verification code to wait for.
         emailVerified: true,
+        staffRoleId: dto.staffRoleId || null,
       },
       select: { id: true, firstName: true, lastName: true, email: true, role: true },
     });
