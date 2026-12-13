@@ -34,13 +34,17 @@ export class AdminUsersController {
   }
 
   @Post()
-  async create(@Body() dto: CreateAdminUserDto) {
-    return { data: await this.usersService.create(dto) };
+  async create(@Body() dto: CreateAdminUserDto, @CurrentUser() user: AuthenticatedUser) {
+    return { data: await this.usersService.create(dto, user.role) };
   }
 
   @Patch(':id')
-  async update(@Param('id') id: string, @Body() dto: UpdateAdminUserDto) {
-    return { data: await this.usersService.update(id, dto) };
+  async update(
+    @Param('id') id: string,
+    @Body() dto: UpdateAdminUserDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return { data: await this.usersService.update(id, dto, user.role) };
   }
 
   @Patch(':id/toggle-active')

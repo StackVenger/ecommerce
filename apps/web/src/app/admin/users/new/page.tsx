@@ -1,0 +1,170 @@
+'use client';
+
+import { ArrowLeft, UserPlus } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { toast } from 'sonner';
+
+import { PageHeader, SectionHeader } from '@/components/ui/bento';
+import { useAuth } from '@/hooks/use-auth';
+import { apiClient } from '@/lib/api/client';
+import { getApiErrorMessage } from '@/lib/api/errors';
+
+/** Roles an admin may give; admin roles are offered to super admins only (the API checks too). */
+const ROLE_OPTIONS = [
+  { value: 'CUSTOMER', label: 'Customer', staff: false },
+  { value: 'VENDOR', label: 'Vendor', staff: false },
+  { value: 'ADMIN', label: 'Admin', staff: true },
+  { value: 'SUPER_ADMIN', label: 'Super admin', staff: true },
+];
+
+const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+
+export default function NewUserPage() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const isSuperAdmin = (user as { role?: string } | null)?.role === 'SUPER_ADMIN';
+  const roles = ROLE_OPTIONS.filter((r) => isSuperAdmin || !r.staff);
+
+  const [form, setForm] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    password: '',
+    role: 'CUSTOMER',
+  });
+  const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const set = (key: keyof typeof form, value: string) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setErrors((prev) => ({ ...prev, [key]: '' }));
+  };
+
+  const validate = (): boolean => {
+    const next: Record<string, string> = {};
+    if (!form.firstName.trim()) {
+      next.firstName = 'First name is required';
+    }
+    if (!form.lastName.trim()) {
+      next.lastName = 'Last name is required';
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      next.email = 'Enter a valid email address';
+    }
+    if (!PASSWORD_RULE.test(form.password)) {
+      next.password =
+        'At least 8 characters, with an uppercase letter, a lowercase letter and a number';
+    }
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validate()) {
+      return;
+    }
+    setSaving(true);
+    try {
+      const { data } = await apiClient.post('/admin/users', {
+        firstName: form.firstName.trim(),
+        lastName: form.lastName.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        role: form.role,
+        ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
+      });
+      const created = data.data ?? data;
+      toast.success(`User ${created.email ?? form.email} created`);
+      router.push(created.id ? `/admin/users/${created.id}` : '/admin/users');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to create user'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const field = (
+    key: keyof typeof form,
+    label: string,
+    props: React.InputHTMLAttributes<HTMLInputElement> = {},
+  ) => (
+    <div>
+      <label className="field-label" htmlFor={`new-user-${key}`}>
+        {label}
+      </label>
+      <input
+        id={`new-user-${key}`}
+        value={form[key]}
+        onChange={(e) => set(key, e.target.value)}
+        className="field-input"
+        aria-invalid={Boolean(errors[key])}
+        {...props}
+      />
+      {errors[key] && <p className="mt-1 text-xs text-rose-600">{errors[key]}</p>}
+    </div>
+  );
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={
+          <Link
+            href="/admin/users"
+            className="mb-1 inline-flex w-fit items-center gap-1.5 text-sm text-gray-500 transition-colors hover:text-primary"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2.5} /> Users
+          </Link>
+        }
+        title="Add User"
+        description="Create an account for a customer or a member of staff."
+      />
+
+      <form onSubmit={handleSubmit} className="bento-card mb-6 p-6 sm:p-8" noValidate>
+        <SectionHeader title="New user" caption="Profile & access" icon={UserPlus} />
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          {field('firstName', 'First name', { autoComplete: 'off', required: true })}
+          {field('lastName', 'Last name', { autoComplete: 'off', required: true })}
+          {field('email', 'Email', { type: 'email', autoComplete: 'off', required: true })}
+          {field('phone', 'Phone (optional)', { type: 'tel', placeholder: '01XXXXXXXXX' })}
+          {field('password', 'Password', {
+            type: 'password',
+            autoComplete: 'new-password',
+            required: true,
+          })}
+          <div>
+            <label className="field-label" htmlFor="new-user-role">
+              Role
+            </label>
+            <select
+              id="new-user-role"
+              value={form.role}
+              onChange={(e) => set('role', e.target.value)}
+              className="field-input"
+            >
+              {roles.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+            {!isSuperAdmin && (
+              <p className="mt-1 text-xs text-gray-500">Only a super admin can add admins.</p>
+            )}
+          </div>
+          <div className="col-span-full flex justify-end gap-3 border-t border-gray-200 pt-5">
+            <Link href="/admin/users" className="btn btn-secondary">
+              Cancel
+            </Link>
+            <button type="submit" disabled={saving} className="btn btn-primary">
+              {saving ? 'Creating...' : 'Create User'}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
