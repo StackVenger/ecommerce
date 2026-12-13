@@ -55,6 +55,11 @@ export class CreateAdminUserDto {
   @IsOptional()
   @IsString()
   phone?: string;
+
+  /** Custom staff role (Admin > Roles) for a new ADMIN; super admin only. */
+  @IsOptional()
+  @IsString()
+  staffRoleId?: string;
 }
 
 export class UpdateAdminUserDto {

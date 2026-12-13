@@ -3,7 +3,7 @@
 import { ArrowLeft, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import { PageHeader, SectionHeader } from '@/components/ui/bento';
@@ -26,6 +26,24 @@ export default function NewUserPage() {
   const { user } = useAuth();
   const isSuperAdmin = (user as { role?: string } | null)?.role === 'SUPER_ADMIN';
   const roles = ROLE_OPTIONS.filter((r) => isSuperAdmin || !r.staff);
+  // Custom roles from Admin > Roles: an admin account limited to that role.
+  const [customRoles, setCustomRoles] = useState<Array<{ id: string; name: string }>>([]);
+  useEffect(() => {
+    if (!isSuperAdmin) {
+      return;
+    }
+    apiClient
+      .get('/admin/roles')
+      .then(({ data }) => {
+        const all = (data.data ?? data ?? []) as Array<{
+          id: string;
+          name: string;
+          builtIn?: boolean;
+        }>;
+        setCustomRoles(all.filter((r) => !r.builtIn));
+      })
+      .catch(() => setCustomRoles([]));
+  }, [isSuperAdmin]);
 
   const [form, setForm] = useState({
     firstName: '',
@@ -69,12 +87,15 @@ export default function NewUserPage() {
     }
     setSaving(true);
     try {
+      // "staff:<id>" = an admin account with that custom role.
+      const staffRoleId = form.role.startsWith('staff:') ? form.role.slice(6) : undefined;
       const { data } = await apiClient.post('/admin/users', {
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
         email: form.email.trim(),
         password: form.password,
-        role: form.role,
+        role: staffRoleId ? 'ADMIN' : form.role,
+        ...(staffRoleId ? { staffRoleId } : {}),
         ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
       });
       const created = data.data ?? data;
@@ -150,7 +171,21 @@ export default function NewUserPage() {
                   {r.label}
                 </option>
               ))}
+              {customRoles.length > 0 && (
+                <optgroup label="Custom roles (admin access)">
+                  {customRoles.map((r) => (
+                    <option key={r.id} value={`staff:${r.id}`}>
+                      {r.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
+            {form.role.startsWith('staff:') && (
+              <p className="mt-1 text-xs text-gray-500">
+                An admin account limited to this role&apos;s permissions.
+              </p>
+            )}
             {!isSuperAdmin && (
               <p className="mt-1 text-xs text-gray-500">Only a super admin can add admins.</p>
             )}
