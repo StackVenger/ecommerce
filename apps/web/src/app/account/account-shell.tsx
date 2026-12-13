@@ -48,41 +48,45 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
-        {/* Mobile / tablet: scrollable chip navigation */}
-        <nav
-          className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden"
-          aria-label="Account navigation"
-        >
-          {sidebarLinks.map((link) => {
-            const Icon = link.icon;
-            const active = isActive(link.href);
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'flex shrink-0 items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold transition-all',
-                  active
-                    ? 'bg-card text-gray-900 shadow-sm'
-                    : 'text-gray-500 hover:bg-card/60 hover:text-gray-900',
-                )}
+        {/* Mobile / tablet: every section visible at once as tiles (a
+            sideways-scrolling row hid Profile and Change Password). */}
+        <nav className="lg:hidden" aria-label="Account navigation">
+          <ul className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+            {sidebarLinks.map((link) => {
+              const Icon = link.icon;
+              const active = isActive(link.href);
+              return (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'flex h-full min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl px-1 py-2.5 text-center text-xs font-bold leading-tight transition-all',
+                      active
+                        ? 'bg-card text-gray-900 shadow-sm ring-1 ring-primary/30'
+                        : 'bg-card/60 text-gray-500 hover:bg-card hover:text-gray-900',
+                    )}
+                  >
+                    <Icon
+                      className={cn('h-5 w-5 shrink-0', active ? 'text-primary' : 'text-gray-400')}
+                      strokeWidth={2.25}
+                    />
+                    {link.label}
+                  </Link>
+                </li>
+              );
+            })}
+            <li>
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="flex h-full min-h-[4.5rem] w-full flex-col items-center justify-center gap-1.5 rounded-2xl bg-card/60 px-1 py-2.5 text-center text-xs font-bold leading-tight text-rose-600 transition-colors hover:bg-rose-50"
               >
-                <Icon
-                  className={cn('h-4 w-4', active ? 'text-primary' : 'text-gray-400')}
-                  strokeWidth={2.25}
-                />
-                {link.label}
-              </Link>
-            );
-          })}
-          <button
-            onClick={() => logout()}
-            className="flex shrink-0 items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold text-rose-600 transition-colors hover:bg-rose-50"
-          >
-            <LogOut className="h-4 w-4" strokeWidth={2.25} />
-            Sign Out
-          </button>
+                <LogOut className="h-5 w-5 shrink-0" strokeWidth={2.25} />
+                Sign Out
+              </button>
+            </li>
+          </ul>
         </nav>
 
         {/* Desktop Sidebar */}
