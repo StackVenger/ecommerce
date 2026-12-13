@@ -185,7 +185,7 @@ export function NotificationsPanel() {
         <div
           role="dialog"
           aria-label="Notifications"
-          className="absolute right-0 top-full z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] border border-gray-200 bg-card shadow-bento-hover"
+          className="absolute right-0 top-full z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-3xl border border-foreground/[0.04] bg-card shadow-bento-hover"
         >
           <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3">
             <p className="font-heading text-base font-semibold text-gray-900">Notifications</p>
