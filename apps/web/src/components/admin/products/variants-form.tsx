@@ -18,6 +18,7 @@ import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
+import { AmountInput, CountInput } from '@/components/admin/ui/number-input';
 import { apiClient } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 
@@ -929,18 +930,10 @@ export function VariantsForm({
                           <span className="inline-flex items-center border-r border-foreground/[0.06] bg-gray-50 px-2.5 text-xs font-bold text-gray-500">
                             ৳
                           </span>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={variant.price ?? ''}
-                            onChange={(e) =>
-                              updateVariant(
-                                index,
-                                'price',
-                                e.target.value ? parseFloat(e.target.value) : null,
-                              )
-                            }
+                          <AmountInput
+                            aria-label="Price"
+                            value={variant.price}
+                            onValueChange={(v) => updateVariant(index, 'price', v)}
                             className="w-24 bg-transparent px-2 py-1.5 text-sm font-bold focus:outline-none"
                           />
                         </div>
@@ -950,18 +943,10 @@ export function VariantsForm({
                           <span className="inline-flex items-center border-r border-foreground/[0.06] bg-gray-50 px-2.5 text-xs font-bold text-gray-500">
                             ৳
                           </span>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={variant.compareAtPrice ?? ''}
-                            onChange={(e) =>
-                              updateVariant(
-                                index,
-                                'compareAtPrice',
-                                e.target.value ? parseFloat(e.target.value) : null,
-                              )
-                            }
+                          <AmountInput
+                            aria-label="Compare-at price"
+                            value={variant.compareAtPrice}
+                            onValueChange={(v) => updateVariant(index, 'compareAtPrice', v)}
                             className="w-24 bg-transparent px-2 py-1.5 text-sm font-bold focus:outline-none"
                           />
                         </div>
@@ -971,45 +956,27 @@ export function VariantsForm({
                           <span className="inline-flex items-center border-r border-foreground/[0.06] bg-gray-50 px-2.5 text-xs font-bold text-gray-500">
                             ৳
                           </span>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={variant.costPrice ?? ''}
-                            onChange={(e) =>
-                              updateVariant(
-                                index,
-                                'costPrice',
-                                e.target.value ? parseFloat(e.target.value) : null,
-                              )
-                            }
+                          <AmountInput
+                            aria-label="Cost price"
+                            value={variant.costPrice}
+                            onValueChange={(v) => updateVariant(index, 'costPrice', v)}
                             className="w-24 bg-transparent px-2 py-1.5 text-sm font-bold focus:outline-none"
                           />
                         </div>
                       </td>
                       <td className="px-4 py-2">
-                        <input
-                          type="number"
-                          min="0"
+                        <CountInput
+                          aria-label="Stock"
                           value={variant.stock}
-                          onChange={(e) =>
-                            updateVariant(index, 'stock', parseInt(e.target.value, 10) || 0)
-                          }
+                          onValueChange={(v) => updateVariant(index, 'stock', v)}
                           className="field-input w-20 py-2.5"
                         />
                       </td>
                       <td className="px-4 py-2">
-                        <input
-                          type="number"
-                          min="0"
+                        <CountInput
+                          aria-label="Low stock alert"
                           value={variant.lowStockThreshold}
-                          onChange={(e) =>
-                            updateVariant(
-                              index,
-                              'lowStockThreshold',
-                              parseInt(e.target.value, 10) || 0,
-                            )
-                          }
+                          onValueChange={(v) => updateVariant(index, 'lowStockThreshold', v)}
                           className="field-input w-20 py-2.5"
                         />
                       </td>
