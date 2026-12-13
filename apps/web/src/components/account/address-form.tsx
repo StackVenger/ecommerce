@@ -5,6 +5,8 @@ import { useState } from 'react';
 
 import type { Address, CreateAddressData } from '@/lib/api/addresses';
 
+import { BD_DIVISIONS, canonicalPlace, divisionOf } from '@/lib/bd-geography';
+
 interface AddressFormProps {
   address?: Address | null;
   onSubmit: (data: CreateAddressData) => Promise<void>;
@@ -12,16 +14,22 @@ interface AddressFormProps {
   isLoading?: boolean;
 }
 
-const bdDivisions = [
-  'Barisal',
-  'Chattogram',
-  'Dhaka',
-  'Khulna',
-  'Mymensingh',
-  'Rajshahi',
-  'Rangpur',
-  'Sylhet',
-];
+const bdDivisions = Object.keys(BD_DIVISIONS);
+
+/**
+ * Saved addresses may use older spellings ("Barisal", "Chittagong") or a
+ * division that does not match the district: match them to the lists, and
+ * fill the division from the district when it is missing or wrong.
+ */
+function initialPlace(address?: Address | null): { district: string; division: string } {
+  const district = canonicalPlace(address?.district) ?? '';
+  const fromDistrict = district ? divisionOf(district) : null;
+  const division = fromDistrict ?? canonicalPlace(address?.division) ?? '';
+  return {
+    district: fromDistrict ? district : '',
+    division: bdDivisions.includes(division) ? division : '',
+  };
+}
 
 const addressLabels = ['Home', 'Work', 'Office', 'Other'];
 
@@ -32,8 +40,7 @@ export function AddressForm({ address, onSubmit, onCancel, isLoading = false }: 
     addressLine1: address?.addressLine1 || '',
     addressLine2: address?.addressLine2 || '',
     city: address?.city || '',
-    district: address?.district || '',
-    division: address?.division || '',
+    ...initialPlace(address),
     postalCode: address?.postalCode || '',
     landmark: address?.landmark || '',
     label: address?.label || 'Home',
@@ -78,11 +85,14 @@ export function AddressForm({ address, onSubmit, onCancel, isLoading = false }: 
       newErrors.city = 'City must be at least 3 characters';
     }
 
-    const district = formData.district.trim();
-    if (!district) {
-      newErrors.district = 'District is required';
-    } else if (district.length < 3) {
-      newErrors.district = 'District must be at least 3 characters';
+    const division = formData.division ?? '';
+    if (!division) {
+      newErrors.division = 'Please choose a division';
+    }
+    if (!formData.district) {
+      newErrors.district = 'Please choose a district';
+    } else if (division && !(BD_DIVISIONS[division] ?? []).includes(formData.district)) {
+      newErrors.district = `${formData.district} is not in ${division} division`;
     }
 
     const postalCode = formData.postalCode.trim();
@@ -214,52 +224,81 @@ export function AddressForm({ address, onSubmit, onCancel, isLoading = false }: 
           />
         </div>
 
-        {/* City, District, Division */}
+        {/* Division, District, City: the district list follows the division */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label className="field-label">City *</label>
-            <input
-              type="text"
-              value={formData.city}
-              onChange={(e) => updateField('city', e.target.value)}
-              placeholder="e.g. Dhaka"
+            <label className="field-label" htmlFor="address-division">
+              Division *
+            </label>
+            <select
+              id="address-division"
+              value={formData.division}
+              onChange={(e) => {
+                const division = e.target.value;
+                updateField('division', division);
+                // A district from another division no longer applies.
+                if (!(BD_DIVISIONS[division] ?? []).includes(formData.district)) {
+                  updateField('district', '');
+                }
+              }}
               className={`field-input ${
-                errors.city ? 'border-rose-300 focus:border-rose-300 focus:ring-rose-500/10' : ''
-              }`}
-            />
-            {errors.city && <p className="field-error">{errors.city}</p>}
-          </div>
-
-          <div>
-            <label className="field-label">District *</label>
-            <input
-              type="text"
-              value={formData.district}
-              onChange={(e) => updateField('district', e.target.value)}
-              placeholder="e.g. Dhaka"
-              className={`field-input ${
-                errors.district
+                errors.division
                   ? 'border-rose-300 focus:border-rose-300 focus:ring-rose-500/10'
                   : ''
               }`}
-            />
-            {errors.district && <p className="field-error">{errors.district}</p>}
-          </div>
-
-          <div>
-            <label className="field-label">Division</label>
-            <select
-              value={formData.division}
-              onChange={(e) => updateField('division', e.target.value)}
-              className="field-input"
             >
-              <option value="">Select Division</option>
+              <option value="">Select division</option>
               {bdDivisions.map((div) => (
                 <option key={div} value={div}>
                   {div}
                 </option>
               ))}
             </select>
+            {errors.division && <p className="field-error">{errors.division}</p>}
+          </div>
+
+          <div>
+            <label className="field-label" htmlFor="address-district">
+              District *
+            </label>
+            <select
+              id="address-district"
+              value={formData.district}
+              onChange={(e) => updateField('district', e.target.value)}
+              disabled={!formData.division}
+              className={`field-input ${
+                errors.district
+                  ? 'border-rose-300 focus:border-rose-300 focus:ring-rose-500/10'
+                  : ''
+              }`}
+            >
+              <option value="">
+                {formData.division ? 'Select district' : 'Choose a division first'}
+              </option>
+              {(BD_DIVISIONS[formData.division ?? ''] ?? []).map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+            {errors.district && <p className="field-error">{errors.district}</p>}
+          </div>
+
+          <div>
+            <label className="field-label" htmlFor="address-city">
+              City / Area *
+            </label>
+            <input
+              id="address-city"
+              type="text"
+              value={formData.city}
+              onChange={(e) => updateField('city', e.target.value)}
+              placeholder="e.g. Mirpur"
+              className={`field-input ${
+                errors.city ? 'border-rose-300 focus:border-rose-300 focus:ring-rose-500/10' : ''
+              }`}
+            />
+            {errors.city && <p className="field-error">{errors.city}</p>}
           </div>
         </div>
 

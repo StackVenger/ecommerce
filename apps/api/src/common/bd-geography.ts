@@ -121,3 +121,40 @@ export function isDistrict(name: string): boolean {
 export function isDivision(name: string): boolean {
   return DIVISION_NAMES.has(name);
 }
+
+/** The division a district belongs to (standard spelling), or null. */
+export function divisionOf(district: string): string | null {
+  const name = canonicalPlace(district);
+  if (!name) {
+    return null;
+  }
+  const entry = Object.entries(BD_DIVISIONS).find(([, districts]) => districts.includes(name));
+  return entry ? entry[0] : null;
+}
+
+/**
+ * Check an address's district and division: both must exist and the
+ * district must be in that division (a missing division is filled in).
+ * Returns the standard spellings, or an error message.
+ */
+export function checkDistrictDivision(
+  district: string | null | undefined,
+  division: string | null | undefined,
+): { district: string; division: string } | { error: string } {
+  const d = canonicalPlace(district);
+  if (!d || !isDistrict(d)) {
+    return { error: 'Please choose a valid district' };
+  }
+  const home = divisionOf(d) as string;
+  if (!division || !division.trim()) {
+    return { district: d, division: home };
+  }
+  const v = canonicalPlace(division);
+  if (!v || !isDivision(v)) {
+    return { error: 'Please choose a valid division' };
+  }
+  if (v !== home) {
+    return { error: `${d} district is in ${home} division, not ${v}` };
+  }
+  return { district: d, division: v };
+}

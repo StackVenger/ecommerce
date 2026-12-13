@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import sharp from 'sharp';
 
+import { checkDistrictDivision } from '../common/bd-geography';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadService } from '../upload/upload.service';
 import { CreateAddressDto } from './dto/create-address.dto';
@@ -108,6 +109,10 @@ export class UsersService {
     if (existingCount >= 10) {
       throw new BadRequestException('Maximum 10 addresses allowed per account');
     }
+    const place = checkDistrictDivision(dto.district, dto.division);
+    if ('error' in place) {
+      throw new BadRequestException(place.error);
+    }
 
     if (dto.isDefault || existingCount === 0) {
       await this.prisma.address.updateMany({
@@ -124,8 +129,8 @@ export class UsersService {
         addressLine1: dto.addressLine1,
         addressLine2: dto.addressLine2,
         city: dto.city,
-        district: dto.district,
-        division: dto.division,
+        district: place.district,
+        division: place.division,
         postalCode: dto.postalCode,
         landmark: dto.landmark,
         label: dto.label || 'Home',
@@ -139,7 +144,20 @@ export class UsersService {
   }
 
   async updateAddress(userId: string, addressId: string, dto: UpdateAddressDto) {
-    await this.getAddressById(userId, addressId);
+    const current = await this.getAddressById(userId, addressId);
+
+    // District and division must still match after the change.
+    let place: { district?: string; division?: string } = {};
+    if (dto.district !== undefined || dto.division !== undefined) {
+      const checked = checkDistrictDivision(
+        dto.district ?? current.district,
+        dto.division ?? current.division,
+      );
+      if ('error' in checked) {
+        throw new BadRequestException(checked.error);
+      }
+      place = checked;
+    }
 
     if (dto.isDefault) {
       await this.prisma.address.updateMany({
@@ -152,6 +170,7 @@ export class UsersService {
       where: { id: addressId },
       data: {
         ...dto,
+        ...place,
         updatedAt: new Date(),
       },
     });
