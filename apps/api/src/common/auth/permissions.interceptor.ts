@@ -9,7 +9,7 @@ import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import { Observable } from 'rxjs';
 
-import { DENY, requiredPermission } from './permissions';
+import { ALLOW, DENY, requiredPermission } from './permissions';
 import { ROLES_KEY } from '../../auth/decorators/roles.decorator';
 
 interface StaffRequest {
@@ -44,11 +44,13 @@ export class PermissionsInterceptor implements NestInterceptor {
     // the raw URL, so an oddly written URL cannot change the answer.
     const needed = requiredPermission(req.method, req.route?.path ?? '');
     const allowed =
-      needed === DENY
-        ? false
-        : Array.isArray(needed)
-          ? needed.some((p) => permissions.includes(p))
-          : permissions.includes(needed);
+      needed === ALLOW
+        ? true
+        : needed === DENY
+          ? false
+          : Array.isArray(needed)
+            ? needed.some((p) => permissions.includes(p))
+            : permissions.includes(needed);
     if (!allowed) {
       throw new ForbiddenException(
         needed === DENY

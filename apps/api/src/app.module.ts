@@ -26,6 +26,7 @@ import { EmailTemplatesModule } from './email-templates/email-templates.module';
 import { HealthModule } from './health/health.module';
 import { MenusModule } from './menus/menus.module';
 import { NewsletterModule } from './newsletter/newsletter.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { OrdersModule } from './orders/orders.module';
 import { PagesModule } from './pages/pages.module';
 import { PaymentModule } from './payment/payment.module';
@@ -69,6 +70,7 @@ import { WishlistModule } from './wishlist/wishlist.module';
         limit: 120, // 120 req/min per IP; plenty for a browsing user
       },
     ]),
+    NotificationsModule,
     PrismaModule,
     RevalidateModule,
     AdminModule,

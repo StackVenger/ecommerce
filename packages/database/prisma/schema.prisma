@@ -927,6 +927,7 @@ enum NotificationType {
   SYSTEM
   REVIEW
   STOCK_ALERT
+  PRODUCT_QUESTION
 }
 
 model Notification {

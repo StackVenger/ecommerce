@@ -53,6 +53,7 @@ const RULES: Record<string, Rule> = {
 };
 
 export const DENY = 'deny';
+export const ALLOW = 'allow';
 
 /** Uploading images is part of editing products or content. */
 const UPLOAD_PERMISSIONS = [
@@ -65,7 +66,7 @@ const UPLOAD_PERMISSIONS = [
 export function requiredPermission(
   method: string,
   routePath: string,
-): Permission | Permission[] | typeof DENY {
+): Permission | Permission[] | typeof DENY | typeof ALLOW {
   const segments = (routePath.split('?')[0] ?? '')
     .toLowerCase()
     .split('/')
@@ -73,6 +74,11 @@ export function requiredPermission(
   const resource = segments[0] === 'admin' ? segments[1] : segments[0];
   if (resource === 'upload') {
     return UPLOAD_PERMISSIONS;
+  }
+  // Everyone on staff reads their own notifications (they are already
+  // filtered by permission when created).
+  if (resource === 'notifications') {
+    return ALLOW;
   }
   const rule = resource ? RULES[resource] : undefined;
   if (!rule) {

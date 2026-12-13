@@ -1,17 +1,22 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { AnswerProductQuestionDto } from './dto/answer-question.dto';
 import { CreateProductQuestionDto } from './dto/create-question.dto';
+import { QUESTION_CREATED, type QuestionCreatedEvent } from '../notifications/notification-events';
 
 @Injectable()
 export class ProductQuestionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly events?: EventEmitter2,
+  ) {}
 
   async create(userId: string, dto: CreateProductQuestionDto) {
     const product = await this.prisma.product.findUnique({
       where: { id: dto.productId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, name: true },
     });
     if (!product) {
       throw new NotFoundException('Product not found');
@@ -20,7 +25,7 @@ export class ProductQuestionsService {
       throw new BadRequestException('You can only ask questions on active products');
     }
 
-    return this.prisma.productQuestion.create({
+    const created = await this.prisma.productQuestion.create({
       data: {
         productId: dto.productId,
         userId,
@@ -30,6 +35,18 @@ export class ProductQuestionsService {
         user: { select: { id: true, firstName: true, lastName: true } },
       },
     });
+
+    // Tell the store staff (admin notification bell).
+    const last = created.user?.lastName?.trim();
+    this.events?.emit(QUESTION_CREATED, {
+      questionId: created.id,
+      productId: dto.productId,
+      productName: product.name,
+      question: created.question,
+      authorName: `${created.user?.firstName?.trim() || 'A customer'}${last ? ` ${last.charAt(0)}.` : ''}`,
+    } satisfies QuestionCreatedEvent);
+
+    return created;
   }
 
   /**
