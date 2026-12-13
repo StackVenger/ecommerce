@@ -26,6 +26,9 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { VerifyEmailDto, ResendVerificationDto } from './dto/verify-email.dto';
 
+/** Wrong codes allowed per email before the code is cancelled. */
+export const MAX_VERIFY_FAILURES = 5;
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -352,6 +355,28 @@ export class AuthService {
   /**
    * Verify a user's email address using the verification token.
    */
+  /**
+   * Wrong verification codes per email. After MAX_VERIFY_FAILURES the code
+   * is cancelled and a new one must be requested, so the 6-digit code cannot
+   * be guessed even from many addresses. In memory: the API is one instance.
+   */
+  private readonly failedVerifications = new Map<string, number>();
+
+  private async recordFailedVerification(email: string): Promise<void> {
+    const key = email.toLowerCase();
+    const failures = (this.failedVerifications.get(key) ?? 0) + 1;
+    if (failures < MAX_VERIFY_FAILURES) {
+      this.failedVerifications.set(key, failures);
+      return;
+    }
+    this.failedVerifications.delete(key);
+    await this.prisma.user.updateMany({
+      where: { email: { equals: key, mode: 'insensitive' }, emailVerified: false },
+      data: { verifyToken: null, verifyTokenExp: null },
+    });
+    this.logger.warn(`Verification code cancelled after ${failures} wrong attempts: ${key}`);
+  }
+
   /** Attach guest orders placed with this (verified) email to the account. */
   async linkGuestOrders(userId: string, email: string): Promise<number> {
     try {
@@ -385,9 +410,15 @@ export class AuthService {
     });
 
     if (!user) {
+      if (email) {
+        await this.recordFailedVerification(email);
+      }
       throw new BadRequestException(
         'Invalid or expired verification token. Please request a new one.',
       );
+    }
+    if (email) {
+      this.failedVerifications.delete(email.toLowerCase());
     }
 
     if (user.emailVerified) {
