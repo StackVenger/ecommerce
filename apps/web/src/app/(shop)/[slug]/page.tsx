@@ -87,7 +87,10 @@ export default async function CmsPage({ params }: CmsPageProps) {
   const locale = settings.general.default_language === 'bn' ? 'bn' : 'en';
 
   const title = locale === 'bn' && page.titleBn ? page.titleBn : page.title;
-  const content = locale === 'bn' && page.contentBn ? page.contentBn : page.content;
+  const content = fillStoreDetails(
+    locale === 'bn' && page.contentBn ? page.contentBn : page.content,
+    settings,
+  );
 
   return (
     <>
@@ -102,6 +105,7 @@ export default async function CmsPage({ params }: CmsPageProps) {
                 year: 'numeric',
                 month: 'long',
                 day: 'numeric',
+                timeZone: 'Asia/Dhaka',
               })}
             </p>
           </header>
@@ -113,5 +117,41 @@ export default async function CmsPage({ params }: CmsPageProps) {
         </div>
       </div>
     </>
+  );
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * Fill {{placeholders}} in page content from the store settings, so the
+ * contact details and policies on info pages always match the footer and
+ * checkout (one source: Admin → Settings). Unknown placeholders are left
+ * as they are.
+ */
+function fillStoreDetails(
+  html: string,
+  settings: Awaited<ReturnType<typeof getSiteConfig>>['settings'],
+): string {
+  const g = settings.general;
+  const whatsapp = settings.social.whatsapp_number || '';
+  const values: Record<string, string> = {
+    site_name: g.site_name,
+    phone: g.phone,
+    email: g.support_email,
+    address: g.address,
+    whatsapp,
+    whatsapp_digits: whatsapp.replace(/\D/g, ''),
+    return_days: String(g.return_policy_days),
+    home_city: settings.shipping.home_city,
+    free_shipping_threshold: `৳${settings.shipping.free_shipping_threshold.toLocaleString('en-IN')}`,
+  };
+  return html.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (match, key: string) =>
+    key in values ? escapeHtml(values[key] ?? '') : match,
   );
 }
