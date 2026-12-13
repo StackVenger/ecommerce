@@ -23,6 +23,7 @@ import {
   OrderStatus,
   ORDER_STATUS_TRANSITIONS,
 } from './dto/update-order-status.dto';
+import { customerOrderUrl } from './order-links';
 import { ShippingService } from './shipping.service';
 import { SettingsService } from '../settings/settings.service';
 
@@ -828,9 +829,11 @@ export class OrdersService {
         'FRONTEND_URL',
         this.configService.get<string>('WEB_URL', 'http://localhost:3000'),
       );
-      // Tracker is order-number-only now; keep customerEmail referenced below
-      // for the email subject/body context but don't include it in the URL.
-      const trackingUrl = `${publicUrl}/orders/track?orderNumber=${encodeURIComponent(orderNumber)}`;
+      const trackingUrl = customerOrderUrl(publicUrl, {
+        orderNumber,
+        registered: !isGuest,
+        email: customerEmail,
+      });
 
       this.eventEmitter.emit('order.confirmed', {
         orderId: order.id,
@@ -1626,7 +1629,11 @@ export class OrdersService {
         'FRONTEND_URL',
         this.configService.get<string>('WEB_URL', 'http://localhost:3000'),
       );
-      const orderUrl = `${publicUrl}/account/orders/${orderId}`;
+      const orderUrl = customerOrderUrl(publicUrl, {
+        orderNumber: order.orderNumber,
+        registered: Boolean(order.user),
+        email: recipient,
+      });
 
       await this.emailService.sendEmail({
         to: recipient,
