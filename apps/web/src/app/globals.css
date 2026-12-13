@@ -475,3 +475,15 @@
     scrollbar-color: theme('colors.gray.300') transparent;
   }
 }
+
+/* Rich-text editor (TipTap) placeholder: shown while the editor is empty.
+   Uses the theme-aware grey so it reads in light and dark mode. */
+@layer components {
+  .ProseMirror p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+    @apply text-gray-400;
+  }
+}
