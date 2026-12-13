@@ -23,7 +23,12 @@ describe('requiredPermission', () => {
       Permission.SETTINGS_EDIT,
     );
     expect(requiredPermission('POST', '/api/v1/coupons')).toBe(Permission.COUPONS_EDIT);
-    expect(requiredPermission('POST', '/api/v1/upload/image')).toBeNull();
+    expect(requiredPermission('POST', '/api/v1/upload/image')).toContain(Permission.PRODUCTS_EDIT);
+    expect(requiredPermission('POST', '/api/v1/payment/admin/refund/:orderId')).toBe(
+      Permission.ORDERS_CANCEL,
+    );
+    expect(requiredPermission('GET', '/API/V1/ADMIN/Orders')).toBe(Permission.ORDERS_VIEW);
+    expect(requiredPermission('POST', '/api/v1/admin/something-new')).toBe('deny');
   });
 });
 
@@ -36,7 +41,9 @@ describe('PermissionsInterceptor', () => {
           return undefined;
         },
       getClass: () => class Ctrl {},
-      switchToHttp: () => ({ getRequest: () => ({ method, originalUrl: url, user }) }),
+      switchToHttp: () => ({
+        getRequest: () => ({ method, originalUrl: url, route: { path: url }, user }),
+      }),
     } as any;
     return () => interceptor.intercept(context, { handle: () => of('ok') });
   };
@@ -46,6 +53,7 @@ describe('PermissionsInterceptor', () => {
     expect(run(orderDesk, 'GET', '/api/v1/admin/orders')).not.toThrow();
     expect(run(orderDesk, 'PATCH', '/api/v1/admin/orders/o1/status')).toThrow(ForbiddenException);
     expect(run(orderDesk, 'GET', '/api/v1/admin/settings/PAYMENT')).toThrow(ForbiddenException);
+    expect(run(orderDesk, 'POST', '/api/v1/admin/unmapped-thing')).toThrow(ForbiddenException);
   });
 
   it('does not limit super admins or admins without a custom role', () => {

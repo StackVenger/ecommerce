@@ -3,8 +3,11 @@ import { Permission } from '../../admin/dto/role.dto';
 /**
  * Which permission an admin request needs, from its route and HTTP method.
  * One table for the whole admin API, so a new admin endpoint is covered by
- * its resource name instead of needing its own decorator. Returns null for
- * requests a custom role does not limit (e.g. uploads).
+ * its resource name instead of needing its own decorator.
+ *
+ * Pass the matched route template (req.route.path), not the raw URL. An
+ * admin route whose resource is not in the table returns DENY: a custom
+ * role never gets access by default.
  */
 interface Rule {
   view: Permission;
@@ -49,20 +52,41 @@ const RULES: Record<string, Rule> = {
   'audit-logs': { view: Permission.AUDIT_VIEW, edit: Permission.AUDIT_VIEW },
 };
 
-export function requiredPermission(method: string, path: string): Permission | null {
-  const segments = (path.split('?')[0] ?? '')
+export const DENY = 'deny';
+
+/** Uploading images is part of editing products or content. */
+const UPLOAD_PERMISSIONS = [
+  Permission.PRODUCTS_CREATE,
+  Permission.PRODUCTS_EDIT,
+  Permission.BANNERS_EDIT,
+  Permission.PAGES_EDIT,
+];
+
+export function requiredPermission(
+  method: string,
+  routePath: string,
+): Permission | Permission[] | typeof DENY {
+  const segments = (routePath.split('?')[0] ?? '')
+    .toLowerCase()
     .split('/')
     .filter((s) => s && s !== 'api' && !/^v\d+$/.test(s));
   const resource = segments[0] === 'admin' ? segments[1] : segments[0];
+  if (resource === 'upload') {
+    return UPLOAD_PERMISSIONS;
+  }
   const rule = resource ? RULES[resource] : undefined;
   if (!rule) {
-    return null;
+    return DENY;
   }
   const verb = method.toUpperCase();
   if (verb === 'GET' || verb === 'HEAD') {
     return rule.view;
   }
-  if (resource === 'orders' && segments.includes('cancel')) {
+  // Cancelling orders and refunding money need the stronger permission.
+  if (
+    (resource === 'orders' && segments.includes('cancel')) ||
+    (resource === 'payment' && segments.includes('refund'))
+  ) {
     return Permission.ORDERS_CANCEL;
   }
   if (verb === 'POST') {
