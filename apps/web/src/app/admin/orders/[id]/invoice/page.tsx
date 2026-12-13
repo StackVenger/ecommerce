@@ -7,18 +7,6 @@ import InvoiceTemplate from '@/components/admin/orders/invoice-template';
 import { EmptyState, LoadingState } from '@/components/ui/bento';
 import { apiClient } from '@/lib/api/client';
 
-const STORE_INFO = {
-  name: 'Veyborn',
-  nameBn: 'ভেইবর্ন',
-  address: '123 Gulshan Avenue, Dhaka-1212',
-  addressBn: '১২৩ গুলশান এভিনিউ, ঢাকা-১২১২',
-  phone: '+880-1700-000000',
-  email: 'info@veyborn.com',
-  website: 'www.veyborn.com',
-  logo: '',
-  taxId: '',
-};
-
 export default function InvoicePage() {
   const params = useParams();
   const orderId = params.id as string;
@@ -29,14 +17,31 @@ export default function InvoicePage() {
   useEffect(() => {
     async function fetchInvoiceData() {
       try {
-        const { data } = await apiClient.get(`/admin/orders/${orderId}/invoice-data`);
+        const [{ data }, settingsRes] = await Promise.all([
+          apiClient.get(`/admin/orders/${orderId}/invoice-data`),
+          apiClient.get('/settings/public').catch(() => null),
+        ]);
         const raw = data.data ?? data;
+        // Store name and contact details come from Admin > Settings, the same
+        // source as the website and the PDF invoice.
+        const general = (settingsRes?.data?.data ?? settingsRes?.data)?.general ?? {};
+        const store = {
+          name: general.site_name || 'Veyborn',
+          nameBn: general.site_name_bn || '',
+          address: general.address || '',
+          addressBn: '',
+          phone: general.phone || '',
+          email: general.support_email || '',
+          website: typeof window !== 'undefined' ? window.location.host : '',
+          logo: '',
+          taxId: '',
+        };
         setInvoiceData({
           ...raw,
           invoiceDate: raw.invoiceDate ?? new Date().toISOString(),
           dueDate: raw.dueDate ?? '',
           status: raw.paymentStatus ?? 'pending',
-          store: STORE_INFO,
+          store,
         });
       } catch (err: any) {
         console.error('Error fetching invoice data:', err);
