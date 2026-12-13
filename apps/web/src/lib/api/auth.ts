@@ -125,9 +125,12 @@ export async function refreshTokens(refreshToken: string): Promise<AuthTokens> {
 /**
  * Verify an email address using the token sent to the user's inbox.
  */
-export async function verifyEmail(token: string): Promise<{ message: string }> {
+export async function verifyEmail(token: string, email?: string): Promise<{ message: string }> {
+  // Sending the account's email binds the code to it (and lets earlier
+  // guest orders be added to the account).
   const { data } = await apiClient.post<ApiResponse<{ message: string }>>('/auth/verify-email', {
     token,
+    ...(email ? { email } : {}),
   });
   return data.data;
 }
