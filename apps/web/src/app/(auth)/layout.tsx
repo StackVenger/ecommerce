@@ -7,6 +7,9 @@ import type { ReactNode } from 'react';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { getSiteConfig } from '@/lib/config/site-config';
 
+/** Personal page: render per request and never store it in a shared cache. */
+export const dynamic = 'force-dynamic';
+
 // ──────────────────────────────────────────────────────────
 // Metadata
 // ──────────────────────────────────────────────────────────

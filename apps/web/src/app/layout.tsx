@@ -4,6 +4,7 @@ import NextTopLoader from 'nextjs-toploader';
 import type { Metadata, Viewport } from 'next';
 
 import { getSiteConfig } from '@/lib/config/site-config';
+import { SITE_URL } from '@/lib/site-url';
 import { COLOR_MODE_INIT_SCRIPT } from '@/lib/theme/color-mode-script';
 import { themeToCssVars } from '@/lib/theme/css-vars';
 import { getGoogleFontsUrl } from '@/lib/theme/google-fonts';
@@ -41,7 +42,7 @@ const notoSansBengali = Noto_Sans_Bengali({
   weight: ['400', '500', '600', '700'],
 });
 
-const metadataBase = new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000');
+const metadataBase = new URL(SITE_URL);
 
 /**
  * Metadata is dynamic so site name, description, OG, favicon and robots
@@ -66,7 +67,7 @@ export async function generateMetadata(): Promise<Metadata> {
     authors: [{ name: g.site_name }],
     creator: g.site_name,
     publisher: g.site_name,
-    manifest: '/manifest.json',
+    manifest: '/manifest.webmanifest',
     metadataBase,
     openGraph: {
       type: 'website',
@@ -101,11 +102,8 @@ export async function generateMetadata(): Promise<Metadata> {
       title: g.site_name,
     },
     icons: theme.faviconUrl
-      ? {
-          icon: theme.faviconUrl,
-          apple: theme.faviconUrl,
-        }
-      : undefined,
+      ? { icon: theme.faviconUrl, apple: theme.faviconUrl }
+      : { icon: '/favicon.ico', apple: '/icons/icon-192x192.png' },
   };
 }
 
@@ -125,8 +123,6 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const { settings, theme } = await getSiteConfig();
-  const siteName = settings.general.site_name;
-  const faviconUrl = theme.faviconUrl;
   const themeCss = themeToCssVars(theme);
   const customCss = theme.customCSS;
   const googleFontsUrl = getGoogleFontsUrl(theme.typography);
@@ -169,15 +165,6 @@ export default async function RootLayout({
             dangerouslySetInnerHTML={{ __html: customCss }}
           />
         )}
-        <link rel="manifest" href="/manifest.json" />
-        {faviconUrl ? (
-          <link rel="apple-touch-icon" href={faviconUrl} />
-        ) : (
-          <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
-        )}
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        <meta name="apple-mobile-web-app-title" content={siteName} />
 
         {/* Analytics: rendered only when the corresponding ID is set in
             /admin/settings/seo. Anonymous sites and dev environments

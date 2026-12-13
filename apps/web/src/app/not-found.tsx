@@ -1,5 +1,12 @@
 import Link from 'next/link';
 
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Page Not Found',
+  robots: { index: false, follow: true },
+};
+
 export default function NotFound() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">

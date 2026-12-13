@@ -123,6 +123,14 @@ export class PagesService {
     return page;
   }
 
+  async listPublished() {
+    return this.prisma.page.findMany({
+      where: { status: 'PUBLISHED' },
+      select: { slug: true, title: true, updatedAt: true },
+      orderBy: { title: 'asc' },
+    });
+  }
+
   async findBySlug(slug: string) {
     const page = await this.prisma.page.findFirst({
       where: { slug, status: 'PUBLISHED' },

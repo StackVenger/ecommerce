@@ -4,6 +4,9 @@ import { Footer } from '@/components/layout/footer';
 import { Header } from '@/components/layout/header';
 import { getSiteConfig } from '@/lib/config/site-config';
 
+/** Personal page: render per request and never store it in a shared cache. */
+export const dynamic = 'force-dynamic';
+
 export default async function AccountLayout({ children }: { children: React.ReactNode }) {
   // Load admin-controlled branding so the account header/footer match the
   // rest of the storefront instead of falling back to the "Veyborn" default.

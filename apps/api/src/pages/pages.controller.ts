@@ -51,6 +51,12 @@ export class PagesController {
     return this.pagesService.findOne(id);
   }
 
+  /** Published pages (slug, title, last change), for the sitemap and footer. */
+  @Get('pages')
+  listPublished() {
+    return this.pagesService.listPublished();
+  }
+
   @Get('pages/:slug')
   findBySlug(@Param('slug') slug: string) {
     return this.pagesService.findBySlug(slug);

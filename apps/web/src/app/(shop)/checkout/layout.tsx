@@ -5,6 +5,9 @@ import type { Metadata } from 'next';
 import { CheckoutSettingsProvider } from '@/components/checkout/checkout-settings';
 import { getSiteConfig } from '@/lib/config/site-config';
 
+/** Personal page: render per request and never store it in a shared cache. */
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
   title: 'Checkout',
   description: 'Complete your order with Cash on Delivery.',

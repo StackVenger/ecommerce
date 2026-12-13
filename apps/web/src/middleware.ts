@@ -29,12 +29,7 @@ const PUBLIC_ROUTES = [
  * to prevent confusion (e.g., showing the login form to someone already
  * logged in).
  */
-const AUTH_ROUTES = [
-  '/login',
-  '/register',
-  '/forgot-password',
-  '/reset-password',
-];
+const AUTH_ROUTES = ['/login', '/register', '/forgot-password', '/reset-password'];
 
 /**
  * Routes that require authentication. Everything not in PUBLIC_ROUTES
@@ -43,16 +38,16 @@ const AUTH_ROUTES = [
  */
 const PROTECTED_PREFIXES = [
   '/account',
+  // The admin panel is not shown to signed-out visitors at all; the API
+  // checks the admin role on every request as well.
+  '/admin',
 ];
 
 /**
  * Paths under protected prefixes that guests are allowed to access
  * (e.g. checkout flow and guest order tracking).
  */
-const GUEST_ALLOWED_PATHS = [
-  '/checkout',
-  '/orders/track',
-];
+const GUEST_ALLOWED_PATHS = ['/checkout', '/orders/track'];
 
 /** Cookie name used to store the access token (must match tokens.ts). */
 const AUTH_COOKIE_NAME = 'ecom_access_token';
@@ -69,12 +64,12 @@ const DEFAULT_AUTHENTICATED_REDIRECT = '/';
 
 function isPublicRoute(pathname: string): boolean {
   // Exact match
-  if (PUBLIC_ROUTES.includes(pathname)) return true;
+  if (PUBLIC_ROUTES.includes(pathname)) {
+    return true;
+  }
 
   // Allow sub-paths of public routes like /products/[slug]
-  return PUBLIC_ROUTES.some(
-    (route) => route !== '/' && pathname.startsWith(`${route}/`),
-  );
+  return PUBLIC_ROUTES.some((route) => route !== '/' && pathname.startsWith(`${route}/`));
 }
 
 function isAuthRoute(pathname: string): boolean {
@@ -86,9 +81,7 @@ function isProtectedRoute(pathname: string): boolean {
 }
 
 function isGuestAllowed(pathname: string): boolean {
-  return GUEST_ALLOWED_PATHS.some(
-    (path) => pathname === path || pathname.startsWith(`${path}/`),
-  );
+  return GUEST_ALLOWED_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
 // ──────────────────────────────────────────────────────────
