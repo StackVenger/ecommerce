@@ -417,12 +417,19 @@ export class OrdersService {
         errors.push('Invalid coupon code');
       } else if (!coupon.isActive) {
         errors.push('This coupon is no longer active');
+      } else if (coupon.startsAt && new Date(coupon.startsAt) > new Date()) {
+        errors.push('This coupon is not active yet');
       } else if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) {
         errors.push('This coupon has expired');
       } else if (coupon.usageLimit && coupon.usageCount >= coupon.usageLimit) {
         errors.push('This coupon has reached its usage limit');
       } else if (coupon.minOrderAmount && subtotal < Number(coupon.minOrderAmount)) {
         errors.push(`Minimum order of ৳${String(coupon.minOrderAmount)} required for this coupon`);
+      } else if (
+        coupon.perUserLimit &&
+        (await this.countCustomerCouponUses(coupon.code, dto, userId)) >= coupon.perUserLimit
+      ) {
+        errors.push('You have already used this coupon the maximum number of times');
       } else {
         discount = calculateCouponDiscount(coupon, subtotal);
       }
@@ -518,6 +525,39 @@ export class OrdersService {
    */
   private async checkOnlinePaymentAllowed(_method: PaymentMethod): Promise<string | null> {
     return 'Online payment is coming soon. Please choose Cash on Delivery.';
+  }
+
+  /**
+   * How many live orders this customer has placed with the coupon. Guests
+   * are recognised by phone number and email, so a new email address does
+   * not make a single-use coupon reusable.
+   */
+  private async countCustomerCouponUses(
+    code: string,
+    dto: CheckoutDto,
+    userId?: string,
+  ): Promise<number> {
+    const who: Prisma.OrderWhereInput[] = [];
+    if (userId) {
+      who.push({ userId });
+    }
+    const phone = normalizeBdPhone(dto.guestPhone || dto.shippingPhone);
+    if (phone) {
+      who.push({ guestPhone: phone }, { shippingAddress: { phone } });
+    }
+    const email = dto.guestEmail?.trim().toLowerCase();
+    if (email) {
+      who.push(
+        { guestEmail: { equals: email, mode: 'insensitive' } },
+        { user: { email: { equals: email, mode: 'insensitive' } } },
+      );
+    }
+    if (who.length === 0) {
+      return 0;
+    }
+    return this.prisma.order.count({
+      where: { couponCode: code, status: { not: 'CANCELLED' }, OR: who },
+    });
   }
 
   /**

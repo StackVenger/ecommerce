@@ -319,6 +319,8 @@ export class SocialAuthService {
     });
 
     this.logger.log(`New user created via ${profile.provider}: ${newUser.email}`);
+    // The provider verified the email, so earlier guest orders can be attached.
+    await this.authService.linkGuestOrders(newUser.id, newUser.email);
 
     return this.loginSocialUser(newUser);
   }

@@ -352,6 +352,20 @@ export class AuthService {
   /**
    * Verify a user's email address using the verification token.
    */
+  /** Attach guest orders placed with this (verified) email to the account. */
+  async linkGuestOrders(userId: string, email: string): Promise<number> {
+    try {
+      const result = await this.prisma.order.updateMany({
+        where: { userId: null, guestEmail: { equals: email, mode: 'insensitive' } },
+        data: { userId },
+      });
+      return result.count;
+    } catch (err) {
+      this.logger.warn(`Could not link guest orders for ${email}: ${(err as Error).message}`);
+      return 0;
+    }
+  }
+
   async verifyEmail(dto: VerifyEmailDto) {
     const { token } = dto;
 
@@ -390,7 +404,17 @@ export class AuthService {
 
     this.logger.log(`Email verified for user: ${user.email}`);
 
-    return { message: 'Email verified successfully' };
+    // Orders placed as a guest with this email now belong to the account.
+    // Only after verification, so nobody can claim another person's orders
+    // by registering with their address.
+    const linked = await this.linkGuestOrders(user.id, user.email);
+
+    return {
+      message:
+        linked > 0
+          ? `Email verified successfully. ${linked} earlier order${linked === 1 ? '' : 's'} added to your account.`
+          : 'Email verified successfully',
+    };
   }
 
   /**
