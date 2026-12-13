@@ -85,7 +85,7 @@ export default function InvoiceTemplate({ data, showActions = true }: InvoiceTem
       {/* Print Actions */}
       {showActions && (
         <div className="mx-auto mb-6 flex max-w-4xl items-center justify-between gap-3 print:hidden">
-          <a href="/admin/orders" className="btn btn-secondary btn-sm">
+          <a href="/admin/orders" className="btn btn-soft btn-sm">
             &larr; Back to Orders
           </a>
           <div className="flex items-center gap-3">
@@ -96,190 +96,200 @@ export default function InvoiceTemplate({ data, showActions = true }: InvoiceTem
         </div>
       )}
 
-      {/* Invoice: compact so an order of up to about 4 items fits one A4 page */}
+      {/* Invoice */}
       <div
         ref={printRef}
-        className="invoice-print-area theme-light mx-auto max-w-4xl overflow-x-auto border border-gray-200 bg-card p-6 text-[13px] leading-snug text-gray-900 sm:p-8 print:overflow-visible print:border-0 print:p-0 print:text-[11px]"
+        className="invoice-print-area theme-light mx-auto max-w-4xl overflow-x-auto rounded-[2rem] border border-foreground/[0.04] bg-card p-6 shadow-bento sm:p-10 print:overflow-visible print:rounded-none print:border-0 print:p-0 print:shadow-none"
         style={{ fontFamily: "'Noto Sans Bengali', 'Noto Sans', sans-serif" }}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-6 border-b-2 border-gray-800 pb-3">
-          <div className="min-w-0">
+        <div className="flex items-start justify-between border-b-2 border-gray-800 pb-6">
+          <div>
             {data.store.logo && (
-              <img src={data.store.logo} alt={data.store.name} className="mb-1 h-10" />
+              <img src={data.store.logo} alt={data.store.name} className="h-12 mb-2" />
             )}
-            <h1 className="font-heading text-xl font-semibold">
-              {data.store.name}
-              {data.store.nameBn && (
-                <span className="ml-2 text-sm font-normal text-gray-500">{data.store.nameBn}</span>
-              )}
-            </h1>
-            {data.store.address && <p className="text-gray-600">{data.store.address}</p>}
-            <p className="text-gray-600">
-              {[
-                data.store.phone && `Phone: ${data.store.phone}`,
-                data.store.email && `Email: ${data.store.email}`,
-                data.store.taxId && `TIN/BIN: ${data.store.taxId}`,
-              ]
-                .filter(Boolean)
-                .join('  ·  ')}
-            </p>
+            <h1 className="text-2xl font-black tracking-tight text-gray-900">{data.store.name}</h1>
+            <p className="text-sm text-gray-600">{data.store.nameBn}</p>
+            <p className="text-sm text-gray-600 mt-1">{data.store.address}</p>
+            {data.store.addressBn && (
+              <p className="text-sm text-gray-600">{data.store.addressBn}</p>
+            )}
+            {data.store.phone && <p className="text-sm text-gray-600">Phone: {data.store.phone}</p>}
+            {data.store.email && <p className="text-sm text-gray-600">Email: {data.store.email}</p>}
+            {data.store.taxId && (
+              <p className="text-sm text-gray-600">TIN/BIN: {data.store.taxId}</p>
+            )}
           </div>
-          <div className="shrink-0 text-right">
-            <h2 className="font-heading text-2xl font-semibold leading-none">
-              INVOICE <span className="text-base font-normal text-gray-500">/ চালান</span>
-            </h2>
-            <dl className="mt-2 grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5 text-left">
-              <dt className="text-gray-500">Invoice #</dt>
-              <dd className="font-medium">{data.invoiceNumber}</dd>
-              <dt className="text-gray-500">Order #</dt>
-              <dd className="font-medium">{data.orderNumber}</dd>
-              <dt className="text-gray-500">Date / তারিখ</dt>
-              <dd className="font-medium">
-                {new Date(data.invoiceDate).toLocaleDateString('en-BD', {
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-                  timeZone: 'Asia/Dhaka',
-                })}
-              </dd>
-              <dt className="text-gray-500">Payment / পেমেন্ট</dt>
-              <dd
-                className={`font-medium ${data.paymentStatus === 'paid' ? 'text-green-700' : 'text-red-700'}`}
-              >
-                {data.paymentStatus === 'paid' ? 'Paid / পরিশোধিত' : 'Unpaid / অপরিশোধিত'}
-              </dd>
-            </dl>
+          <div className="text-right">
+            <h2 className="text-3xl font-black tracking-tighter text-gray-900">INVOICE</h2>
+            <p className="text-lg text-gray-600">চালান</p>
+            <div className="mt-4 space-y-1">
+              <p className="text-sm">
+                <span className="text-gray-600">Invoice #:</span>{' '}
+                <span className="font-medium">{data.invoiceNumber}</span>
+              </p>
+              <p className="text-sm">
+                <span className="text-gray-600">Order #:</span>{' '}
+                <span className="font-medium">{data.orderNumber}</span>
+              </p>
+              <p className="text-sm">
+                <span className="text-gray-600">Date / তারিখ:</span>{' '}
+                <span className="font-medium">
+                  {new Date(data.invoiceDate).toLocaleDateString('en-BD', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </span>
+              </p>
+              <p className="text-sm">
+                <span className="text-gray-600">Payment / পেমেন্ট:</span>{' '}
+                <span
+                  className={`font-medium ${data.paymentStatus === 'paid' ? 'text-green-700' : 'text-red-700'}`}
+                >
+                  {data.paymentStatus === 'paid' ? 'Paid / পরিশোধিত' : 'Unpaid / অপরিশোধিত'}
+                </span>
+              </p>
+            </div>
           </div>
         </div>
 
         {/* Billing / Shipping */}
-        <div className="mt-3 grid grid-cols-2 gap-6">
-          {(
-            [
-              ['Bill To / বিল প্রাপক', data.billingAddress, data.customer.email],
-              ['Ship To / প্রাপকের ঠিকানা', data.shippingAddress, ''],
-            ] as const
-          ).map(([title, addr, email]) => (
-            <div key={title}>
-              <h3 className="mb-0.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
-                {title}
-              </h3>
-              <p className="font-medium">{addr.name}</p>
-              {addr.address && <p className="text-gray-600">{addr.address}</p>}
-              <p className="text-gray-600">
-                {[[addr.area, addr.city].filter(Boolean).join(', '), addr.postalCode]
-                  .filter(Boolean)
-                  .join(' ')}
-              </p>
-              <p className="text-gray-600">{[addr.phone, email].filter(Boolean).join('  ·  ')}</p>
-            </div>
-          ))}
+        <div className="grid grid-cols-2 gap-8 mt-6">
+          <div>
+            <h3 className="text-sm font-semibold text-gray-700 uppercase mb-2">
+              Bill To / বিল প্রাপক
+            </h3>
+            <p className="text-sm font-medium text-gray-900">{data.billingAddress.name}</p>
+            <p className="text-sm text-gray-600">{data.billingAddress.address}</p>
+            <p className="text-sm text-gray-600">
+              {[data.billingAddress.area, data.billingAddress.city].filter(Boolean).join(', ')}
+            </p>
+            <p className="text-sm text-gray-600">{data.billingAddress.postalCode}</p>
+            <p className="text-sm text-gray-600">{data.billingAddress.phone}</p>
+            <p className="text-sm text-gray-600">{data.customer.email}</p>
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-gray-700 uppercase mb-2">
+              Ship To / প্রাপকের ঠিকানা
+            </h3>
+            <p className="text-sm font-medium text-gray-900">{data.shippingAddress.name}</p>
+            <p className="text-sm text-gray-600">{data.shippingAddress.address}</p>
+            <p className="text-sm text-gray-600">
+              {[data.shippingAddress.area, data.shippingAddress.city].filter(Boolean).join(', ')}
+            </p>
+            <p className="text-sm text-gray-600">{data.shippingAddress.postalCode}</p>
+            <p className="text-sm text-gray-600">{data.shippingAddress.phone}</p>
+          </div>
         </div>
 
-        {/* Items Table: the header repeats on every printed page; a row is never split */}
-        <table className="mt-4 w-full border-collapse">
-          <thead className="[display:table-header-group]">
-            <tr className="border-y border-gray-300 bg-gray-100 text-[11px] uppercase text-gray-700">
-              <th className="w-6 px-2 py-1.5 text-left font-semibold">#</th>
-              <th className="px-2 py-1.5 text-left font-semibold">Item / পণ্য</th>
-              <th className="px-2 py-1.5 text-left font-semibold">SKU</th>
-              <th className="px-2 py-1.5 text-center font-semibold">Qty</th>
-              <th className="px-2 py-1.5 text-right font-semibold">Price / মূল্য</th>
-              <th className="px-2 py-1.5 text-right font-semibold">Total / মোট</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.items.map((item, index) => (
-              <tr key={index} className="break-inside-avoid border-b border-gray-200">
-                <td className="px-2 py-1.5 align-top text-gray-500">{index + 1}</td>
-                <td className="px-2 py-1.5 align-top">
-                  <span className="font-medium">{item.name}</span>
-                  {item.nameBn && <span className="ml-1 text-gray-500">{item.nameBn}</span>}
-                  {item.variant && <div className="text-[11px] text-gray-500">{item.variant}</div>}
-                </td>
-                <td className="whitespace-nowrap px-2 py-1.5 align-top font-mono text-[11px] text-gray-600">
-                  {item.sku}
-                </td>
-                <td className="px-2 py-1.5 text-center align-top">{item.quantity}</td>
-                <td className="whitespace-nowrap px-2 py-1.5 text-right align-top">
-                  {formatBDT(item.unitPrice)}
-                </td>
-                <td className="whitespace-nowrap px-2 py-1.5 text-right align-top font-medium">
-                  {formatBDT(item.totalPrice)}
-                </td>
+        {/* Items Table */}
+        <div className="mt-8">
+          <table className="w-full">
+            <thead>
+              <tr className="bg-ink text-white">
+                <th className="px-4 py-2 text-left text-xs font-medium uppercase">#</th>
+                <th className="px-4 py-2 text-left text-xs font-medium uppercase">Item / পণ্য</th>
+                <th className="px-4 py-2 text-left text-xs font-medium uppercase">SKU</th>
+                <th className="px-4 py-2 text-center text-xs font-medium uppercase">
+                  Qty / পরিমাণ
+                </th>
+                <th className="px-4 py-2 text-right text-xs font-medium uppercase">
+                  Price / মূল্য
+                </th>
+                <th className="px-4 py-2 text-right text-xs font-medium uppercase">Total / মোট</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {data.items.map((item, index) => (
+                <tr key={index} className={index % 2 === 0 ? 'bg-card' : 'bg-gray-50'}>
+                  <td className="px-4 py-3 text-sm text-gray-600">{index + 1}</td>
+                  <td className="px-4 py-3">
+                    <div className="text-sm font-medium text-gray-900">{item.name}</div>
+                    <div className="text-xs text-gray-500">{item.nameBn}</div>
+                    {item.variant && (
+                      <div className="text-xs text-gray-400 mt-0.5">{item.variant}</div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-sm text-gray-600 font-mono">{item.sku}</td>
+                  <td className="px-4 py-3 text-sm text-gray-900 text-center">{item.quantity}</td>
+                  <td className="px-4 py-3 text-sm text-gray-900 text-right">
+                    {formatBDT(item.unitPrice)}
+                  </td>
+                  <td className="px-4 py-3 text-sm font-medium text-gray-900 text-right">
+                    {formatBDT(item.totalPrice)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
-        {/* Payment + terms beside the totals; kept together on one page */}
-        <div className="mt-3 grid break-inside-avoid grid-cols-[1fr_16rem] gap-6">
-          <div className="space-y-2">
-            <div className="border border-gray-200 bg-gray-50 px-3 py-2">
-              <span className="font-semibold text-gray-700">Payment Method / পেমেন্ট পদ্ধতি: </span>
-              <span className="text-gray-700">{getPaymentMethodLabel(data.paymentMethod)}</span>
+        {/* Totals */}
+        <div className="mt-6 flex justify-end">
+          <div className="w-72 space-y-2">
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-600">Subtotal / উপমোট:</span>
+              <span className="text-gray-900">{formatBDT(data.subtotal)}</span>
             </div>
-            <div>
-              <h3 className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
-                Terms &amp; Conditions / শর্তাবলী
-              </h3>
-              <ul className="mt-0.5 space-y-0.5 text-[11px] text-gray-500">
-                <li>
-                  • Products can be returned within 7 days of delivery. / ৭ দিনের মধ্যে পণ্য ফেরত
-                  দেওয়া যাবে।
-                </li>
-                <li>
-                  • Damaged items must be reported within 24 hours. / ক্ষতিগ্রস্ত পণ্য ২৪ ঘন্টার
-                  মধ্যে জানাতে হবে।
-                </li>
-              </ul>
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-600">Shipping / ডেলিভারি:</span>
+              <span className="text-gray-900">{formatBDT(data.shippingCost)}</span>
             </div>
-          </div>
-          <div className="space-y-1">
-            <div className="flex justify-between">
-              <span className="text-gray-600">Subtotal / উপমোট</span>
-              <span className="whitespace-nowrap">{formatBDT(data.subtotal)}</span>
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-600">Tax / কর (VAT):</span>
+              <span className="text-gray-900">{formatBDT(data.tax)}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-600">Shipping / ডেলিভারি</span>
-              <span className="whitespace-nowrap">{formatBDT(data.shippingCost)}</span>
-            </div>
-            {data.tax > 0 && (
-              <div className="flex justify-between">
-                <span className="text-gray-600">Tax / কর (VAT)</span>
-                <span className="whitespace-nowrap">{formatBDT(data.tax)}</span>
-              </div>
-            )}
             {data.discount > 0 && (
-              <div className="flex justify-between">
+              <div className="flex justify-between text-sm">
                 <span className="text-gray-600">
-                  Discount / ছাড় {data.couponCode && `(${data.couponCode})`}
+                  Discount / ছাড় {data.couponCode && `(${data.couponCode})`}:
                 </span>
-                <span className="whitespace-nowrap text-green-700">
-                  -{formatBDT(data.discount)}
-                </span>
+                <span className="text-green-700">-{formatBDT(data.discount)}</span>
               </div>
             )}
-            <div className="flex justify-between border-t-2 border-gray-800 pt-1 text-base font-bold">
-              <span>Total / সর্বমোট</span>
-              <span className="whitespace-nowrap">{formatBDT(data.totalAmount)}</span>
+            <div className="flex justify-between text-lg font-bold pt-2 border-t-2 border-gray-800">
+              <span className="text-gray-900">Total / সর্বমোট:</span>
+              <span className="text-gray-900">{formatBDT(data.totalAmount)}</span>
             </div>
-            <div className="text-right text-[11px] text-gray-500">
+            <div className="text-xs text-gray-500 text-right">
               In words: Taka {Math.floor(data.totalAmount).toLocaleString()} only
             </div>
           </div>
         </div>
 
-        {/* Signature + thank you */}
-        <div className="mt-6 flex break-inside-avoid items-end justify-between gap-6">
-          <p className="text-[11px] text-gray-500">
-            Thank you for your purchase! / আপনার ক্রয়ের জন্য ধন্যবাদ!
-            {data.store.website && <span className="ml-1">· {data.store.website}</span>}
-          </p>
-          <div className="w-48 border-t border-gray-400 pt-1 text-center">
-            <p className="font-medium text-gray-700">Authorized Signature</p>
-            <p className="text-[11px] text-gray-500">অনুমোদিত স্বাক্ষর</p>
+        {/* Payment Method */}
+        <div className="mt-8 rounded-[1.25rem] bg-gray-50 p-4 print:rounded-none">
+          <h3 className="text-sm font-semibold text-gray-700 mb-1">
+            Payment Method / পেমেন্ট পদ্ধতি
+          </h3>
+          <p className="text-sm text-gray-600">{getPaymentMethodLabel(data.paymentMethod)}</p>
+        </div>
+
+        {/* Footer */}
+        <div className="mt-8 pt-6 border-t border-gray-200">
+          <div className="grid grid-cols-2 gap-8">
+            <div>
+              <h3 className="text-sm font-semibold text-gray-700 mb-2">
+                Terms & Conditions / শর্তাবলী
+              </h3>
+              <ul className="text-xs text-gray-500 space-y-1">
+                <li>• Products can be returned within 7 days of delivery.</li>
+                <li>• ৭ দিনের মধ্যে পণ্য ফেরত দেওয়া যাবে।</li>
+                <li>• Damaged items must be reported within 24 hours.</li>
+                <li>• ক্ষতিগ্রস্ত পণ্য ২৪ ঘন্টার মধ্যে জানাতে হবে।</li>
+              </ul>
+            </div>
+            <div className="text-right">
+              <div className="mt-12 pt-4 border-t border-gray-400 inline-block">
+                <p className="text-sm font-medium text-gray-700">Authorized Signature</p>
+                <p className="text-xs text-gray-500">অনুমোদিত স্বাক্ষর</p>
+              </div>
+            </div>
+          </div>
+          <div className="text-center mt-8 text-xs text-gray-400">
+            <p>Thank you for your purchase! / আপনার ক্রয়ের জন্য ধন্যবাদ!</p>
+            <p className="mt-1">{data.store.website}</p>
           </div>
         </div>
       </div>
@@ -311,13 +321,83 @@ export default function InvoiceTemplate({ data, showActions = true }: InvoiceTem
             margin: 10mm 12mm;
             size: A4;
           }
-          .invoice-print-area tr,
-          .break-inside-avoid {
-            break-inside: avoid;
-            page-break-inside: avoid;
+
+          /* Same design as on screen, just smaller type and tighter spacing
+             when printed, so an order of 3-4 items fits on one A4 page. */
+          .invoice-print-area {
+            font-size: 11px;
+            line-height: 1.35;
           }
+          .invoice-print-area .text-xs {
+            font-size: 9.5px !important;
+            line-height: 1.3 !important;
+          }
+          .invoice-print-area .text-sm {
+            font-size: 11px !important;
+            line-height: 1.35 !important;
+          }
+          .invoice-print-area .text-lg {
+            font-size: 13px !important;
+          }
+          .invoice-print-area .text-2xl {
+            font-size: 18px !important;
+          }
+          .invoice-print-area .text-3xl {
+            font-size: 22px !important;
+          }
+          .invoice-print-area .pb-6 {
+            padding-bottom: 10px !important;
+          }
+          .invoice-print-area .pt-6 {
+            padding-top: 8px !important;
+          }
+          .invoice-print-area .mt-8 {
+            margin-top: 12px !important;
+          }
+          .invoice-print-area .mt-6 {
+            margin-top: 10px !important;
+          }
+          .invoice-print-area .mt-4 {
+            margin-top: 6px !important;
+          }
+          .invoice-print-area .mt-12 {
+            margin-top: 24px !important;
+          }
+          .invoice-print-area .mb-2 {
+            margin-bottom: 4px !important;
+          }
+          .invoice-print-area .gap-8 {
+            gap: 16px !important;
+          }
+          .invoice-print-area .p-4 {
+            padding: 8px !important;
+          }
+          .invoice-print-area .space-y-1 > * + * {
+            margin-top: 1px !important;
+          }
+          .invoice-print-area .space-y-2 > * + * {
+            margin-top: 3px !important;
+          }
+          .invoice-print-area th {
+            padding: 5px 8px !important;
+          }
+          .invoice-print-area td {
+            padding: 5px 8px !important;
+          }
+          .invoice-print-area td.font-mono,
+          .invoice-print-area td.text-right {
+            white-space: nowrap;
+          }
+
+          /* Longer invoices: the table header repeats on each page, an item
+             row is never split, and the totals block stays in one piece. */
           .invoice-print-area thead {
             display: table-header-group;
+          }
+          .invoice-print-area tr,
+          .invoice-print-area .w-72 {
+            break-inside: avoid;
+            page-break-inside: avoid;
           }
         }
       `}</style>
