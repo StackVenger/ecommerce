@@ -1,10 +1,4 @@
-import {
-  IsNotEmpty,
-  IsString,
-  IsOptional,
-  IsEnum,
-  IsEmail,
-} from 'class-validator';
+import { IsBoolean, IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 /**
  * Supported payment methods for checkout.
@@ -18,8 +12,9 @@ export enum PaymentMethod {
 /**
  * DTO for validating checkout data before order creation.
  *
- * For authenticated users: `addressId` is required (saved address).
- * For guests: `addressId` is omitted; inline shipping fields + guest contact are required.
+ * Signed-in customers either pick a saved address (`addressId`) or type one
+ * in (the inline shipping fields), optionally keeping it (`saveAddress`).
+ * Guests always type the address and their contact details.
  *
  * POST /checkout/validate
  */
@@ -29,10 +24,15 @@ export class CheckoutDto {
   @IsOptional()
   addressId?: string;
 
-  /** Selected shipping method identifier */
+  /** Delivery option; defaults to 'standard' (the only one the checkout offers). */
   @IsString()
-  @IsNotEmpty()
-  shippingMethodId: string;
+  @IsOptional()
+  shippingMethodId?: string;
+
+  /** Signed-in customer typed a new address: keep it in their address book. */
+  @IsBoolean()
+  @IsOptional()
+  saveAddress?: boolean;
 
   /** Payment method to use */
   @IsEnum(PaymentMethod, {
@@ -60,7 +60,7 @@ export class CheckoutDto {
   @IsOptional()
   guestPhone?: string;
 
-  // ─── Inline shipping address (for guests) ────────────────
+  // ─── Inline shipping address (guests, or a new address) ──
 
   @IsString()
   @IsOptional()

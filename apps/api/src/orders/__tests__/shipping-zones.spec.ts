@@ -60,4 +60,58 @@ describe('ShippingService zones', () => {
       build(chattogram).calculateShippingByDivision('Atlantis', { subtotal: 100 }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  // Division mode: the whole Chattogram division ships at the inside rate.
+  it('charges the inside rate across the home division (৳60) and outside it (৳120)', async () => {
+    const service = build({ home_division: 'Chattogram' } as any);
+    for (const district of ['Chattogram', "Cox's Bazar", 'Cumilla', 'Feni', 'Rangamati']) {
+      const r = await service.calculateShippingByDivision(district, { subtotal: 500 });
+      expect([district, r.zone]).toEqual([district, ShippingZone.INSIDE_CITY]);
+      expect(r.zoneLabel).toBe('Inside Chattogram Division');
+      expect(r.methods.find((m) => m.id === 'standard')?.cost).toBe(60);
+    }
+    for (const district of ['Dhaka', 'Sylhet', 'Khulna']) {
+      const r = await service.calculateShippingByDivision(district, { subtotal: 500 });
+      expect(r.zoneLabel).toBe('Outside Chattogram Division');
+      expect(r.methods.find((m) => m.id === 'standard')?.cost).toBe(120);
+    }
+  });
+
+  it('ignores an unknown home division and falls back to the district list', async () => {
+    const r = await build({ home_division: 'Atlantis' } as any).calculateShippingByDivision(
+      'Gazipur',
+      { subtotal: 500 },
+    );
+    expect(r.zone).toBe(ShippingZone.INSIDE_CITY);
+    expect(r.zoneLabel).toBe('Inside Dhaka');
+  });
+
+  // The admin can set a delivery charge for any single district.
+  it("uses the admin's own charge for a district, and inside/outside for the rest", async () => {
+    const service = build({
+      home_division: 'Chattogram',
+      district_rates: { Cumilla: 80, Dhaka: 100, "cox's bazar": 90 },
+    } as any);
+    const cumilla = await service.calculateShippingByDivision('Cumilla', { subtotal: 500 });
+    expect(cumilla.methods.find((m) => m.id === 'standard')?.cost).toBe(80);
+    expect(cumilla.zoneLabel).toBe('Comilla'); // standard spelling; 'Cumilla' is an alias
+    const dhaka = await service.calculateShippingByDivision('Dhaka', { subtotal: 500 });
+    expect(dhaka.methods.find((m) => m.id === 'standard')?.cost).toBe(100);
+    const cox = await service.calculateShippingByDivision("Cox's Bazar", { subtotal: 500 });
+    expect(cox.methods.find((m) => m.id === 'standard')?.cost).toBe(90);
+    // not listed: inside / outside charge
+    const feni = await service.calculateShippingByDivision('Feni', { subtotal: 500 });
+    expect(feni.methods.find((m) => m.id === 'standard')?.cost).toBe(60);
+    const sylhet = await service.calculateShippingByDivision('Sylhet', { subtotal: 500 });
+    expect(sylhet.methods.find((m) => m.id === 'standard')?.cost).toBe(120);
+  });
+
+  it('still makes a district charge free above the free-delivery amount', async () => {
+    const r = await build({ district_rates: { Cumilla: 80 } } as any).calculateShippingByDivision(
+      'Cumilla',
+      { subtotal: 2500 },
+    );
+    const standard = r.methods.find((m) => m.id === 'standard');
+    expect([standard?.baseCost, standard?.cost]).toEqual([80, 0]);
+  });
 });

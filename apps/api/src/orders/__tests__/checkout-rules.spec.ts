@@ -173,4 +173,45 @@ describe('OrdersService.validateCheckout — checkout rules', () => {
     expect(result.valid).toBe(false);
     expect(result.errors.join(' ')).toMatch(/name is required/i);
   });
+
+  // A signed-in customer can type an address at checkout instead of saving one first.
+  const memberDto = (overrides: Partial<CheckoutDto> = {}): CheckoutDto => {
+    const { guestFullName: _n, guestPhone: _p, ...rest } = guestDto(overrides);
+    return rest;
+  };
+
+  it('lets a signed-in customer check out with a typed address (no saved address)', async () => {
+    const { service } = build(1500);
+    const result = await service.validateCheckout(memberDto(), 'user-1');
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
+    expect(result.shippingCost).toBe(120); // Dhaka-based fixture: Chattogram is outside
+  });
+
+  it('defaults to standard delivery when no delivery option is sent', async () => {
+    const { service } = build(1500);
+    const result = await service.validateCheckout(
+      memberDto({ shippingMethodId: undefined }),
+      'user-1',
+    );
+    expect(result.valid).toBe(true);
+    expect(result.shippingCost).toBe(120);
+  });
+
+  it("rejects a typed address whose district isn't in the chosen division", async () => {
+    const { service } = build(1500);
+    const result = await service.validateCheckout(
+      memberDto({ shippingDivision: 'Dhaka', shippingDistrict: 'Chattogram' }),
+      'user-1',
+    );
+    expect(result.valid).toBe(false);
+    expect(result.errors.join(' ')).toMatch(/Chattogram district is in Chattogram division/);
+  });
+
+  it('requires a valid mobile number on a typed address', async () => {
+    const { service } = build(1500);
+    const result = await service.validateCheckout(memberDto({ shippingPhone: '12345' }), 'user-1');
+    expect(result.valid).toBe(false);
+    expect(result.errors.join(' ')).toMatch(/11-digit/);
+  });
 });

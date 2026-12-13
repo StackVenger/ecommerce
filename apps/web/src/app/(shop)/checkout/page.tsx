@@ -6,17 +6,11 @@ import { useRouter } from 'next/navigation';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 
-import { AddressForm } from '@/components/account/address-form';
 import { useCheckoutSettings } from '@/components/checkout/checkout-settings';
 import { EmptyState, PageHeader } from '@/components/ui/bento';
 import { useAuth } from '@/hooks/use-auth';
 import { useCart } from '@/hooks/use-cart';
-import {
-  getAddresses,
-  createAddress,
-  type Address,
-  type CreateAddressData,
-} from '@/lib/api/addresses';
+import { getAddresses, type Address } from '@/lib/api/addresses';
 import { getSessionId } from '@/lib/api/cart';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import {
@@ -35,7 +29,6 @@ import { formatAddressLocality, TRACK_CONTACT_KEY } from '@/lib/orders/format';
 
 const CHECKOUT_STEPS = [
   { id: 'address', label: 'Address', icon: '📍' },
-  { id: 'shipping', label: 'Shipping', icon: '🚚' },
   { id: 'payment', label: 'Payment', icon: '💳' },
   { id: 'review', label: 'Review', icon: '✅' },
 ] as const;
@@ -687,71 +680,6 @@ function AddressCard({ address, isSelected, onSelect }: AddressCardProps) {
 // Shipping Method Card
 // ──────────────────────────────────────────────────────────
 
-interface ShippingMethodCardProps {
-  method: ShippingMethod;
-  isSelected: boolean;
-  onSelect: () => void;
-}
-
-function ShippingMethodCard({ method, isSelected, onSelect }: ShippingMethodCardProps) {
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={isSelected}
-      className={`w-full rounded-[1.5rem] border-2 p-4 text-left transition-all sm:p-5 ${
-        isSelected
-          ? 'border-primary bg-brand-50/60 shadow-brand-glow'
-          : 'border-foreground/[0.04] bg-card hover:border-foreground/[0.1] hover:shadow-bento-hover'
-      }`}
-    >
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-4">
-          <div
-            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
-              isSelected ? 'border-primary' : 'border-gray-300'
-            }`}
-          >
-            {isSelected && <div className="h-2.5 w-2.5 rounded-full bg-primary" />}
-          </div>
-
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-black text-gray-900">{method.name}</span>
-              {method.isFree && <span className="pill pill-success">Free</span>}
-            </div>
-            <p className="mt-1 text-xs font-bold text-gray-500">
-              Estimated delivery: {method.estimatedDays}
-            </p>
-            {!method.isFree && method.freeAbove > 0 && (
-              <p className="mt-1 text-[11px] font-black text-brand-700">
-                Free on orders above {formatPrice(method.freeAbove)}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="shrink-0 text-right">
-          {method.isFree ? (
-            <div className="flex items-baseline justify-end gap-2">
-              <span className="text-xs font-bold text-gray-400 line-through">
-                {formatPrice(method.baseCost)}
-              </span>
-              <span className="text-lg font-black uppercase tracking-tight text-emerald-600">
-                Free
-              </span>
-            </div>
-          ) : (
-            <span className="text-lg font-black tabular-nums tracking-tighter text-gray-900">
-              {formatPrice(method.cost)}
-            </span>
-          )}
-        </div>
-      </div>
-    </button>
-  );
-}
-
 // ──────────────────────────────────────────────────────────
 // Payment Options
 // ──────────────────────────────────────────────────────────
@@ -911,7 +839,7 @@ function CheckoutLoginForm() {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, user } = useAuth();
   const { cart, refreshCart, isLoading: cartLoading } = useCart();
 
   const [currentStep, setCurrentStep] = useState<StepId>('address');
@@ -978,8 +906,10 @@ export default function CheckoutPage() {
   // Saved addresses (authenticated users)
   const [savedAddresses, setSavedAddresses] = useState<Address[]>([]);
   const [addressesLoading, setAddressesLoading] = useState(false);
-  const [showAddAddress, setShowAddAddress] = useState(false);
-  const [savingAddress, setSavingAddress] = useState(false);
+  // Signed-in customer typing an address here instead of picking a saved one.
+  // It is only kept in their address book if they tick "save this address".
+  const [useNewAddress, setUseNewAddress] = useState(false);
+  const [saveAddress, setSaveAddress] = useState(false);
 
   // Shipping methods
   const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
@@ -1017,9 +947,12 @@ export default function CheckoutPage() {
       getAddresses()
         .then((addresses) => {
           setSavedAddresses(addresses);
-          const defaultAddr = addresses.find((a) => a.isDefault);
+          const defaultAddr = addresses.find((a) => a.isDefault) ?? addresses[0];
           if (defaultAddr) {
             setCheckoutData((prev) => ({ ...prev, addressId: defaultAddr.id }));
+          } else {
+            // No saved address: show the address form straight away.
+            setUseNewAddress(true);
           }
         })
         .catch(() => {})
@@ -1027,12 +960,40 @@ export default function CheckoutPage() {
     }
   }, [isAuthenticated]);
 
+  // Start a typed address with the customer's own name and mobile number.
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+    setCheckoutData((prev) =>
+      prev.guestAddress.fullName || prev.guestAddress.phone
+        ? prev
+        : {
+            ...prev,
+            guestAddress: {
+              ...prev.guestAddress,
+              fullName:
+                user.fullName?.trim() || `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim(),
+              phone: user.phone ?? '',
+            },
+          },
+    );
+  }, [user]);
+
+  /** The address is typed in this form (guests, or "use a new address"). */
+  const typingAddress = isGuest || useNewAddress;
+
   // Load shipping methods when address is selected or guest division changes
   const loadShipping = useCallback(async () => {
     setShippingLoading(true);
     try {
       const params: { addressId?: string; district?: string; subtotal?: number } = {};
-      if (isGuest && checkoutData.guestAddress.district) {
+      if (typingAddress) {
+        if (!checkoutData.guestAddress.district) {
+          setShippingLoading(false);
+          setCheckoutData((prev) => ({ ...prev, shippingMethodId: null, shippingCost: 0 }));
+          return false;
+        }
         params.district = checkoutData.guestAddress.district;
       } else if (checkoutData.addressId) {
         params.addressId = checkoutData.addressId;
@@ -1049,15 +1010,15 @@ export default function CheckoutPage() {
       setShippingError(null);
       setShippingMethods(result.methods);
       setShippingZone({ zone: result.zone, label: result.zoneLabel });
-      // Re-price (or clear) a previously chosen method so the summary never
-      // keeps a cost from an earlier address or cart total.
-      setCheckoutData((prev) => {
-        const still = result.methods.find((m) => m.id === prev.shippingMethodId);
-        return still
-          ? { ...prev, shippingCost: still.cost }
-          : { ...prev, shippingMethodId: null, shippingCost: 0 };
-      });
-      return true;
+      // There is no delivery choice: standard delivery, priced by the
+      // server for this address (its district's own charge, or inside / outside).
+      const standard = result.methods.find((m) => m.id === 'standard') ?? result.methods[0];
+      setCheckoutData((prev) =>
+        standard
+          ? { ...prev, shippingMethodId: standard.id, shippingCost: standard.cost }
+          : { ...prev, shippingMethodId: null, shippingCost: 0 },
+      );
+      return Boolean(standard);
     } catch {
       // Never invent rates here: a guessed zone/price would disagree with
       // what the server charges when the order is placed.
@@ -1068,13 +1029,23 @@ export default function CheckoutPage() {
     } finally {
       setShippingLoading(false);
     }
-  }, [isGuest, checkoutData.addressId, checkoutData.guestAddress.district, cart?.subtotal]);
+  }, [
+    typingAddress,
+    checkoutData.addressId,
+    checkoutData.guestAddress.district,
+    cart?.subtotal,
+    cart?.discount,
+  ]);
+
+  // Price delivery as soon as the address is known, and again when it changes.
+  useEffect(() => {
+    void loadShipping();
+  }, [loadShipping]);
 
   // Cart-derived values
   const subtotal = cart?.subtotal ?? 0;
   const discount = cart?.discount ?? 0;
   const itemCount = cart?.itemCount ?? 0;
-  const cartItems = cart?.items ?? [];
 
   const orderSummary = useMemo(() => {
     const shipping = checkoutData.shippingMethodId ? checkoutData.shippingCost : null;
@@ -1122,6 +1093,10 @@ export default function CheckoutPage() {
   const validateAddressStep = (): boolean => {
     const newErrors: Record<string, string> = {};
 
+    if (!typingAddress && !checkoutData.addressId) {
+      newErrors.addressId = 'Please select a shipping address';
+    }
+
     if (isGuest) {
       // 1. Guest contact: name and mobile are required so the shop can
       // confirm the order (essential for Cash on Delivery). Email is optional.
@@ -1153,8 +1128,10 @@ export default function CheckoutPage() {
             'Please enter a valid 11-digit Bangladeshi mobile number (e.g., 017XXXXXXXX)';
         }
       }
+    }
 
-      // 2. Guest Address Validation
+    if (typingAddress) {
+      // Typed delivery address (guest, or a signed-in customer's new address)
       const addressName = checkoutData.guestAddress.fullName.trim();
       if (!addressName) {
         newErrors.addressFullName = 'Recipient name is required';
@@ -1204,10 +1181,6 @@ export default function CheckoutPage() {
       } else if (!/^\d{4}$/.test(postalCode)) {
         newErrors.postalCode = 'Postal code in Bangladesh must be exactly 4 digits (e.g., 1209)';
       }
-    } else {
-      if (!checkoutData.addressId) {
-        newErrors.addressId = 'Please select a shipping address';
-      }
     }
 
     setValidationErrors(newErrors);
@@ -1238,45 +1211,18 @@ export default function CheckoutPage() {
     setCurrentStep(stepId);
   };
 
-  // Save a new address from the inline form on the checkout address step.
-  // The new address is appended to the saved list and auto-selected — users
-  // can manage (rename, delete, set default) it later from /account/addresses.
-  const handleCreateAddress = async (data: CreateAddressData) => {
-    setSavingAddress(true);
-    try {
-      const created = await createAddress(data);
-      setSavedAddresses((prev) => [created, ...prev]);
-      setCheckoutData((prev) => ({ ...prev, addressId: created.id }));
-      setShowAddAddress(false);
-      toast.success('Address saved');
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to save address'));
-    } finally {
-      setSavingAddress(false);
-    }
-  };
-
   // Handle address continue - load shipping
   const handleAddressContinue = async () => {
     if (!validateAddressStep()) {
       toast.error('Please correct the validation errors before continuing');
       return;
     }
-    const ok = await loadShipping();
+    const ok = checkoutData.shippingMethodId ? true : await loadShipping();
     if (!ok) {
-      toast.error('Could not load delivery options. Please try again.');
+      toast.error('Could not work out the delivery charge. Please try again.');
       return;
     }
     goToNextStep();
-  };
-
-  // Handle shipping selection
-  const handleSelectShipping = (methodId: string, cost: number) => {
-    setCheckoutData((prev) => ({
-      ...prev,
-      shippingMethodId: methodId,
-      shippingCost: cost,
-    }));
   };
 
   // Handle place order
@@ -1291,8 +1237,8 @@ export default function CheckoutPage() {
       return;
     }
     if (!checkoutData.shippingMethodId) {
-      toast.error('Please choose a delivery option.');
-      setCurrentStep('shipping');
+      toast.error('Please check your delivery address.');
+      setCurrentStep('address');
       return;
     }
     if (!checkoutData.paymentMethod) {
@@ -1331,14 +1277,19 @@ export default function CheckoutPage() {
         if (checkoutData.guestInfo.phone.trim() !== '') {
           payload.guestPhone = checkoutData.guestInfo.phone.trim();
         }
-        payload.shippingFullName = checkoutData.guestAddress.fullName;
-        payload.shippingPhone = checkoutData.guestAddress.phone;
-        payload.shippingAddressLine1 = checkoutData.guestAddress.addressLine1;
-        payload.shippingAddressLine2 = checkoutData.guestAddress.addressLine2;
+      }
+      if (typingAddress) {
+        payload.shippingFullName = checkoutData.guestAddress.fullName.trim();
+        payload.shippingPhone = checkoutData.guestAddress.phone.trim();
+        payload.shippingAddressLine1 = checkoutData.guestAddress.addressLine1.trim();
+        payload.shippingAddressLine2 = checkoutData.guestAddress.addressLine2.trim();
         payload.shippingDivision = checkoutData.guestAddress.division;
         payload.shippingDistrict = checkoutData.guestAddress.district;
-        payload.shippingArea = checkoutData.guestAddress.area;
-        payload.shippingPostalCode = checkoutData.guestAddress.postalCode;
+        payload.shippingArea = checkoutData.guestAddress.area.trim();
+        payload.shippingPostalCode = checkoutData.guestAddress.postalCode.trim();
+        if (!isGuest) {
+          payload.saveAddress = saveAddress;
+        }
       } else {
         payload.addressId = checkoutData.addressId!;
       }
@@ -1369,7 +1320,7 @@ export default function CheckoutPage() {
   // Get the selected address details for review
   const selectedAddress = savedAddresses.find((a) => a.id === checkoutData.addressId);
 
-  const reviewAddress = isGuest
+  const reviewAddress = typingAddress
     ? {
         name: checkoutData.guestAddress.fullName,
         phone: checkoutData.guestAddress.phone,
@@ -1392,10 +1343,6 @@ export default function CheckoutPage() {
           postalCode: selectedAddress.postalCode || '',
         }
       : null;
-
-  const selectedShippingMethod = shippingMethods.find(
-    (m) => m.id === checkoutData.shippingMethodId,
-  );
 
   // ── Render Step Content ──────────────────────────────────
 
@@ -1520,7 +1467,7 @@ export default function CheckoutPage() {
               </div>
             )}
 
-            {/* Saved addresses for authenticated users */}
+            {/* Signed-in customers: pick a saved address or type one in */}
             {!isGuest && (
               <>
                 {addressesLoading ? (
@@ -1530,42 +1477,83 @@ export default function CheckoutPage() {
                 ) : (
                   <>
                     {savedAddresses.length > 0 && (
-                      <div className="space-y-3 mb-4">
+                      <div className="mb-4 space-y-3">
                         {savedAddresses.map((address) => (
                           <AddressCard
                             key={address.id}
                             address={address}
-                            isSelected={checkoutData.addressId === address.id}
-                            onSelect={() =>
-                              setCheckoutData((prev) => ({ ...prev, addressId: address.id }))
-                            }
+                            isSelected={!useNewAddress && checkoutData.addressId === address.id}
+                            onSelect={() => {
+                              setUseNewAddress(false);
+                              setCheckoutData((prev) => ({ ...prev, addressId: address.id }));
+                            }}
                           />
                         ))}
+                        <button
+                          type="button"
+                          onClick={() => setUseNewAddress(true)}
+                          aria-pressed={useNewAddress}
+                          className={`w-full rounded-[1.5rem] border-2 px-4 py-4 text-left text-sm font-black transition-all ${
+                            useNewAddress
+                              ? 'border-primary bg-brand-50/60 text-brand-700'
+                              : 'border-dashed border-gray-200 bg-gray-50/60 text-gray-500 hover:border-primary hover:bg-brand-50/50 hover:text-brand-700'
+                          }`}
+                        >
+                          + Deliver to a different address
+                        </button>
                       </div>
                     )}
+                    {validationErrors.addressId && (
+                      <p className="field-error mb-4">{validationErrors.addressId}</p>
+                    )}
 
-                    {showAddAddress ? (
+                    {useNewAddress && (
                       <div className="mb-6">
-                        <AddressForm
-                          onSubmit={handleCreateAddress}
-                          onCancel={() => setShowAddAddress(false)}
-                          isLoading={savingAddress}
+                        <h3 className="mb-4 text-lg font-black tracking-tight text-gray-900">
+                          Delivery Address
+                        </h3>
+                        <GuestAddressForm
+                          address={checkoutData.guestAddress}
+                          onChange={handleGuestAddressChange}
+                          errors={validationErrors}
                         />
+                        <label className="mt-4 flex cursor-pointer items-center gap-3 text-sm font-bold text-gray-600">
+                          <input
+                            type="checkbox"
+                            checked={saveAddress}
+                            onChange={(e) => setSaveAddress(e.target.checked)}
+                            className="h-4 w-4 rounded border-gray-300 accent-primary focus:ring-primary"
+                          />
+                          Save this address to my account for next time
+                        </label>
                       </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setShowAddAddress(true)}
-                        className="mb-6 w-full rounded-[1.5rem] border-2 border-dashed border-gray-200 bg-gray-50/60 px-4 py-4 text-sm font-black text-gray-500 transition-all hover:border-primary hover:bg-brand-50/50 hover:text-brand-700"
-                      >
-                        {savedAddresses.length > 0
-                          ? '+ Deliver to a different address'
-                          : '+ Add a delivery address'}
-                      </button>
                     )}
                   </>
                 )}
               </>
+            )}
+
+            {/* Delivery charge: worked out from the address, no choice needed */}
+            {(!isGuest || checkoutMode === 'guest') && (
+              <div className="bento-tile mb-6 flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+                <span className="inline-flex items-center gap-2 font-bold text-gray-600">
+                  <MapPin className="h-4 w-4 text-primary" strokeWidth={2.5} />
+                  {shippingLoading
+                    ? 'Working out the delivery charge…'
+                    : shippingError
+                      ? shippingError
+                      : shippingZone && checkoutData.shippingMethodId
+                        ? `Delivery charge (${shippingZone.label})`
+                        : 'Choose your division and district to see the delivery charge'}
+                </span>
+                {!shippingLoading && checkoutData.shippingMethodId && (
+                  <span className="font-black tabular-nums text-gray-900">
+                    {checkoutData.shippingCost === 0
+                      ? 'Free'
+                      : formatPrice(checkoutData.shippingCost)}
+                  </span>
+                )}
+              </div>
             )}
 
             {(!isGuest || checkoutMode === 'guest') && (
@@ -1576,103 +1564,10 @@ export default function CheckoutPage() {
                   disabled={shippingLoading || isSubmitting}
                   className="btn btn-primary btn-lg w-full sm:w-auto"
                 >
-                  Continue to Shipping
+                  Continue to Payment
                 </button>
               </div>
             )}
-          </div>
-        );
-
-      case 'shipping':
-        return (
-          <div className="bento-card p-5 sm:p-8">
-            <h2 className="section-title mb-1">Shipping Method</h2>
-            <p className="page-subtitle mb-6">Choose your preferred delivery option</p>
-
-            {/* Zone indicator — from the server's calculation, never a default */}
-            {shippingMethods.length > 0 && !shippingLoading && shippingZone && (
-              <div
-                className={`mb-6 inline-flex items-center gap-2 rounded-xl px-4 py-2 text-[10px] font-black uppercase tracking-widest ${
-                  shippingZone.zone === 'INSIDE_CITY'
-                    ? 'bg-brand-50 text-brand-700'
-                    : 'bg-amber-50 text-amber-700'
-                }`}
-              >
-                <MapPin className="h-3.5 w-3.5" strokeWidth={2.5} />
-                <span>Delivering {shippingZone.label}</span>
-              </div>
-            )}
-
-            {shippingLoading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" strokeWidth={2.5} />
-              </div>
-            ) : shippingError ? (
-              <div className="border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">
-                <p>{shippingError}</p>
-                <button
-                  type="button"
-                  onClick={() => void loadShipping()}
-                  className="btn btn-secondary btn-sm mt-3"
-                >
-                  Try again
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {shippingMethods.map((method) => (
-                  <ShippingMethodCard
-                    key={method.id}
-                    method={method}
-                    isSelected={checkoutData.shippingMethodId === method.id}
-                    onSelect={() => handleSelectShipping(method.id, method.cost)}
-                  />
-                ))}
-              </div>
-            )}
-
-            <div className="bento-tile mt-6 p-5 text-xs font-bold text-gray-500">
-              <p className="eyebrow mb-2">Delivery Information</p>
-              <ul className="list-inside list-disc space-y-1">
-                <li>
-                  Inside {checkoutSettings.homeCity}: Standard{' '}
-                  {formatPrice(checkoutSettings.standardInside)}
-                  {checkoutSettings.expressInside > 0 &&
-                    `, Express ${formatPrice(checkoutSettings.expressInside)}`}
-                </li>
-                <li>
-                  Outside {checkoutSettings.homeCity}: Standard{' '}
-                  {formatPrice(checkoutSettings.standardOutside)}
-                  {checkoutSettings.expressOutside > 0 &&
-                    `, Express ${formatPrice(checkoutSettings.expressOutside)}`}
-                </li>
-                {checkoutSettings.enableFreeShipping && (
-                  <li>
-                    Free standard shipping on orders of{' '}
-                    {formatPrice(checkoutSettings.freeShippingThreshold)} or more, anywhere in
-                    Bangladesh
-                  </li>
-                )}
-              </ul>
-            </div>
-
-            <div className="mt-6 flex flex-col-reverse gap-3 border-t border-foreground/[0.04] pt-6 sm:flex-row sm:items-center sm:justify-between">
-              <button
-                type="button"
-                onClick={goToPreviousStep}
-                className="btn btn-soft w-full sm:w-auto"
-              >
-                Back to Address
-              </button>
-              <button
-                type="button"
-                onClick={goToNextStep}
-                disabled={!checkoutData.shippingMethodId}
-                className="btn btn-primary btn-lg w-full sm:w-auto"
-              >
-                Continue to Payment
-              </button>
-            </div>
           </div>
         );
 
@@ -1764,7 +1659,7 @@ export default function CheckoutPage() {
                 onClick={goToPreviousStep}
                 className="btn btn-soft w-full sm:w-auto"
               >
-                Back to Shipping
+                Back to Address
               </button>
               <button
                 type="button"
@@ -1781,194 +1676,38 @@ export default function CheckoutPage() {
       case 'review':
         return (
           <div className="bento-card p-5 sm:p-8">
-            <h2 className="section-title mb-1">Review Your Order</h2>
-            <p className="page-subtitle mb-6">Please verify everything before placing your order</p>
+            <h2 className="section-title mb-6">Review Order</h2>
 
-            {/* Guest info */}
-            {isGuest && (
-              <div className="mb-6">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="eyebrow">Contact Info</h3>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentStep('address')}
-                    className="btn btn-soft btn-sm"
-                  >
-                    Edit
-                  </button>
-                </div>
-                <div className="bento-tile p-4 text-sm sm:p-5">
-                  <p className="font-black text-gray-900">{checkoutData.guestInfo.fullName}</p>
-                  <p className="mt-1 font-bold text-gray-600">{checkoutData.guestInfo.email}</p>
-                  <p className="font-bold text-gray-600">{checkoutData.guestInfo.phone}</p>
-                </div>
-              </div>
-            )}
-
-            {/* Cart items */}
-            <div className="mb-6">
-              <h3 className="eyebrow mb-3">Items</h3>
-              <div className="divide-y divide-foreground/[0.04] overflow-hidden rounded-[1.5rem] border border-foreground/[0.04]">
-                {cartItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center gap-3 bg-card p-3 sm:gap-4 sm:p-4"
-                  >
-                    <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-[1rem] bg-gray-50 sm:h-16 sm:w-16">
-                      {item.product.images[0] && (
-                        <img
-                          src={item.product.images[0].url}
-                          alt={item.product.name}
-                          className="h-full w-full object-cover"
-                        />
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="line-clamp-1 text-sm font-black text-gray-900">
-                        {item.product.name}
-                      </p>
-                      <p className="mt-0.5 text-[11px] font-bold text-gray-400">
-                        SKU: {item.product.sku} &middot; Qty: {item.quantity}
-                      </p>
-                    </div>
-                    <div className="text-right flex-shrink-0">
-                      <p className="text-sm font-black tabular-nums text-gray-900">
-                        {formatPrice(item.lineTotal)}
-                      </p>
-                      <p className="text-[11px] font-bold text-gray-400">
-                        {formatPrice(item.price)} each
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Shipping address */}
             {reviewAddress && (
-              <div className="mb-6">
-                <div className="flex items-center justify-between mb-3">
+              <div className="mb-5">
+                <div className="mb-2 flex items-center justify-between">
                   <h3 className="eyebrow">Shipping Address</h3>
                   <button
                     type="button"
                     onClick={() => setCurrentStep('address')}
-                    className="btn btn-soft btn-sm"
+                    className="text-xs font-black text-brand-700 hover:underline"
                   >
-                    Edit
+                    Change
                   </button>
                 </div>
-                <div className="bento-tile p-4 text-sm sm:p-5">
+                <div className="space-y-0.5 text-sm font-bold text-gray-600">
                   <p className="font-black text-gray-900">{reviewAddress.name}</p>
-                  <p className="mt-1 font-bold text-gray-600">{reviewAddress.phone}</p>
-                  <p className="mt-1 font-medium text-gray-500">
+                  <p>
                     {reviewAddress.line1}
                     {reviewAddress.line2 && `, ${reviewAddress.line2}`}
                   </p>
-                  <p className="font-medium text-gray-500">
-                    {formatAddressLocality(reviewAddress)}
-                  </p>
+                  <p>{formatAddressLocality(reviewAddress)}</p>
+                  <p>{reviewAddress.phone}</p>
                 </div>
               </div>
             )}
 
-            {/* Shipping method */}
-            {selectedShippingMethod && (
-              <div className="mb-6">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="eyebrow">Delivery Method</h3>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentStep('shipping')}
-                    className="btn btn-soft btn-sm"
-                  >
-                    Edit
-                  </button>
-                </div>
-                <div className="bento-tile p-4 text-sm sm:p-5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-black text-gray-900">{selectedShippingMethod.name}</span>
-                    {selectedShippingMethod.isFree ? (
-                      <span className="flex items-baseline gap-2 font-black">
-                        <span className="text-xs text-gray-400 line-through">
-                          {formatPrice(selectedShippingMethod.baseCost)}
-                        </span>
-                        <span className="text-emerald-600">Free</span>
-                      </span>
-                    ) : (
-                      <span className="font-black tabular-nums text-gray-900">
-                        {formatPrice(selectedShippingMethod.cost)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Payment method */}
-            <div className="mb-6">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="eyebrow">Payment Method</h3>
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep('payment')}
-                  className="btn btn-soft btn-sm"
-                >
-                  Edit
-                </button>
-              </div>
-              <div className="bento-tile p-4 text-sm sm:p-5">
-                <span className="font-black text-gray-900">
-                  {PAYMENT_OPTIONS.find((o) => o.id === checkoutData.paymentMethod)?.name ??
-                    checkoutData.paymentMethod}
-                </span>
-              </div>
-            </div>
-
-            {/* Cost breakdown */}
-            <div className="mb-6">
-              <h3 className="eyebrow mb-3">Order Total</h3>
-              <div className="bento-tile p-4 sm:p-5">
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between gap-3">
-                    <span className="font-bold text-gray-500">
-                      Subtotal ({itemCount} {itemCount === 1 ? 'item' : 'items'})
-                    </span>
-                    <span className="font-black tabular-nums text-gray-900">
-                      {formatPrice(subtotal)}
-                    </span>
-                  </div>
-                  {discount > 0 && (
-                    <div className="flex justify-between gap-3 text-emerald-600">
-                      <span className="font-bold">Discount</span>
-                      <span className="font-black tabular-nums">-{formatPrice(discount)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between gap-3">
-                    <span className="font-bold text-gray-500">Shipping</span>
-                    {selectedShippingMethod?.isFree ? (
-                      <span className="flex items-baseline gap-2 font-black">
-                        <span className="text-gray-400 line-through">
-                          {formatPrice(selectedShippingMethod.baseCost)}
-                        </span>
-                        <span className="text-emerald-600">Free</span>
-                      </span>
-                    ) : checkoutData.shippingCost === 0 ? (
-                      <span className="font-black text-emerald-600">Free</span>
-                    ) : (
-                      <span className="font-black tabular-nums text-gray-900">
-                        {formatPrice(checkoutData.shippingCost)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="my-3 border-t-2 border-dashed border-gray-200" />
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-base font-black text-gray-900">Total</span>
-                    <span className="text-2xl font-black tabular-nums tracking-tighter text-brand-700">
-                      {formatPrice(orderSummary.total)}
-                    </span>
-                  </div>
-                </div>
-              </div>
+            <div className="mb-6 flex items-center justify-between border-t border-foreground/[0.04] pt-4 text-sm">
+              <span className="font-bold text-gray-500">Payment</span>
+              <span className="font-black text-gray-900">
+                {PAYMENT_OPTIONS.find((o) => o.id === checkoutData.paymentMethod)?.name ??
+                  'Cash on Delivery'}
+              </span>
             </div>
 
             {/* Terms */}
@@ -2017,7 +1756,7 @@ export default function CheckoutPage() {
                 onClick={goToPreviousStep}
                 className="btn btn-soft w-full sm:w-auto"
               >
-                Back to Payment
+                Back
               </button>
               <button
                 type="button"
@@ -2034,7 +1773,7 @@ export default function CheckoutPage() {
                     Processing...
                   </span>
                 ) : (
-                  `Place Order — ${formatPrice(orderSummary.total)}`
+                  'Place Order'
                 )}
               </button>
             </div>
@@ -2096,7 +1835,7 @@ export default function CheckoutPage() {
 
   return (
     <div className="site-container px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-      <PageHeader title="Checkout" description="Complete your order in four quick steps." />
+      <PageHeader title="Checkout" description="Complete your order in three quick steps." />
 
       {priceChangeNotices.length > 0 && (
         <div className="mb-6 rounded-lg border border-yellow-200 bg-yellow-50 px-4 py-3">

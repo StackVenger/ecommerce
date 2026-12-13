@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 
-import { canonicalPlace } from '../common/bd-geography';
+import { canonicalPlace, divisionOf, isDivision } from '../common/bd-geography';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 
@@ -51,6 +51,10 @@ export interface ShippingCalculation {
 export interface ShippingRateCard {
   homeCity: string;
   homeDistricts: string[];
+  /** Division charged at the inside rate (all its districts), or null. */
+  homeDivision: string | null;
+  /** The admin's own standard charge per district (standard spelling). */
+  districtRates: Record<string, number>;
   standardInside: number;
   standardOutside: number;
   expressInside: number;
@@ -76,9 +80,16 @@ export class ShippingService {
     const homeDistricts = shipping.home_districts
       .map((d) => canonicalPlace(d))
       .filter((d): d is string => d !== null);
+    const division = canonicalPlace(shipping.home_division);
     return {
       homeCity,
       homeDistricts: homeDistricts.length > 0 ? homeDistricts : [homeCity],
+      homeDivision: division && isDivision(division) ? division : null,
+      districtRates: Object.fromEntries(
+        Object.entries(shipping.district_rates ?? {})
+          .map(([d, rate]) => [canonicalPlace(d), rate] as const)
+          .filter((e): e is readonly [string, number] => e[0] !== null),
+      ),
       standardInside: shipping.standard_inside,
       standardOutside: shipping.standard_outside,
       expressInside: shipping.express_inside,
@@ -103,6 +114,12 @@ export class ShippingService {
     const name = canonicalPlace(place);
     if (!name) {
       throw new BadRequestException(`Unknown delivery district: "${place.slice(0, 40)}"`);
+    }
+    if (card.homeDivision) {
+      // Division mode: every district of that division is "inside".
+      return divisionOf(name) === card.homeDivision
+        ? ShippingZone.INSIDE_CITY
+        : ShippingZone.OUTSIDE_CITY;
     }
     return card.homeDistricts.includes(name) ? ShippingZone.INSIDE_CITY : ShippingZone.OUTSIDE_CITY;
   }
@@ -154,10 +171,15 @@ export class ShippingService {
     card: ShippingRateCard,
     subtotal: number,
     threshold: number,
+    district?: string,
   ): ShippingCalculation {
     const inside = zone === ShippingZone.INSIDE_CITY;
-    const zoneLabel = `${inside ? 'Inside' : 'Outside'} ${card.homeCity}`;
-    const standard = inside ? card.standardInside : card.standardOutside;
+    const area = card.homeDivision ? `${card.homeDivision} Division` : card.homeCity;
+    // A charge the admin set for this district wins over inside/outside.
+    const place = canonicalPlace(district);
+    const ownRate = place !== null ? card.districtRates[place] : undefined;
+    const zoneLabel = ownRate !== undefined ? place! : `${inside ? 'Inside' : 'Outside'} ${area}`;
+    const standard = ownRate ?? (inside ? card.standardInside : card.standardOutside);
     const express = inside ? card.expressInside : card.expressOutside;
     const qualifiesForFreeShipping = subtotal >= threshold;
 
@@ -223,6 +245,7 @@ export class ShippingService {
 
     const card = await this.getRateCard();
     const zone = this.zoneFor(address.district, card);
+    const district = address.district;
 
     // Trust the caller's subtotal when given (it matches what the cart
     // sidebar displayed), else recompute from the persisted cart.
@@ -232,7 +255,7 @@ export class ShippingService {
         : await this.getCartSubtotal(userId, sessionId);
 
     const policy = await this.getFreeShippingPolicy();
-    return this.buildCalculation(zone, card, subtotal, policy.threshold);
+    return this.buildCalculation(zone, card, subtotal, policy.threshold, district);
   }
 
   /**
@@ -253,6 +276,6 @@ export class ShippingService {
         : await this.getCartSubtotal(opts?.userId, opts?.sessionId);
 
     const policy = await this.getFreeShippingPolicy();
-    return this.buildCalculation(zone, card, subtotal, policy.threshold);
+    return this.buildCalculation(zone, card, subtotal, policy.threshold, district);
   }
 }
