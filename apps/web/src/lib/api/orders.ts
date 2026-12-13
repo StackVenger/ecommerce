@@ -291,7 +291,7 @@ export async function trackGuestOrder(orderNumber: string): Promise<TrackedOrder
 export interface ShippingMethod {
   id: string;
   name: string;
-  zone: 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA';
+  zone: ShippingZone;
   /** Rate-card cost before any free-shipping discount. */
   baseCost: number;
   /** Effective cost the customer pays (0 when isFree). */
@@ -301,8 +301,14 @@ export interface ShippingMethod {
   isFree: boolean;
 }
 
+/** Inside or outside the store's home city (admin setting). */
+export type ShippingZone = 'INSIDE_CITY' | 'OUTSIDE_CITY';
+
 export interface ShippingCalculation {
-  zone: 'INSIDE_DHAKA' | 'OUTSIDE_DHAKA';
+  zone: ShippingZone;
+  /** e.g. "Inside Chattogram". */
+  zoneLabel: string;
+  homeCity: string;
   methods: ShippingMethod[];
   subtotal: number;
   qualifiesForFreeShipping: boolean;
@@ -316,15 +322,15 @@ export interface ShippingCalculation {
  */
 export async function calculateShipping(params: {
   addressId?: string;
-  division?: string;
+  district?: string;
   subtotal?: number;
 }): Promise<ShippingCalculation> {
   const searchParams = new URLSearchParams();
   if (params.addressId) {
     searchParams.set('addressId', params.addressId);
   }
-  if (params.division) {
-    searchParams.set('division', params.division);
+  if (params.district) {
+    searchParams.set('district', params.district);
   }
   if (params.subtotal !== undefined && Number.isFinite(params.subtotal)) {
     searchParams.set('subtotal', String(params.subtotal));

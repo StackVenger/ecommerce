@@ -113,6 +113,14 @@ const ADMIN_CANCELLABLE_STATUSES = [
 /** Bangladeshi mobile number, optionally prefixed with 88 / +88. */
 const BD_MOBILE_REGEX = /^(?:\+?88)?01[3-9]\d{8}$/;
 
+/** The COD order-total limit in force; 0 means no limit. */
+export function effectiveCodLimit(payment: {
+  max_cod_amount: number;
+  cod_limit_enabled: boolean;
+}): number {
+  return payment.cod_limit_enabled && payment.max_cod_amount > 0 ? payment.max_cod_amount : 0;
+}
+
 const MAX_ORDER_NUMBER_ATTEMPTS = 10;
 
 /** True when an insert failed because another order already took this order number. */
@@ -404,21 +412,22 @@ export class OrdersService {
     let shippingCost = 0;
     if (dto.shippingMethodId) {
       try {
-        // Reuse the validated cart subtotal so the shipping service applies
-        // the same free-shipping threshold the buyer saw at checkout.
+        // Free delivery is judged on what the customer pays for the goods:
+        // the subtotal after any coupon discount (the checkout shows the same).
+        const goodsTotal = Math.max(0, subtotal - discount);
         const calc =
           !isGuest && dto.addressId
             ? await this.shippingService.calculateShipping(
                 dto.addressId,
                 userId,
-                subtotal,
+                goodsTotal,
                 sessionId,
               )
             : await this.shippingService.calculateShippingByDivision(
-                // Zone is decided by district: Dhaka *division* also covers
-                // districts like Faridpur that ship at outside-Dhaka rates.
-                dto.shippingDistrict || dto.shippingDivision || 'Dhaka',
-                { subtotal, sessionId, userId },
+                // Zone is decided by district: a division such as Chattogram
+                // also covers districts that ship at the outside rate.
+                dto.shippingDistrict || dto.shippingDivision || '',
+                { subtotal: goodsTotal, sessionId, userId },
               );
 
         const chosen = calc.methods.find((m) => m.id === dto.shippingMethodId);
@@ -427,8 +436,12 @@ export class OrdersService {
         } else {
           shippingCost = chosen.cost;
         }
-      } catch {
-        errors.push('Could not calculate shipping for the selected address');
+      } catch (err) {
+        errors.push(
+          err instanceof BadRequestException
+            ? err.message
+            : 'Could not calculate shipping for the selected address',
+        );
       }
     }
 
@@ -459,37 +472,29 @@ export class OrdersService {
   }
 
   /**
-   * Enforce the admin's Cash on Delivery rules (PAYMENT.enable_cod and
-   * PAYMENT.max_cod_amount). Returns an error message, or null when COD is
-   * allowed for this order total. A max of 0 means "no limit".
+   * Enforce the admin's Cash on Delivery rules: PAYMENT.enable_cod, and the
+   * order-total limit PAYMENT.max_cod_amount, which applies only while
+   * PAYMENT.cod_limit_enabled is on. Returns an error message, or null.
    */
   private async checkCodAllowed(total: number): Promise<string | null> {
     const { payment } = await this.settingsService.getPublicSettings();
     if (!payment.enable_cod) {
-      return 'Cash on Delivery is not available. Please choose another payment method.';
+      return 'Cash on Delivery is not available right now. Please contact us to place your order.';
     }
-    if (payment.max_cod_amount > 0 && total > payment.max_cod_amount) {
-      return `Cash on Delivery is available for orders up to ৳${payment.max_cod_amount.toLocaleString('en-US')}. Please choose another payment method.`;
+    const limit = effectiveCodLimit(payment);
+    if (limit > 0 && total > limit) {
+      return `Cash on Delivery is available for orders up to ৳${limit.toLocaleString('en-US')}. Please contact us to place this order.`;
     }
     return null;
   }
 
   /**
-   * Online methods are only accepted when they can actually take the money:
-   * card needs Stripe switched on (PAYMENT.enable_stripe) and bKash has no
-   * gateway yet. Otherwise the order would be created and never be paid.
+   * No online payment is connected yet (card, bKash, Nagad, Rocket): the
+   * checkout shows them as "Coming soon" and the API refuses them, so an
+   * order is never created that nobody can pay.
    */
-  private async checkOnlinePaymentAllowed(method: PaymentMethod): Promise<string | null> {
-    if (method === PaymentMethod.CARD) {
-      const { payment } = await this.settingsService.getPublicSettings();
-      return payment.enable_stripe
-        ? null
-        : 'Card payment is not available right now. Please choose Cash on Delivery.';
-    }
-    if (method === PaymentMethod.BKASH) {
-      return 'bKash payment is not available yet. Please choose another payment method.';
-    }
-    return null;
+  private async checkOnlinePaymentAllowed(_method: PaymentMethod): Promise<string | null> {
+    return 'Online payment is coming soon. Please choose Cash on Delivery.';
   }
 
   // ─── Order Creation ───────────────────────────────────────────────────────────

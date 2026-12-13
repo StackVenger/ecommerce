@@ -15,14 +15,25 @@ export interface CheckoutSettings {
   maxCodAmount: number;
   enableFreeShipping: boolean;
   freeShippingThreshold: number;
+  /** Delivery rate card from admin settings, for the delivery-information note. */
+  homeCity: string;
+  standardInside: number;
+  standardOutside: number;
+  expressInside: number;
+  expressOutside: number;
 }
 
 const DEFAULTS: CheckoutSettings = {
   enableCod: true,
   enableStripe: false,
-  maxCodAmount: 10000,
+  maxCodAmount: 0,
   enableFreeShipping: true,
   freeShippingThreshold: 2000,
+  homeCity: 'Dhaka',
+  standardInside: 60,
+  standardOutside: 120,
+  expressInside: 120,
+  expressOutside: 200,
 };
 
 const CheckoutSettingsContext = createContext<CheckoutSettings>(DEFAULTS);

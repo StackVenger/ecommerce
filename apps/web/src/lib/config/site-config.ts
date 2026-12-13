@@ -39,6 +39,16 @@ export interface PublicSettings {
   shipping: {
     free_shipping_threshold: number;
     enable_free_shipping: boolean;
+    home_city: string;
+    home_districts: string[];
+    standard_inside: number;
+    standard_outside: number;
+    express_inside: number;
+    express_outside: number;
+    standard_inside_days: string;
+    standard_outside_days: string;
+    express_inside_days: string;
+    express_outside_days: string;
   };
   tax: {
     vat_percentage: number;
@@ -54,6 +64,8 @@ export interface PublicSettings {
     cod_extra_charge: number;
     min_order_amount: number;
     max_cod_amount: number;
+    /** COD order-total limit applies only while this is on. */
+    cod_limit_enabled: boolean;
   };
   seo: {
     meta_title: string;
@@ -185,7 +197,20 @@ const DEFAULT_SETTINGS: PublicSettings = {
     announcement_enabled: false,
     home_sections: null,
   },
-  shipping: { free_shipping_threshold: 2000, enable_free_shipping: true },
+  shipping: {
+    free_shipping_threshold: 2000,
+    enable_free_shipping: true,
+    home_city: 'Dhaka',
+    home_districts: ['Dhaka'],
+    standard_inside: 60,
+    standard_outside: 120,
+    express_inside: 120,
+    express_outside: 200,
+    standard_inside_days: '1-2 days',
+    standard_outside_days: '3-5 days',
+    express_inside_days: 'Same day',
+    express_outside_days: '1-2 days',
+  },
   tax: { vat_percentage: 15, vat_included_in_price: true, enable_tax: false },
   payment: {
     enable_cod: true,
@@ -196,6 +221,7 @@ const DEFAULT_SETTINGS: PublicSettings = {
     cod_extra_charge: 0,
     min_order_amount: 0,
     max_cod_amount: 10000,
+    cod_limit_enabled: false,
   },
   seo: {
     meta_title: '',

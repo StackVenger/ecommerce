@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -158,12 +159,15 @@ export class OrdersController {
     @Query('subtotal') subtotal?: string,
     @Headers('x-session-id') sessionId?: string,
     @CurrentUser() user?: AuthenticatedUser | null,
+    @Query('district') district?: string,
   ) {
-    const parsedSubtotal = subtotal !== undefined ? Number(subtotal) : undefined;
-    const providedSubtotal =
-      parsedSubtotal !== undefined && Number.isFinite(parsedSubtotal) && parsedSubtotal >= 0
-        ? parsedSubtotal
-        : undefined;
+    let providedSubtotal: number | undefined;
+    if (subtotal !== undefined) {
+      providedSubtotal = Number(subtotal);
+      if (subtotal.trim() === '' || !Number.isFinite(providedSubtotal) || providedSubtotal < 0) {
+        throw new BadRequestException('subtotal must be a number of 0 or more');
+      }
+    }
 
     if (addressId) {
       return this.shippingService.calculateShipping(
@@ -173,7 +177,11 @@ export class OrdersController {
         sessionId,
       );
     }
-    return this.shippingService.calculateShippingByDivision(division || 'Dhaka', {
+    const place = district || division;
+    if (!place) {
+      throw new BadRequestException('Provide addressId or a delivery district');
+    }
+    return this.shippingService.calculateShippingByDivision(place, {
       subtotal: providedSubtotal,
       sessionId,
       userId: user?.id,

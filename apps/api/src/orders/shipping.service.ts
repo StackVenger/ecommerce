@@ -1,14 +1,17 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 
+import { canonicalPlace } from '../common/bd-geography';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 
 /**
- * Shipping zone definitions for Bangladesh.
+ * Delivery zones. "Inside" is the store's home city (admin setting
+ * SHIPPING.home_city / SHIPPING.home_districts, e.g. Chattogram for Veyborn,
+ * Dhaka for the main store); everything else is "outside".
  */
 export enum ShippingZone {
-  INSIDE_DHAKA = 'INSIDE_DHAKA',
-  OUTSIDE_DHAKA = 'OUTSIDE_DHAKA',
+  INSIDE_CITY = 'INSIDE_CITY',
+  OUTSIDE_CITY = 'OUTSIDE_CITY',
 }
 
 /**
@@ -35,36 +38,28 @@ export interface ShippingMethod {
  */
 export interface ShippingCalculation {
   zone: ShippingZone;
+  /** Human label for the zone, e.g. "Inside Chattogram". */
+  zoneLabel: string;
+  homeCity: string;
   methods: ShippingMethod[];
   subtotal: number;
   qualifiesForFreeShipping: boolean;
   freeShippingThreshold: number;
 }
 
-/**
- * Shipping rates configuration.
- *
- * - Inside Dhaka: ৳60 (standard), ৳120 (express)
- * - Outside Dhaka: ৳120 (standard), ৳200 (express)
- *
- * Free-shipping threshold and toggle live in admin settings
- * (SHIPPING.free_shipping_threshold / SHIPPING.enable_free_shipping).
- */
-const SHIPPING_RATES = {
-  [ShippingZone.INSIDE_DHAKA]: {
-    standard: 60,
-    express: 120,
-  },
-  [ShippingZone.OUTSIDE_DHAKA]: {
-    standard: 120,
-    express: 200,
-  },
-};
-
-/**
- * Districts within Dhaka division that qualify for "Inside Dhaka" shipping.
- */
-const DHAKA_DISTRICTS = ['Dhaka', 'Gazipur', 'Narayanganj', 'Munshiganj', 'Manikganj', 'Narsingdi'];
+/** The admin's delivery rate card (SHIPPING.* settings). */
+export interface ShippingRateCard {
+  homeCity: string;
+  homeDistricts: string[];
+  standardInside: number;
+  standardOutside: number;
+  expressInside: number;
+  expressOutside: number;
+  standardInsideDays: string;
+  standardOutsideDays: string;
+  expressInsideDays: string;
+  expressOutsideDays: string;
+}
 
 @Injectable()
 export class ShippingService {
@@ -75,17 +70,41 @@ export class ShippingService {
     private readonly settings: SettingsService,
   ) {}
 
+  private async getRateCard(): Promise<ShippingRateCard> {
+    const { shipping } = await this.settings.getPublicSettings();
+    const homeCity = canonicalPlace(shipping.home_city) ?? shipping.home_city;
+    const homeDistricts = shipping.home_districts
+      .map((d) => canonicalPlace(d))
+      .filter((d): d is string => d !== null);
+    return {
+      homeCity,
+      homeDistricts: homeDistricts.length > 0 ? homeDistricts : [homeCity],
+      standardInside: shipping.standard_inside,
+      standardOutside: shipping.standard_outside,
+      expressInside: shipping.express_inside,
+      expressOutside: shipping.express_outside,
+      standardInsideDays: shipping.standard_inside_days,
+      standardOutsideDays: shipping.standard_outside_days,
+      expressInsideDays: shipping.express_inside_days,
+      expressOutsideDays: shipping.express_outside_days,
+    };
+  }
+
   /**
-   * Determine the shipping zone based on the address district.
+   * Zone for a delivery district. Throws 400 for a place that is not a
+   * Bangladeshi district or division, rather than guessing a price.
    */
-  getShippingZone(district: string): ShippingZone {
-    const normalized = district.trim();
+  async getShippingZone(place: string): Promise<ShippingZone> {
+    const card = await this.getRateCard();
+    return this.zoneFor(place, card);
+  }
 
-    if (DHAKA_DISTRICTS.some((d) => d.toLowerCase() === normalized.toLowerCase())) {
-      return ShippingZone.INSIDE_DHAKA;
+  private zoneFor(place: string, card: ShippingRateCard): ShippingZone {
+    const name = canonicalPlace(place);
+    if (!name) {
+      throw new BadRequestException(`Unknown delivery district: "${place.slice(0, 40)}"`);
     }
-
-    return ShippingZone.OUTSIDE_DHAKA;
+    return card.homeDistricts.includes(name) ? ShippingZone.INSIDE_CITY : ShippingZone.OUTSIDE_CITY;
   }
 
   /**
@@ -130,46 +149,54 @@ export class ShippingService {
     return cart.items.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
   }
 
-  private buildMethods(
+  private buildCalculation(
     zone: ShippingZone,
+    card: ShippingRateCard,
     subtotal: number,
     threshold: number,
-  ): { methods: ShippingMethod[]; qualifiesForFreeShipping: boolean } {
-    const rates = SHIPPING_RATES[zone];
+  ): ShippingCalculation {
+    const inside = zone === ShippingZone.INSIDE_CITY;
+    const zoneLabel = `${inside ? 'Inside' : 'Outside'} ${card.homeCity}`;
+    const standard = inside ? card.standardInside : card.standardOutside;
+    const express = inside ? card.expressInside : card.expressOutside;
     const qualifiesForFreeShipping = subtotal >= threshold;
 
     const methods: ShippingMethod[] = [
       {
         id: 'standard',
-        name:
-          zone === ShippingZone.INSIDE_DHAKA
-            ? 'Standard Delivery (Inside Dhaka)'
-            : 'Standard Delivery (Outside Dhaka)',
+        name: `Standard Delivery (${zoneLabel})`,
         zone,
-        baseCost: rates.standard,
-        cost: qualifiesForFreeShipping ? 0 : rates.standard,
-        estimatedDays: zone === ShippingZone.INSIDE_DHAKA ? '1-2 days' : '3-5 days',
+        baseCost: standard,
+        cost: qualifiesForFreeShipping ? 0 : standard,
+        estimatedDays: inside ? card.standardInsideDays : card.standardOutsideDays,
         freeAbove: threshold,
         isFree: qualifiesForFreeShipping,
       },
-      {
+    ];
+    // Express is optional (a rate of 0 hides it) and always paid: free
+    // delivery covers standard only, as the storefront copy says.
+    if (express > 0) {
+      methods.push({
         id: 'express',
-        name:
-          zone === ShippingZone.INSIDE_DHAKA
-            ? 'Express Delivery (Inside Dhaka)'
-            : 'Express Delivery (Outside Dhaka)',
+        name: `Express Delivery (${zoneLabel})`,
         zone,
-        baseCost: rates.express,
-        // Express is always paid — free-shipping only covers standard,
-        // matching the displayed delivery-information copy.
-        cost: rates.express,
-        estimatedDays: zone === ShippingZone.INSIDE_DHAKA ? 'Same day' : '1-2 days',
+        baseCost: express,
+        cost: express,
+        estimatedDays: inside ? card.expressInsideDays : card.expressOutsideDays,
         freeAbove: threshold,
         isFree: false,
-      },
-    ];
+      });
+    }
 
-    return { methods, qualifiesForFreeShipping };
+    return {
+      zone,
+      zoneLabel,
+      homeCity: card.homeCity,
+      methods,
+      subtotal,
+      qualifiesForFreeShipping,
+      freeShippingThreshold: threshold,
+    };
   }
 
   /**
@@ -194,7 +221,8 @@ export class ShippingService {
       throw new NotFoundException('Address not found');
     }
 
-    const zone = this.getShippingZone(address.district);
+    const card = await this.getRateCard();
+    const zone = this.zoneFor(address.district, card);
 
     // Trust the caller's subtotal when given (it matches what the cart
     // sidebar displayed), else recompute from the persisted cart.
@@ -204,23 +232,7 @@ export class ShippingService {
         : await this.getCartSubtotal(userId, sessionId);
 
     const policy = await this.getFreeShippingPolicy();
-    const { methods, qualifiesForFreeShipping } = this.buildMethods(
-      zone,
-      subtotal,
-      policy.threshold,
-    );
-
-    this.logger.debug(
-      `Shipping calculated for ${address.district}: zone=${zone}, subtotal=৳${subtotal}, threshold=৳${policy.threshold}, free=${qualifiesForFreeShipping}`,
-    );
-
-    return {
-      zone,
-      methods,
-      subtotal,
-      qualifiesForFreeShipping,
-      freeShippingThreshold: policy.threshold,
-    };
+    return this.buildCalculation(zone, card, subtotal, policy.threshold);
   }
 
   /**
@@ -229,12 +241,11 @@ export class ShippingService {
    * applies consistently for guests as well as authenticated buyers.
    */
   async calculateShippingByDivision(
-    division: string,
+    district: string,
     opts?: { subtotal?: number; sessionId?: string; userId?: string },
   ): Promise<ShippingCalculation> {
-    const zone = DHAKA_DISTRICTS.some((d) => d.toLowerCase() === division.trim().toLowerCase())
-      ? ShippingZone.INSIDE_DHAKA
-      : ShippingZone.OUTSIDE_DHAKA;
+    const card = await this.getRateCard();
+    const zone = this.zoneFor(district, card);
 
     const subtotal =
       opts?.subtotal !== undefined && opts.subtotal >= 0
@@ -242,18 +253,6 @@ export class ShippingService {
         : await this.getCartSubtotal(opts?.userId, opts?.sessionId);
 
     const policy = await this.getFreeShippingPolicy();
-    const { methods, qualifiesForFreeShipping } = this.buildMethods(
-      zone,
-      subtotal,
-      policy.threshold,
-    );
-
-    return {
-      zone,
-      methods,
-      subtotal,
-      qualifiesForFreeShipping,
-      freeShippingThreshold: policy.threshold,
-    };
+    return this.buildCalculation(zone, card, subtotal, policy.threshold);
   }
 }

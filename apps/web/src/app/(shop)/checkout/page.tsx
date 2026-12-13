@@ -24,6 +24,7 @@ import {
   calculateShipping,
   type PlaceOrderPayload,
   type ShippingMethod,
+  type ShippingZone,
 } from '@/lib/api/orders';
 import { formatAddressLocality } from '@/lib/orders/format';
 
@@ -117,7 +118,7 @@ const CHECKOUT_CRUMBS = [
   { label: 'Checkout' },
 ];
 
-type PaymentMethodType = 'CARD' | 'COD' | 'BKASH';
+type PaymentMethodType = 'CARD' | 'COD' | 'BKASH' | 'NAGAD';
 
 interface GuestInfo {
   fullName: string;
@@ -810,12 +811,9 @@ const PAYMENT_OPTIONS: Array<{
   badge?: string;
   disabled?: boolean;
 }> = [
-  {
-    id: 'CARD',
-    name: 'Credit / Debit Card',
-    description: 'Pay securely with Visa, Mastercard, or AMEX via Stripe',
-    badge: 'Recommended',
-  },
+  // Cash on Delivery is the only live method. Online methods are listed so
+  // customers know they are on the way, but cannot be chosen (the API
+  // refuses them too).
   {
     id: 'COD',
     name: 'Cash on Delivery',
@@ -823,8 +821,22 @@ const PAYMENT_OPTIONS: Array<{
   },
   {
     id: 'BKASH',
-    name: 'bKash Mobile Payment',
+    name: 'bKash',
     description: 'Pay using your bKash mobile wallet',
+    badge: 'Coming Soon',
+    disabled: true,
+  },
+  {
+    id: 'NAGAD',
+    name: 'Nagad',
+    description: 'Pay using your Nagad mobile wallet',
+    badge: 'Coming Soon',
+    disabled: true,
+  },
+  {
+    id: 'CARD',
+    name: 'Credit / Debit Card',
+    description: 'Visa, Mastercard and AMEX',
     badge: 'Coming Soon',
     disabled: true,
   },
@@ -1010,8 +1022,8 @@ export default function CheckoutPage() {
 
   // Shipping methods
   const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
-  const [shippingZone, setShippingZone] = useState<'INSIDE_DHAKA' | 'OUTSIDE_DHAKA'>(
-    'INSIDE_DHAKA',
+  const [shippingZone, setShippingZone] = useState<{ zone: ShippingZone; label: string } | null>(
+    null,
   );
   const [shippingLoading, setShippingLoading] = useState(false);
   const [shippingError, setShippingError] = useState<string | null>(null);
@@ -1058,9 +1070,9 @@ export default function CheckoutPage() {
   const loadShipping = useCallback(async () => {
     setShippingLoading(true);
     try {
-      const params: { addressId?: string; division?: string; subtotal?: number } = {};
+      const params: { addressId?: string; district?: string; subtotal?: number } = {};
       if (isGuest && checkoutData.guestAddress.district) {
-        params.division = checkoutData.guestAddress.district;
+        params.district = checkoutData.guestAddress.district;
       } else if (checkoutData.addressId) {
         params.addressId = checkoutData.addressId;
       } else {
@@ -1068,12 +1080,14 @@ export default function CheckoutPage() {
         return false;
       }
       if (cart?.subtotal !== undefined && cart.subtotal !== null) {
-        params.subtotal = cart.subtotal;
+        // Free delivery is judged on the goods total after any coupon,
+        // the same figure the server uses.
+        params.subtotal = Math.max(0, cart.subtotal - (cart.discount ?? 0));
       }
       const result = await calculateShipping(params);
       setShippingError(null);
       setShippingMethods(result.methods);
-      setShippingZone(result.zone);
+      setShippingZone({ zone: result.zone, label: result.zoneLabel });
       // Re-price (or clear) a previously chosen method so the summary never
       // keeps a cost from an earlier address or cart total.
       setCheckoutData((prev) => {
@@ -1124,32 +1138,23 @@ export default function CheckoutPage() {
     shippingMethods,
   ]);
 
-  // Card is only offered when Stripe is switched on (PAYMENT.enable_stripe);
-  // the API rejects card orders otherwise, as they could never be paid.
-  const cardBlockedReason = checkoutSettings.enableStripe
-    ? null
-    : 'Card payment is not available right now.';
-
   // Cash on Delivery follows the admin settings the API also enforces
-  // (PAYMENT.enable_cod / PAYMENT.max_cod_amount; a max of 0 = no limit).
+  // (PAYMENT.enable_cod, and the limit only when the admin turned it on).
   const codBlockedReason = !checkoutSettings.enableCod
-    ? 'Cash on Delivery is not available right now.'
+    ? 'Cash on Delivery is not available right now. Please contact us to place your order.'
     : checkoutSettings.maxCodAmount > 0 && orderSummary.total > checkoutSettings.maxCodAmount
-      ? `Cash on Delivery is available for orders up to ${formatPrice(checkoutSettings.maxCodAmount)}. Your total is ${formatPrice(orderSummary.total)}${
-          cardBlockedReason ? '. Please contact us to place this order.' : ' — please pay by card.'
-        }`
+      ? `Cash on Delivery is available for orders up to ${formatPrice(checkoutSettings.maxCodAmount)}. Your total is ${formatPrice(orderSummary.total)}. Please contact us to place this order.`
       : null;
 
-  // Drop a selection that is no longer allowed (e.g. the total grew past the
-  // COD limit after a pricier shipping option was picked).
+  // COD is the only live method: pick it for the customer when allowed, and
+  // drop it if it stops being allowed (e.g. the total passed the COD limit).
   useEffect(() => {
-    if (
-      (codBlockedReason && checkoutData.paymentMethod === 'COD') ||
-      (cardBlockedReason && checkoutData.paymentMethod === 'CARD')
-    ) {
+    if (codBlockedReason && checkoutData.paymentMethod === 'COD') {
       setCheckoutData((prev) => ({ ...prev, paymentMethod: null }));
+    } else if (!codBlockedReason && checkoutData.paymentMethod === null) {
+      setCheckoutData((prev) => ({ ...prev, paymentMethod: 'COD' }));
     }
-  }, [codBlockedReason, cardBlockedReason, checkoutData.paymentMethod]);
+  }, [codBlockedReason, checkoutData.paymentMethod]);
 
   // Validation for each step (Bangladeshi perspective)
 
@@ -1334,8 +1339,10 @@ export default function CheckoutPage() {
       setCurrentStep('payment');
       return;
     }
-    if (checkoutData.paymentMethod === 'COD' && codBlockedReason) {
-      toast.error(codBlockedReason);
+    if (checkoutData.paymentMethod !== 'COD' || codBlockedReason) {
+      toast.error(
+        codBlockedReason ?? 'Online payment is coming soon. Please choose Cash on Delivery.',
+      );
       setCurrentStep('payment');
       return;
     }
@@ -1345,7 +1352,7 @@ export default function CheckoutPage() {
     try {
       const payload: PlaceOrderPayload = {
         shippingMethodId: checkoutData.shippingMethodId,
-        paymentMethod: checkoutData.paymentMethod,
+        paymentMethod: 'COD',
       };
 
       const appliedCoupon = cart?.couponCode ?? checkoutData.couponCode;
@@ -1624,20 +1631,16 @@ export default function CheckoutPage() {
             <p className="page-subtitle mb-6">Choose your preferred delivery option</p>
 
             {/* Zone indicator — from the server's calculation, never a default */}
-            {shippingMethods.length > 0 && !shippingLoading && (
+            {shippingMethods.length > 0 && !shippingLoading && shippingZone && (
               <div
                 className={`mb-6 inline-flex items-center gap-2 border px-4 py-2 text-[13px] font-medium ${
-                  shippingZone === 'INSIDE_DHAKA'
+                  shippingZone.zone === 'INSIDE_CITY'
                     ? 'border-brand-200 bg-brand-50 text-brand-700'
                     : 'border-amber-200 bg-amber-50 text-amber-700'
                 }`}
               >
                 <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
-                <span>
-                  {shippingZone === 'INSIDE_DHAKA'
-                    ? 'Delivering Inside Dhaka'
-                    : 'Delivering Outside Dhaka'}
-                </span>
+                <span>Delivering {shippingZone.label}</span>
               </div>
             )}
 
@@ -1674,8 +1677,18 @@ export default function CheckoutPage() {
                 Delivery Information
               </p>
               <ul className="list-inside list-disc space-y-1">
-                <li>Inside Dhaka: Standard ৳60, Express ৳120</li>
-                <li>Outside Dhaka: Standard ৳120, Express ৳200</li>
+                <li>
+                  Inside {checkoutSettings.homeCity}: Standard{' '}
+                  {formatPrice(checkoutSettings.standardInside)}
+                  {checkoutSettings.expressInside > 0 &&
+                    `, Express ${formatPrice(checkoutSettings.expressInside)}`}
+                </li>
+                <li>
+                  Outside {checkoutSettings.homeCity}: Standard{' '}
+                  {formatPrice(checkoutSettings.standardOutside)}
+                  {checkoutSettings.expressOutside > 0 &&
+                    `, Express ${formatPrice(checkoutSettings.expressOutside)}`}
+                </li>
                 {checkoutSettings.enableFreeShipping && (
                   <li>
                     Free standard shipping on orders of{' '}
@@ -1714,12 +1727,7 @@ export default function CheckoutPage() {
 
             <div className="space-y-3">
               {PAYMENT_OPTIONS.map((baseOption) => {
-                const blockedReason =
-                  baseOption.id === 'COD'
-                    ? codBlockedReason
-                    : baseOption.id === 'CARD'
-                      ? cardBlockedReason
-                      : null;
+                const blockedReason = baseOption.id === 'COD' ? codBlockedReason : null;
                 const option = blockedReason
                   ? { ...baseOption, disabled: true, badge: 'Not available' }
                   : baseOption;
