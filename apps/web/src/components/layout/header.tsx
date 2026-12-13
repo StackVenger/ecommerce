@@ -1,5 +1,6 @@
 'use client';
 
+import { LayoutDashboard } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -55,6 +56,32 @@ function SearchBar() {
         />
       </div>
     </form>
+  );
+}
+
+// ──────────────────────────────────────────────────────────
+// Admin button (store staff only)
+// ──────────────────────────────────────────────────────────
+
+/**
+ * "Admin" button for store staff (ADMIN / SUPER_ADMIN), opening the admin
+ * panel. Customers and visitors never see it; /admin itself is also guarded.
+ */
+function AdminButton() {
+  const { user, isAuthenticated } = useAuth();
+  const role = (user as { role?: string } | null)?.role;
+  if (!isAuthenticated || (role !== 'ADMIN' && role !== 'SUPER_ADMIN')) {
+    return null;
+  }
+  return (
+    <Link
+      href="/admin"
+      className="inline-flex h-11 items-center gap-2 rounded-2xl border border-foreground/[0.05] bg-card px-3 text-sm font-black text-gray-800 shadow-sm transition-colors hover:bg-gray-50"
+      aria-label="Open admin panel"
+    >
+      <LayoutDashboard className="h-5 w-5" strokeWidth={2.25} />
+      <span className="hidden sm:inline">Admin</span>
+    </Link>
   );
 }
 
@@ -418,6 +445,7 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
           {/* Right: Cart + Auth */}
           <div className="flex items-center gap-2">
             <ThemeToggle className="hidden sm:inline-flex" />
+            <AdminButton />
             <CartIcon />
             <AuthLinks />
           </div>
