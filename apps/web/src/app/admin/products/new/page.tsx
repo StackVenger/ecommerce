@@ -417,7 +417,9 @@ export default function AdminProductCreatePage() {
 
             {/* Description */}
             <div>
-              <label className="field-label">Description</label>
+              <label className="field-label">
+                Description <span className="text-red-500">*</span>
+              </label>
               <RichTextEditor
                 value={formData.description}
                 onChange={(html) => updateField('description', html)}
