@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerException, ThrottlerGuard } from '@nestjs/throttler';
 
 interface RequestLike {
   ip?: string;
@@ -31,6 +31,11 @@ export class ClientThrottlerGuard extends ThrottlerGuard {
       return true;
     }
     return super.shouldSkip(context);
+  }
+
+  /** A message a customer can act on, instead of "ThrottlerException: Too Many Requests". */
+  protected override async throwThrottlingException(): Promise<void> {
+    throw new ThrottlerException('Too many requests. Please wait a few minutes and try again.');
   }
 }
 
