@@ -154,6 +154,11 @@ export default function AdminEditPagePage() {
                     </div>
                     <div>
                       <label className="field-label">Content</label>
+                      <p className="mb-2 text-xs text-gray-500">
+                        Store details fill themselves in from Settings: {'{{phone}}'}, {'{{email}}'}
+                        , {'{{whatsapp}}'}, {'{{address}}'}, {'{{site_name}}'}, {'{{return_days}}'},{' '}
+                        {'{{home_city}}'}, {'{{free_shipping_threshold}}'}.
+                      </p>
                       <RichTextEditor
                         value={formData.content}
                         onChange={(html) => setFormData((prev) => ({ ...prev, content: html }))}
