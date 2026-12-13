@@ -17,6 +17,7 @@ import { CartModule } from './cart/cart.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ChatModule } from './chat/chat.module';
 import { AuditInterceptor } from './common/audit/audit.interceptor';
+import { PermissionsInterceptor } from './common/auth/permissions.interceptor';
 import { ClientThrottlerGuard } from './common/http/client-throttler.guard';
 import { RevalidateModule } from './common/revalidate/revalidate.module';
 import { CouponsModule } from './coupons/coupons.module';
@@ -109,6 +110,8 @@ import { WishlistModule } from './wishlist/wishlist.module';
     // lands an AuditLog row on successful completion. No-op for
     // everything else.
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
+    // Custom staff roles: limits admins to their role's permissions.
+    { provide: APP_INTERCEPTOR, useClass: PermissionsInterceptor },
   ],
 })
 export class AppModule {}

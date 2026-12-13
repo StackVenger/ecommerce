@@ -8,6 +8,7 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 
 export enum UserRole {
@@ -80,6 +81,12 @@ export class UpdateAdminUserDto {
   @IsOptional()
   @IsString()
   phone?: string;
+
+  /** Custom staff role id for an ADMIN; null removes it (super admin only). */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  staffRoleId?: string | null;
 }
 
 export class AdminUserQueryDto {

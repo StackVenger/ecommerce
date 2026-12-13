@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -56,6 +57,7 @@ export class AdminUsersService {
           email: true,
           phone: true,
           role: true,
+          staffRole: { select: { name: true } },
           status: true,
           createdAt: true,
           lastLoginAt: true,
@@ -82,6 +84,7 @@ export class AdminUsersService {
         phone: true,
         role: true,
         status: true,
+        staffRole: { select: { id: true, name: true } },
         createdAt: true,
         updatedAt: true,
         lastLoginAt: true,
@@ -166,10 +169,41 @@ export class AdminUsersService {
       data.phone = dto.phone;
     }
 
+    // Custom staff roles apply to admins only; only a super admin gives them.
+    const finalRole = dto.role ?? (current as { role?: string }).role;
+    if (dto.staffRoleId !== undefined) {
+      if (actorRole !== 'SUPER_ADMIN') {
+        throw new ForbiddenException('Only a super admin can change a staff role');
+      }
+      if (dto.staffRoleId !== null) {
+        if (finalRole !== 'ADMIN') {
+          throw new BadRequestException('Custom roles can only be given to admin users');
+        }
+        const staffRole = await this.prisma.staffRole.findUnique({
+          where: { id: dto.staffRoleId },
+        });
+        if (!staffRole) {
+          throw new NotFoundException('Role not found');
+        }
+      }
+      data.staffRoleId = dto.staffRoleId;
+    }
+    if (finalRole !== 'ADMIN') {
+      data.staffRoleId = null;
+    }
+
     return this.prisma.user.update({
       where: { id },
       data,
-      select: { id: true, firstName: true, lastName: true, email: true, role: true, status: true },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        role: true,
+        status: true,
+        staffRole: { select: { id: true, name: true } },
+      },
     });
   }
 

@@ -41,6 +41,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         emailVerified: true,
         avatar: true,
         refreshToken: true,
+        staffRole: { select: { name: true, permissions: true } },
       },
     });
 
@@ -54,11 +55,17 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 
     // Every login stores a refresh token and logout clears it, so no refresh
     // token means the session was ended: refuse access tokens issued before.
-    const { refreshToken, ...activeUser } = user;
+    const { refreshToken, staffRole, ...activeUser } = user;
     if (!refreshToken) {
       throw new UnauthorizedException('Session has ended. Please log in again.');
     }
 
-    return activeUser;
+    // A custom staff role limits an ADMIN to its permissions (see
+    // PermissionsInterceptor); null means no extra limits.
+    return {
+      ...activeUser,
+      staffRoleName: user.role === 'ADMIN' ? (staffRole?.name ?? null) : null,
+      staffPermissions: user.role === 'ADMIN' ? (staffRole?.permissions ?? null) : null,
+    };
   }
 }

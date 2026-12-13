@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 
-import { CreateRoleDto, UpdateRoleDto } from './dto/role.dto';
+import { AssignRoleDto, CreateRoleDto, UpdateRoleDto } from './dto/role.dto';
 import { RolesService } from './roles.service';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -28,24 +28,29 @@ export class RolesController {
     return { data: await this.rolesService.findById(id) };
   }
 
+  // Creating, changing and giving roles decides who can do what: super admin only.
   @Post()
+  @Roles('SUPER_ADMIN')
   async create(@Body() dto: CreateRoleDto) {
     return { data: await this.rolesService.create(dto) };
   }
 
   @Patch(':id')
+  @Roles('SUPER_ADMIN')
   async update(@Param('id') id: string, @Body() dto: UpdateRoleDto) {
     return { data: await this.rolesService.update(id, dto) };
   }
 
   @Delete(':id')
+  @Roles('SUPER_ADMIN')
   async remove(@Param('id') id: string) {
     return { data: await this.rolesService.remove(id) };
   }
 
   /** POST /admin/roles/assign — assign a role to a user */
   @Post('assign')
-  async assignRole(@Body() body: { userId: string; roleId: string }) {
+  @Roles('SUPER_ADMIN')
+  async assignRole(@Body() body: AssignRoleDto) {
     return {
       data: await this.rolesService.assignRole(body.userId, body.roleId),
     };

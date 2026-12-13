@@ -10,6 +10,7 @@ import { OrderStatusPill } from '@/components/admin/orders/order-status';
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
 import { AccountStatusPill, RolePill } from '@/components/admin/users/user-pills';
 import { EmptyState, LoadingState, PageHeader, SectionHeader } from '@/components/ui/bento';
+import { useAuth } from '@/hooks/use-auth';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
 
@@ -21,6 +22,8 @@ interface UserDetail {
   phone: string | null;
   role: string;
   status: string;
+  /** Custom staff role (Admin > Roles), for admins. */
+  staffRole?: { id: string; name: string } | null;
   createdAt: string;
   updatedAt: string;
   lastLoginAt: string | null;
@@ -48,7 +51,18 @@ export default function AdminUserDetailPage() {
   const router = useRouter();
   const [user, setUser] = useState<UserDetail | null>(null);
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', role: '' });
+  const [form, setForm] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    role: '',
+    staffRoleId: '',
+  });
+  // Custom staff roles: only a super admin may give them (the API checks too).
+  const { user: viewer } = useAuth();
+  const isSuperAdmin = (viewer as { role?: string } | null)?.role === 'SUPER_ADMIN';
+  const [staffRoles, setStaffRoles] = useState<Array<{ id: string; name: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -65,16 +79,36 @@ export default function AdminUserDetailPage() {
           email: u.email,
           phone: u.phone ?? '',
           role: u.role,
+          staffRoleId: u.staffRole?.id ?? '',
         });
       })
       .catch((err) => toast.error(getApiErrorMessage(err, 'Failed to load user')))
       .finally(() => setLoading(false));
   }, [id]);
 
+  useEffect(() => {
+    apiClient
+      .get('/admin/roles')
+      .then(({ data }) => {
+        const all = (data.data ?? data ?? []) as Array<{
+          id: string;
+          name: string;
+          builtIn?: boolean;
+        }>;
+        setStaffRoles(all.filter((r) => !r.builtIn));
+      })
+      .catch(() => setStaffRoles([]));
+  }, []);
+
   const handleSave = async () => {
     setSaving(true);
     try {
-      await apiClient.patch(`/admin/users/${id}`, form);
+      const { staffRoleId, ...profile } = form;
+      await apiClient.patch(`/admin/users/${id}`, {
+        ...profile,
+        // Only super admins may set it, and it applies to admins only.
+        ...(isSuperAdmin && form.role === 'ADMIN' ? { staffRoleId: staffRoleId || null } : {}),
+      });
       toast.success('User updated');
       setEditing(false);
       const { data } = await apiClient.get(`/admin/users/${id}`);
@@ -217,13 +251,38 @@ export default function AdminUserDetailPage() {
                 onChange={(e) => setForm({ ...form, role: e.target.value })}
                 className="field-input"
               >
-                {ROLES.map((r) => (
+                {ROLES.filter(
+                  (r) => isSuperAdmin || !['ADMIN', 'SUPER_ADMIN'].includes(r) || r === form.role,
+                ).map((r) => (
                   <option key={r} value={r}>
                     {r}
                   </option>
                 ))}
               </select>
             </div>
+            {isSuperAdmin && form.role === 'ADMIN' && (
+              <div>
+                <label className="field-label" htmlFor="user-staff-role">
+                  Staff role
+                </label>
+                <select
+                  id="user-staff-role"
+                  value={form.staffRoleId}
+                  onChange={(e) => setForm({ ...form, staffRoleId: e.target.value })}
+                  className="field-input"
+                >
+                  <option value="">Full admin access</option>
+                  {staffRoles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-gray-500">
+                  A staff role limits this admin to its permissions. Create roles in Admin → Roles.
+                </p>
+              </div>
+            )}
             <div className="col-span-full flex justify-end border-t border-foreground/[0.04] pt-5">
               <button
                 type="button"
@@ -241,6 +300,9 @@ export default function AdminUserDetailPage() {
           <div className="bento-card flex flex-col justify-between gap-3 p-5">
             <p className="eyebrow">Role</p>
             <RolePill role={user.role} className="w-fit" />
+            {user.role === 'ADMIN' && (
+              <p className="text-xs text-gray-500">{user.staffRole?.name ?? 'Full admin access'}</p>
+            )}
           </div>
           <div className="bento-card flex flex-col justify-between gap-3 p-5">
             <p className="eyebrow">Status</p>
