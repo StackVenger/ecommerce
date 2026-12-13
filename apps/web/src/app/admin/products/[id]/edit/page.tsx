@@ -23,6 +23,7 @@ import { SeoForm } from '@/components/admin/products/seo-form';
 import { VariantsForm } from '@/components/admin/products/variants-form';
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
 import { RichTextEditor } from '@/components/admin/ui/rich-text-editor';
+import { toastProductErrors } from '@/lib/admin/product-form';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
@@ -524,7 +525,7 @@ export default function AdminProductEditPage() {
       } else if (newErrors.categoryId) {
         setActiveTab('categorization');
       }
-      toast.error('Please fix the errors before saving');
+      toastProductErrors(newErrors);
       return;
     }
 
@@ -709,7 +710,7 @@ export default function AdminProductEditPage() {
       toast.success('Product saved');
     } catch (err) {
       console.error('Failed to save product:', err);
-      const msg = err instanceof Error ? err.message : 'Failed to save product';
+      const msg = getApiErrorMessage(err, 'Failed to save product');
       toast.error(msg);
     } finally {
       setIsSaving(false);
