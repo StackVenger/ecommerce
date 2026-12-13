@@ -4,7 +4,7 @@ import CategoryView, { type CategoryInitialData } from './category-view';
 
 import type { Metadata } from 'next';
 
-import { serverGet, serverGetRaw } from '@/lib/server-api';
+import { serverGetEntity, serverGetRaw } from '@/lib/server-api';
 
 interface CategoryPageProps {
   params: { slug: string };
@@ -23,7 +23,7 @@ export function generateStaticParams(): { slug: string }[] {
 type Category = CategoryInitialData['category'];
 
 function getCategory(slug: string) {
-  return serverGet<Category>(`/categories/${encodeURIComponent(slug)}`, {
+  return serverGetEntity<Category>(`/categories/${encodeURIComponent(slug)}`, {
     tags: ['categories', `category:${slug}`],
   });
 }
