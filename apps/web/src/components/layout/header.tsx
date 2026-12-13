@@ -62,16 +62,53 @@ function SearchBar() {
 // Auth Links
 // ──────────────────────────────────────────────────────────
 
-function AuthLinks() {
+/**
+ * Account menu. In the header it is the avatar drop-down on every screen size
+ * (hover on desktop, tap on phones); signed out, Sign In / Sign Up show from
+ * the small-tablet size up. In the phone menu panel only the signed-out
+ * buttons appear, since the header already has the signed-in menu.
+ */
+function AuthLinks({ placement = 'header' }: { placement?: 'header' | 'panel' }) {
   const { user, isAuthenticated, isLoading, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+
+  // Tap menu: close on navigation, outside tap and Escape.
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onDown = (e: MouseEvent | TouchEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('touchstart', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('touchstart', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
 
   if (isLoading) {
-    return <div className="h-11 w-11 animate-pulse rounded-2xl bg-gray-200" />;
+    return placement === 'panel' ? null : (
+      <div className="h-11 w-11 animate-pulse rounded-2xl bg-gray-200" />
+    );
+  }
+
+  if (placement === 'panel' && isAuthenticated) {
+    return null;
   }
 
   if (!isAuthenticated) {
     return (
-      <div className="flex items-center gap-2">
+      <div className={cn('items-center gap-2', placement === 'header' ? 'hidden sm:flex' : 'flex')}>
         <Link href="/login" className="btn btn-ghost">
           Sign In
         </Link>
@@ -83,9 +120,12 @@ function AuthLinks() {
   }
 
   return (
-    <div className="relative group">
+    <div className="relative group" ref={ref}>
       <button
         type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="menu"
         className="flex items-center gap-2.5 rounded-2xl p-1 pr-2 text-gray-700 transition-all hover:bg-card hover:text-gray-900 hover:shadow-sm"
         aria-label="Account menu"
       >
@@ -111,7 +151,14 @@ function AuthLinks() {
       </button>
 
       {/* Dropdown menu */}
-      <div className="invisible absolute right-0 top-full z-50 w-56 translate-y-1 pt-2 opacity-0 transition-all duration-200 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
+      <div
+        className={cn(
+          'absolute right-0 top-full z-50 w-56 pt-2 transition-all duration-200',
+          open
+            ? 'visible translate-y-0 opacity-100'
+            : 'invisible translate-y-1 opacity-0 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100',
+        )}
+      >
         <div className="rounded-3xl border border-foreground/[0.04] bg-card p-2 shadow-bento-hover">
           <Link
             href="/account"
@@ -270,6 +317,7 @@ interface HeaderProps {
  */
 export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { isAuthenticated } = useAuth();
   // Fall back to the brand mark when the admin logo fails to load (e.g. a
   // deleted CDN asset) instead of showing a broken-image glyph.
   const [logoFailed, setLogoFailed] = useState(false);
@@ -371,9 +419,7 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
           <div className="flex items-center gap-2">
             <ThemeToggle className="hidden sm:inline-flex" />
             <CartIcon />
-            <div className="hidden sm:block">
-              <AuthLinks />
-            </div>
+            <AuthLinks />
           </div>
         </div>
       </div>
@@ -411,10 +457,12 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
               <ThemeModeSwitcher />
             </div>
 
-            {/* Mobile auth links */}
-            <div className="border-t border-foreground/[0.05] pt-4 sm:hidden">
-              <AuthLinks />
-            </div>
+            {/* Mobile auth links (signed out; signed in uses the header menu) */}
+            {!isAuthenticated && (
+              <div className="border-t border-foreground/[0.05] pt-4 sm:hidden">
+                <AuthLinks placement="panel" />
+              </div>
+            )}
           </div>
         </div>
       )}
