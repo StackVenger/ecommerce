@@ -133,7 +133,12 @@ function displayName(u: Review['user']): string {
 }
 
 export function ReviewList({ productId }: Props) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  // Store staff can reply to reviews (and edit their reply) right here.
+  const isStaff = ['ADMIN', 'SUPER_ADMIN'].includes((user as { role?: string } | null)?.role ?? '');
+  const [replyingId, setReplyingId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const [replySaving, setReplySaving] = useState(false);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [stats, setStats] = useState<ReviewStats | null>(null);
   const [page, setPage] = useState(1);
@@ -249,6 +254,31 @@ export function ReviewList({ productId }: Props) {
     });
     return result;
   }, [page, totalPages]);
+
+  /** Save the store's reply to a review; an empty reply removes it. */
+  const saveReply = async (reviewId: string, text: string) => {
+    setReplySaving(true);
+    try {
+      const { data } = await apiClient.post(`/admin/reviews/${reviewId}/respond`, {
+        response: text.trim(),
+      });
+      const saved = (data.data ?? data) as { adminReply: string | null; repliedAt: string | null };
+      setReviews((prev) =>
+        prev.map((r) =>
+          r.id === reviewId
+            ? { ...r, adminReply: saved.adminReply, repliedAt: saved.repliedAt }
+            : r,
+        ),
+      );
+      setReplyingId(null);
+      setReplyText('');
+      toast.success(text.trim() ? 'Reply saved' : 'Reply removed');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not save the reply'));
+    } finally {
+      setReplySaving(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -443,9 +473,70 @@ export function ReviewList({ productId }: Props) {
                         </span>
                       )}
                     </div>
-                    <p className="mt-1.5 text-sm font-medium text-gray-700">{review.adminReply}</p>
+                    <p className="mt-1.5 whitespace-pre-line text-sm font-medium text-gray-700">
+                      {review.adminReply}
+                    </p>
                   </div>
                 )}
+
+                {isStaff &&
+                  (replyingId === review.id ? (
+                    <div className="mt-3 space-y-2 border-l-2 border-primary bg-gray-50 p-3">
+                      <label
+                        className="text-[13px] font-medium text-primary"
+                        htmlFor={`reply-${review.id}`}
+                      >
+                        {review.adminReply ? 'Edit store reply' : 'Reply as the store'}
+                      </label>
+                      <textarea
+                        id={`reply-${review.id}`}
+                        value={replyText}
+                        onChange={(e) => setReplyText(e.target.value)}
+                        rows={3}
+                        maxLength={2000}
+                        placeholder="Thank the customer or answer their question..."
+                        className="field-input w-full text-sm"
+                      />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => saveReply(review.id, replyText)}
+                          disabled={replySaving || !replyText.trim()}
+                          className="btn btn-primary btn-sm"
+                        >
+                          {replySaving ? 'Saving...' : 'Save reply'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setReplyingId(null)}
+                          className="btn btn-soft btn-sm"
+                        >
+                          Cancel
+                        </button>
+                        {review.adminReply && (
+                          <button
+                            type="button"
+                            onClick={() => saveReply(review.id, '')}
+                            disabled={replySaving}
+                            className="ml-auto text-xs font-medium text-rose-600 hover:underline"
+                          >
+                            Remove reply
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReplyingId(review.id);
+                        setReplyText(review.adminReply ?? '');
+                      }}
+                      className="mt-2 text-xs font-medium text-primary hover:underline"
+                    >
+                      {review.adminReply ? 'Edit reply' : 'Reply as store'}
+                    </button>
+                  ))}
 
                 <div className="mt-3 flex items-center gap-1.5">
                   <button

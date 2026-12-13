@@ -1,4 +1,5 @@
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export enum ReviewStatus {
   PENDING = 'PENDING',
@@ -32,6 +33,9 @@ export class AdminReviewQueryDto {
 }
 
 export class AdminReviewResponseDto {
+  /** The store's reply; an empty reply removes it. */
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
-  response: string;
+  @MaxLength(2000, { message: 'The reply can be at most 2000 characters' })
+  response!: string;
 }
