@@ -125,7 +125,7 @@ describe('OrdersService.createOrder hourly limit', () => {
 describe('stock commit', () => {
   it('turns a sale that would take stock below zero into a 409', async () => {
     const svc = service({});
-    const tx = { product: { update: jest.fn().mockResolvedValue({ quantity: -1 }) } };
+    const tx = { product: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) } };
     await expect(
       (svc as any).commitOrderStock(tx, [
         { productId: 'p1', variantId: null, quantity: 1, productName: 'Casio W-800H' },

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import { stockUpdateFor } from './stock';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   BulkUpdateStatusDto,
@@ -775,19 +776,9 @@ export class ProductsService {
     if (!product) {
       return;
     }
-    if (product.status === 'ARCHIVED' || product.status === 'DRAFT') {
-      return;
-    }
-    const effectiveStock =
-      product.variants.length > 0
-        ? product.variants.reduce((s, v) => s + v.quantity, 0)
-        : product.quantity;
-    const desired = effectiveStock <= 0 ? 'OUT_OF_STOCK' : 'ACTIVE';
-    if (desired !== product.status) {
-      await client.product.update({
-        where: { id: productId },
-        data: { status: desired },
-      });
+    const data = stockUpdateFor(product);
+    if (data) {
+      await client.product.update({ where: { id: productId }, data });
     }
   }
 
@@ -2029,3 +2020,5 @@ export class ProductsService {
     };
   }
 }
+
+export { stockUpdateFor };

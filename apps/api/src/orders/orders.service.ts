@@ -16,6 +16,7 @@ import { Prisma } from '@prisma/client';
 import { calculateCouponDiscount } from '../coupons/coupon-discount';
 import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { stockUpdateFor } from '../products/stock';
 import { CheckoutDto, PaymentMethod } from './dto/checkout.dto';
 import {
   UpdateOrderStatusDto,
@@ -47,22 +48,9 @@ async function recomputeProductStatus(
   if (!product) {
     return;
   }
-  if (product.status === 'ARCHIVED' || product.status === 'DRAFT') {
-    return;
-  }
-  const hasVariants = product.variants.length > 0;
-  const effectiveStock = hasVariants
-    ? product.variants.reduce((s, v) => s + v.quantity, 0)
-    : product.quantity;
-  const desired = effectiveStock <= 0 ? 'OUT_OF_STOCK' : 'ACTIVE';
-  // A product sold in options has no stock of its own: its quantity is the
-  // sum of its active options, kept in step here.
-  const syncQuantity = hasVariants && product.quantity !== effectiveStock;
-  if (desired !== product.status || syncQuantity) {
-    await tx.product.update({
-      where: { id: productId },
-      data: { status: desired, ...(syncQuantity ? { quantity: effectiveStock } : {}) },
-    });
+  const data = stockUpdateFor(product);
+  if (data) {
+    await tx.product.update({ where: { id: productId }, data });
   }
 }
 
@@ -210,22 +198,25 @@ export class OrdersService {
     const touched = new Set<string>();
     for (const item of items) {
       const label = item.productName ?? 'item';
+      // Decrement only when enough stock is left: one atomic statement, so
+      // two buyers of the last unit cannot both succeed (the database also
+      // refuses negative stock).
       if (item.variantId) {
-        const v = await tx.productVariant.update({
-          where: { id: item.variantId },
+        const { count } = await tx.productVariant.updateMany({
+          where: { id: item.variantId, quantity: { gte: item.quantity } },
           data: { quantity: { decrement: item.quantity } },
         });
-        if (v.quantity < 0) {
+        if (count === 0) {
           throw new ConflictException(
             `Sorry, the option you chose for "${label}" has just sold out.`,
           );
         }
       } else {
-        const p = await tx.product.update({
-          where: { id: item.productId },
+        const { count } = await tx.product.updateMany({
+          where: { id: item.productId, quantity: { gte: item.quantity } },
           data: { quantity: { decrement: item.quantity } },
         });
-        if (p.quantity < 0) {
+        if (count === 0) {
           throw new ConflictException(`Sorry, "${label}" has just sold out.`);
         }
       }
