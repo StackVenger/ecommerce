@@ -56,4 +56,17 @@ describe('AuthService.verifyEmail links guest orders', () => {
     expect(prisma.user.findFirst).not.toHaveBeenCalled();
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
+
+  it('counts parallel guesses before looking them up, so they cannot exceed the limit', async () => {
+    const { service, prisma } = build();
+    prisma.user.findFirst.mockResolvedValue(null);
+    await Promise.all(
+      Array.from({ length: 10 }, () =>
+        service
+          .verifyEmail({ token: '000000', email: 'buyer@example.com' } as any)
+          .catch(() => undefined),
+      ),
+    );
+    expect(prisma.user.findFirst).toHaveBeenCalledTimes(5);
+  });
 });
