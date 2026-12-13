@@ -1,4 +1,4 @@
-import { randomBytes } from 'crypto';
+import { randomBytes, randomInt } from 'crypto';
 
 import {
   Injectable,
@@ -69,7 +69,7 @@ export class AuthService {
    * Generate a 6-digit numeric verification code (OTP) used for email verification.
    */
   private generateVerificationOtp(): string {
-    return Math.floor(100000 + Math.random() * 900000).toString();
+    return randomInt(100000, 1000000).toString();
   }
 
   /**
@@ -367,13 +367,15 @@ export class AuthService {
   }
 
   async verifyEmail(dto: VerifyEmailDto) {
-    const { token } = dto;
+    const { token, email } = dto;
 
-    // Find the user with this verification token
+    // Find the user with this verification code, bound to their email when
+    // the client sends it (a guessed code then only works for that account).
     const user = await this.prisma.user.findFirst({
       where: {
         verifyToken: token,
         verifyTokenExp: { gt: new Date() },
+        ...(email ? { email: { equals: email, mode: 'insensitive' as const } } : {}),
       },
       select: {
         id: true,
@@ -405,9 +407,9 @@ export class AuthService {
     this.logger.log(`Email verified for user: ${user.email}`);
 
     // Orders placed as a guest with this email now belong to the account.
-    // Only after verification, so nobody can claim another person's orders
-    // by registering with their address.
-    const linked = await this.linkGuestOrders(user.id, user.email);
+    // Only after verification of a code bound to this email, so nobody can
+    // claim another person's orders by registering with their address.
+    const linked = email ? await this.linkGuestOrders(user.id, user.email) : 0;
 
     return {
       message:

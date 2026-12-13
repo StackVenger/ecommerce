@@ -19,6 +19,8 @@ interface SocialProfile {
   lastName: string;
   avatar?: string;
   phone?: string;
+  /** True only when the provider says the email address is confirmed. */
+  emailVerifiedByProvider?: boolean;
 }
 
 @Injectable()
@@ -108,6 +110,7 @@ export class SocialAuthService {
       provider: 'GOOGLE',
       providerAccountId: payload.sub,
       email: payload.email,
+      emailVerifiedByProvider: payload.email_verified === true || payload.email_verified === 'true',
       firstName: payload.given_name || payload.name?.split(' ')[0] || 'User',
       lastName: payload.family_name || payload.name?.split(' ').slice(1).join(' ') || '',
       avatar: payload.picture,
@@ -208,6 +211,9 @@ export class SocialAuthService {
       firstName,
       lastName,
       avatar: decoded.picture,
+      emailVerifiedByProvider:
+        decoded.email_verified === true &&
+        (signInProvider === 'google.com' || signInProvider === 'facebook.com'),
     };
 
     return this.findOrCreateSocialUser(profile);
@@ -319,8 +325,11 @@ export class SocialAuthService {
     });
 
     this.logger.log(`New user created via ${profile.provider}: ${newUser.email}`);
-    // The provider verified the email, so earlier guest orders can be attached.
-    await this.authService.linkGuestOrders(newUser.id, newUser.email);
+    // Attach earlier guest orders only when the provider itself confirmed
+    // that this person owns the email address.
+    if (profile.emailVerifiedByProvider === true) {
+      await this.authService.linkGuestOrders(newUser.id, newUser.email);
+    }
 
     return this.loginSocialUser(newUser);
   }

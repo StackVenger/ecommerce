@@ -45,7 +45,7 @@ function VerifyEmailContent() {
       setErrorMessage(null);
 
       try {
-        await verifyEmail(token);
+        await verifyEmail(token, user?.email);
         setStatus('success');
         await refreshUser();
 
@@ -70,7 +70,7 @@ function VerifyEmailContent() {
         setIsVerifying(false);
       }
     },
-    [refreshUser, router],
+    [refreshUser, router, user?.email],
   );
 
   useEffect(() => {

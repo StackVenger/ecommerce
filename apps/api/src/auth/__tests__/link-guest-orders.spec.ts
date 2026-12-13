@@ -19,11 +19,24 @@ describe('AuthService.verifyEmail links guest orders', () => {
 
   it('attaches guest orders with the verified email, only unowned ones', async () => {
     const { service, prisma } = build();
-    const result = await service.verifyEmail({ token: 't' } as any);
+    const result = await service.verifyEmail({ token: 't', email: 'buyer@example.com' } as any);
+    expect(prisma.user.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          email: { equals: 'buyer@example.com', mode: 'insensitive' },
+        }),
+      }),
+    );
     expect(prisma.order.updateMany).toHaveBeenCalledWith({
       where: { userId: null, guestEmail: { equals: 'buyer@example.com', mode: 'insensitive' } },
       data: { userId: 'u1' },
     });
     expect(result.message).toMatch(/2 earlier orders/);
+  });
+
+  it('does not link orders when the code was not bound to an email', async () => {
+    const { service, prisma } = build();
+    await service.verifyEmail({ token: 't' } as any);
+    expect(prisma.order.updateMany).not.toHaveBeenCalled();
   });
 });
