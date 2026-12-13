@@ -2,6 +2,8 @@
 
 import React, { useRef } from 'react';
 
+import { getPaymentMethodLabel } from '@/lib/orders/format';
+
 interface InvoiceItem {
   name: string;
   nameBn: string;
@@ -160,7 +162,7 @@ export default function InvoiceTemplate({ data, showActions = true }: InvoiceTem
             <p className="text-sm font-medium text-gray-900">{data.billingAddress.name}</p>
             <p className="text-sm text-gray-600">{data.billingAddress.address}</p>
             <p className="text-sm text-gray-600">
-              {data.billingAddress.area}, {data.billingAddress.city}
+              {[data.billingAddress.area, data.billingAddress.city].filter(Boolean).join(', ')}
             </p>
             <p className="text-sm text-gray-600">{data.billingAddress.postalCode}</p>
             <p className="text-sm text-gray-600">{data.billingAddress.phone}</p>
@@ -173,7 +175,7 @@ export default function InvoiceTemplate({ data, showActions = true }: InvoiceTem
             <p className="text-sm font-medium text-gray-900">{data.shippingAddress.name}</p>
             <p className="text-sm text-gray-600">{data.shippingAddress.address}</p>
             <p className="text-sm text-gray-600">
-              {data.shippingAddress.area}, {data.shippingAddress.city}
+              {[data.shippingAddress.area, data.shippingAddress.city].filter(Boolean).join(', ')}
             </p>
             <p className="text-sm text-gray-600">{data.shippingAddress.postalCode}</p>
             <p className="text-sm text-gray-600">{data.shippingAddress.phone}</p>
@@ -260,7 +262,7 @@ export default function InvoiceTemplate({ data, showActions = true }: InvoiceTem
           <h3 className="text-sm font-semibold text-gray-700 mb-1">
             Payment Method / পেমেন্ট পদ্ধতি
           </h3>
-          <p className="text-sm text-gray-600 capitalize">{data.paymentMethod}</p>
+          <p className="text-sm text-gray-600">{getPaymentMethodLabel(data.paymentMethod)}</p>
         </div>
 
         {/* Footer */}

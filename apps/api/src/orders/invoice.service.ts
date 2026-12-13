@@ -82,36 +82,33 @@ export class InvoiceService {
 
   private mapOrderToInvoiceData(order: any): InvoiceData {
     const payment = order.payments?.[0];
+    const userName = order.user
+      ? `${order.user.firstName ?? ''} ${order.user.lastName ?? ''}`.trim()
+      : '';
+    const customerName =
+      userName || order.guestFullName || order.shippingAddress?.fullName || 'Customer';
+    // Address rows store fullName / addressLine1 / addressLine2 / city /
+    // area / district / division.
+    const toInvoiceAddress = (addr: any) => ({
+      name: addr?.fullName || customerName,
+      address: [addr?.addressLine1, addr?.addressLine2].filter(Boolean).join(', '),
+      city: [addr?.city, addr?.district].filter((v, i, a) => v && a.indexOf(v) === i).join(', '),
+      area: addr?.area || '',
+      postalCode: addr?.postalCode || '',
+      phone: addr?.phone || '',
+    });
+    const shipping = toInvoiceAddress(order.shippingAddress);
     return {
       orderNumber: order.orderNumber,
       invoiceNumber: `INV-${order.orderNumber}`,
       invoiceDate: order.createdAt,
       customer: {
-        name: order.user?.name || order.guestFullName || 'Guest',
+        name: customerName,
         email: order.user?.email || order.guestEmail || '',
-        phone: order.user?.phone || order.guestPhone || '',
+        phone: order.user?.phone || order.guestPhone || order.shippingAddress?.phone || '',
       },
-      shippingAddress: {
-        name: order.shippingAddress?.name || order.user?.name || order.guestFullName || 'Guest',
-        address: order.shippingAddress?.address || '',
-        city: order.shippingAddress?.city || '',
-        area: order.shippingAddress?.area || '',
-        postalCode: order.shippingAddress?.postalCode || '',
-        phone: order.shippingAddress?.phone || '',
-      },
-      billingAddress: {
-        name:
-          order.billingAddress?.name ||
-          order.shippingAddress?.name ||
-          order.user?.name ||
-          order.guestFullName ||
-          'Guest',
-        address: order.billingAddress?.address || order.shippingAddress?.address || '',
-        city: order.billingAddress?.city || order.shippingAddress?.city || '',
-        area: order.billingAddress?.area || order.shippingAddress?.area || '',
-        postalCode: order.billingAddress?.postalCode || order.shippingAddress?.postalCode || '',
-        phone: order.billingAddress?.phone || order.shippingAddress?.phone || '',
-      },
+      shippingAddress: shipping,
+      billingAddress: order.billingAddress ? toInvoiceAddress(order.billingAddress) : shipping,
       items: order.items.map((item: any) => ({
         name: item.product?.name || item.productName || 'Unknown Product',
         nameBn: item.product?.nameBn || item.productNameBn || '',
