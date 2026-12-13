@@ -278,17 +278,22 @@ export class DashboardService {
             email: true,
           },
         },
+        guestEmail: true,
+        shippingAddress: { select: { fullName: true } },
         _count: {
           select: { items: true },
         },
       },
     });
 
+    // Guest orders have no user account: fall back to the shipping name.
     return orders.map((order) => ({
       id: order.id,
       orderNumber: order.orderNumber,
-      customerName: `${order.user.firstName} ${order.user.lastName}`,
-      customerEmail: order.user.email,
+      customerName: order.user
+        ? `${order.user.firstName} ${order.user.lastName}`.trim()
+        : `${order.shippingAddress?.fullName ?? 'Guest'} (guest)`,
+      customerEmail: order.user?.email ?? order.guestEmail ?? '',
       totalAmount: order.totalAmount.toNumber(),
       status: order.status,
       createdAt: order.createdAt,
