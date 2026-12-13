@@ -40,19 +40,20 @@ describe('AuthService.verifyEmail links guest orders', () => {
     expect(prisma.order.updateMany).not.toHaveBeenCalled();
   });
 
-  it('cancels the code after 5 wrong attempts for that email', async () => {
+  it('locks codes for that email for a while after 5 wrong attempts, keeping the code', async () => {
     const { service, prisma } = build();
     prisma.user.findFirst.mockResolvedValue(null);
-    (prisma.user as any).updateMany = jest.fn().mockResolvedValue({ count: 1 });
     for (let i = 0; i < 5; i++) {
       await service
         .verifyEmail({ token: '000000', email: 'buyer@example.com' } as any)
         .catch(() => undefined);
     }
-    expect((prisma.user as any).updateMany).toHaveBeenCalledTimes(1);
-    expect((prisma.user as any).updateMany).toHaveBeenCalledWith({
-      where: { email: { equals: 'buyer@example.com', mode: 'insensitive' }, emailVerified: false },
-      data: { verifyToken: null, verifyTokenExp: null },
-    });
+    prisma.user.findFirst.mockClear();
+    const locked = await service
+      .verifyEmail({ token: '123456', email: 'Buyer@example.com' } as any)
+      .catch((e) => e);
+    expect(locked.getStatus()).toBe(429);
+    expect(prisma.user.findFirst).not.toHaveBeenCalled();
+    expect(prisma.user.update).not.toHaveBeenCalled();
   });
 });

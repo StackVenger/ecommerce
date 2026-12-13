@@ -1,6 +1,8 @@
 import { randomBytes, randomInt } from 'crypto';
 
 import {
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   ConflictException,
@@ -26,8 +28,9 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { VerifyEmailDto, ResendVerificationDto } from './dto/verify-email.dto';
 
-/** Wrong codes allowed per email before the code is cancelled. */
+/** Wrong codes allowed per email before verification is locked for a while. */
 export const MAX_VERIFY_FAILURES = 5;
+const VERIFY_LOCK_MS = 15 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
@@ -356,25 +359,33 @@ export class AuthService {
    * Verify a user's email address using the verification token.
    */
   /**
-   * Wrong verification codes per email. After MAX_VERIFY_FAILURES the code
-   * is cancelled and a new one must be requested, so the 6-digit code cannot
-   * be guessed even from many addresses. In memory: the API is one instance.
+   * Wrong verification codes per email. After MAX_VERIFY_FAILURES, codes for
+   * that email are refused for VERIFY_LOCK_MS. The code itself is kept, so
+   * nobody can cancel another person's code; guessing stays capped at a few
+   * hundred tries a day against a million possible codes. In memory: the
+   * API runs as one instance.
    */
-  private readonly failedVerifications = new Map<string, number>();
+  private readonly verifyFailures = new Map<string, { count: number; lockedUntil: number }>();
 
-  private async recordFailedVerification(email: string): Promise<void> {
-    const key = email.toLowerCase();
-    const failures = (this.failedVerifications.get(key) ?? 0) + 1;
-    if (failures < MAX_VERIFY_FAILURES) {
-      this.failedVerifications.set(key, failures);
-      return;
+  private assertNotLocked(email: string): void {
+    const entry = this.verifyFailures.get(email.toLowerCase());
+    if (entry && entry.lockedUntil > Date.now()) {
+      throw new HttpException(
+        'Too many wrong codes. Please wait 15 minutes and try again.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
-    this.failedVerifications.delete(key);
-    await this.prisma.user.updateMany({
-      where: { email: { equals: key, mode: 'insensitive' }, emailVerified: false },
-      data: { verifyToken: null, verifyTokenExp: null },
-    });
-    this.logger.warn(`Verification code cancelled after ${failures} wrong attempts: ${key}`);
+  }
+
+  private recordFailedVerification(email: string): void {
+    const key = email.toLowerCase();
+    const count = (this.verifyFailures.get(key)?.count ?? 0) + 1;
+    if (count >= MAX_VERIFY_FAILURES) {
+      this.verifyFailures.set(key, { count: 0, lockedUntil: Date.now() + VERIFY_LOCK_MS });
+      this.logger.warn(`Verification locked for 15 minutes after ${count} wrong codes: ${key}`);
+    } else {
+      this.verifyFailures.set(key, { count, lockedUntil: 0 });
+    }
   }
 
   /** Attach guest orders placed with this (verified) email to the account. */
@@ -393,6 +404,9 @@ export class AuthService {
 
   async verifyEmail(dto: VerifyEmailDto) {
     const { token, email } = dto;
+    if (email) {
+      this.assertNotLocked(email);
+    }
 
     // Find the user with this verification code, bound to their email when
     // the client sends it (a guessed code then only works for that account).
@@ -411,14 +425,14 @@ export class AuthService {
 
     if (!user) {
       if (email) {
-        await this.recordFailedVerification(email);
+        this.recordFailedVerification(email);
       }
       throw new BadRequestException(
         'Invalid or expired verification token. Please request a new one.',
       );
     }
     if (email) {
-      this.failedVerifications.delete(email.toLowerCase());
+      this.verifyFailures.delete(email.toLowerCase());
     }
 
     if (user.emailVerified) {
