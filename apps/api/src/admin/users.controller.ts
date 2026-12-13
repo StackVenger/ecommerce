@@ -11,11 +11,17 @@ import {
 } from '@nestjs/common';
 
 import { AdminUserQueryDto, CreateAdminUserDto, UpdateAdminUserDto } from './dto/admin-user.dto';
-import { AdminUsersService } from './users.service';
+import { AdminUsersService, type UserActor } from './users.service';
 import { CurrentUser, AuthenticatedUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+
+/** The signed-in admin as the users service needs it (role and any staff-role limits). */
+function actorOf(user: AuthenticatedUser): UserActor {
+  const u = user as AuthenticatedUser & { staffPermissions?: string[] | null };
+  return { role: u.role, staffPermissions: u.staffPermissions ?? null };
+}
 
 @Controller('admin/users')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -44,16 +50,16 @@ export class AdminUsersController {
     @Body() dto: UpdateAdminUserDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return { data: await this.usersService.update(id, dto, user.role) };
+    return { data: await this.usersService.update(id, dto, actorOf(user)) };
   }
 
   @Patch(':id/toggle-active')
-  async toggleActive(@Param('id') id: string) {
-    return { data: await this.usersService.toggleActive(id) };
+  async toggleActive(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return { data: await this.usersService.toggleActive(id, actorOf(user)) };
   }
 
   @Delete(':id')
   async remove(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
-    return { data: await this.usersService.remove(id, user.id) };
+    return { data: await this.usersService.remove(id, user.id, actorOf(user)) };
   }
 }

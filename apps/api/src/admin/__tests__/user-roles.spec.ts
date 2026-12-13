@@ -1,6 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 
-import { AdminUsersService, assertCanGrantRole } from '../users.service';
+import { AdminUsersService, assertCanGrantRole, assertCanManageUser } from '../users.service';
 
 /** Any admin could create a super admin from Admin > Users. */
 describe('admin user roles', () => {
@@ -35,5 +35,16 @@ describe('admin user roles', () => {
       status: 'ACTIVE',
       emailVerified: true,
     });
+  });
+
+  it('stops a staff-role admin from touching admin accounts', () => {
+    const limited = { role: 'ADMIN', staffPermissions: ['users:edit'] };
+    expect(() => assertCanManageUser('ADMIN', limited)).toThrow(ForbiddenException);
+    expect(() => assertCanManageUser('SUPER_ADMIN', limited)).toThrow(ForbiddenException);
+    expect(() => assertCanManageUser('CUSTOMER', limited)).not.toThrow();
+    expect(() =>
+      assertCanManageUser('SUPER_ADMIN', { role: 'ADMIN', staffPermissions: null }),
+    ).toThrow(ForbiddenException);
+    expect(() => assertCanManageUser('ADMIN', { role: 'SUPER_ADMIN' })).not.toThrow();
   });
 });
