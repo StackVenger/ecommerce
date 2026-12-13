@@ -207,14 +207,17 @@ export async function cancelOrder(orderId: string, reason?: string): Promise<Ord
 
 export interface PlaceOrderPayload {
   addressId?: string;
-  shippingMethodId: string;
+  /** Defaults to 'standard' on the server. */
+  shippingMethodId?: string;
   paymentMethod: 'CARD' | 'COD' | 'BKASH';
+  /** Signed-in customer typed a new address: keep it in their address book. */
+  saveAddress?: boolean;
   couponCode?: string;
   // Guest contact
   guestFullName?: string;
   guestEmail?: string;
   guestPhone?: string;
-  // Inline shipping address (guests)
+  // Typed shipping address (guests, or a signed-in customer's new address)
   shippingFullName?: string;
   shippingPhone?: string;
   shippingAddressLine1?: string;

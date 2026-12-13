@@ -13,6 +13,7 @@ import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '@prisma/client';
 
+import { checkDistrictDivision } from '../common/bd-geography';
 import { calculateCouponDiscount } from '../coupons/coupon-discount';
 import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -385,16 +386,40 @@ export class OrdersService {
       if (!dto.shippingPostalCode) {
         errors.push('Shipping postal code is required');
       }
-    } else {
-      if (!dto.addressId) {
+    } else if (!dto.addressId) {
+      // Signed-in customer typing a new address at checkout.
+      if (!dto.shippingFullName?.trim()) {
+        errors.push('Recipient name is required');
+      }
+      const phone = (dto.shippingPhone || '').replace(/[\s-]/g, '');
+      if (!phone) {
+        errors.push('Phone number is required');
+      } else if (!BD_MOBILE_REGEX.test(phone)) {
+        errors.push('Please enter a valid 11-digit Bangladeshi mobile number (e.g. 017XXXXXXXX)');
+      }
+      if (!dto.shippingAddressLine1?.trim()) {
         errors.push('Shipping address is required');
-      } else {
-        const address = await this.prisma.address.findFirst({
-          where: { id: dto.addressId, userId },
-        });
-        if (!address) {
-          errors.push('Shipping address not found or does not belong to you');
-        }
+      }
+      if (!dto.shippingDistrict) {
+        errors.push('Shipping district is required');
+      }
+      if (!dto.shippingPostalCode?.trim()) {
+        errors.push('Shipping postal code is required');
+      }
+    } else {
+      const address = await this.prisma.address.findFirst({
+        where: { id: dto.addressId, userId },
+      });
+      if (!address) {
+        errors.push('Shipping address not found or does not belong to you');
+      }
+    }
+
+    // A typed address must name a real district inside the chosen division.
+    if ((isGuest || !dto.addressId) && dto.shippingDistrict) {
+      const place = checkDistrictDivision(dto.shippingDistrict, dto.shippingDivision);
+      if ('error' in place) {
+        errors.push(place.error);
       }
     }
 
@@ -432,7 +457,8 @@ export class OrdersService {
     // come from ShippingService — not the shipping_methods admin table,
     // which is currently a separate, unused config surface.
     let shippingCost = 0;
-    if (dto.shippingMethodId) {
+    const shippingMethodId = dto.shippingMethodId || 'standard';
+    {
       try {
         // Free delivery is judged on what the customer pays for the goods:
         // the subtotal after any coupon discount (the checkout shows the same).
@@ -452,7 +478,7 @@ export class OrdersService {
                 { subtotal: goodsTotal, sessionId, userId },
               );
 
-        const chosen = calc.methods.find((m) => m.id === dto.shippingMethodId);
+        const chosen = calc.methods.find((m) => m.id === shippingMethodId);
         if (!chosen) {
           errors.push('Selected shipping method is not available');
         } else {
@@ -628,21 +654,29 @@ export class OrdersService {
     // Resolve shipping address
     let address: any;
 
-    if (isGuest) {
-      // Create a guest address record (userId = null)
+    if (isGuest || !dto.addressId) {
+      // A typed address. Guests' and one-off addresses have no owner, so they
+      // never appear in an address book; a signed-in customer who ticked
+      // "save this address" keeps it (as default if it is their first).
+      const keep = !isGuest && dto.saveAddress === true;
+      const place = checkDistrictDivision(dto.shippingDistrict, dto.shippingDivision);
+      const isFirst = keep && (await this.prisma.address.count({ where: { userId } })) === 0;
       address = await this.prisma.address.create({
         data: {
-          fullName: dto.shippingFullName || dto.guestFullName || 'Guest',
+          userId: keep ? userId : null,
+          fullName: (dto.shippingFullName || dto.guestFullName || 'Guest').trim(),
           phone:
             normalizeBdPhone(dto.shippingPhone || dto.guestPhone) ??
             (dto.shippingPhone || dto.guestPhone || ''),
-          addressLine1: dto.shippingAddressLine1 || '',
-          addressLine2: dto.shippingAddressLine2 || null,
-          division: dto.shippingDivision || '',
-          district: dto.shippingDistrict || '',
-          area: dto.shippingArea || null,
-          postalCode: dto.shippingPostalCode || '',
-          label: 'Guest',
+          addressLine1: (dto.shippingAddressLine1 || '').trim(),
+          addressLine2: dto.shippingAddressLine2?.trim() || null,
+          city: dto.shippingArea?.trim() || '',
+          division: 'error' in place ? dto.shippingDivision || '' : place.division,
+          district: 'error' in place ? dto.shippingDistrict || '' : place.district,
+          area: dto.shippingArea?.trim() || null,
+          postalCode: (dto.shippingPostalCode || '').trim(),
+          label: keep ? 'Home' : isGuest ? 'Guest' : 'Checkout',
+          isDefault: isFirst,
         },
       });
     } else {
@@ -742,16 +776,17 @@ export class OrdersService {
         // FK is nullable because runtime checkout uses hardcoded codes
         // ('standard', 'express') that may not map to a shipping_methods
         // row — we keep the code in methodCode for display.
-        if (dto.shippingMethodId) {
+        {
+          const methodCode = dto.shippingMethodId || 'standard';
           const dbMethod = await tx.shippingMethod.findFirst({
-            where: { id: dto.shippingMethodId },
+            where: { id: methodCode },
             select: { id: true },
           });
           await tx.orderShipping.create({
             data: {
               orderId: createdOrder.id,
               shippingMethodId: dbMethod?.id,
-              methodCode: dto.shippingMethodId,
+              methodCode,
               cost: validation.shippingCost,
             },
           });

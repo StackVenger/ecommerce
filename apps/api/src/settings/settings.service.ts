@@ -20,6 +20,21 @@ interface SettingRecord {
   updatedAt: Date;
 }
 
+/** Keep only sensible entries: a district name and a charge of 0 or more. */
+function districtRates(value: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return out;
+  }
+  for (const [district, raw] of Object.entries(value as Record<string, unknown>)) {
+    const amount = typeof raw === 'number' ? raw : Number(raw);
+    if (district.trim() && raw !== '' && raw !== null && Number.isFinite(amount) && amount >= 0) {
+      out[district.trim()] = Math.round(amount * 100) / 100;
+    }
+  }
+  return out;
+}
+
 @Injectable()
 export class SettingsService {
   constructor(
@@ -158,6 +173,8 @@ const PUBLIC_KEYS: [string, string][] = [
   ['SHIPPING', 'enable_free_shipping'],
   ['SHIPPING', 'home_city'],
   ['SHIPPING', 'home_districts'],
+  ['SHIPPING', 'home_division'],
+  ['SHIPPING', 'district_rates'],
   ['SHIPPING', 'standard_inside'],
   ['SHIPPING', 'standard_outside'],
   ['SHIPPING', 'express_inside'],
@@ -226,6 +243,16 @@ export interface PublicSettings {
     home_city: string;
     /** Districts charged at the inside rate (defaults to the home city). */
     home_districts: string[];
+    /**
+     * When set (e.g. "Chattogram"), every district in this division gets the
+     * inside rate and home_districts is ignored. Empty = use home_districts.
+     */
+    home_division: string;
+    /**
+     * The admin's own delivery charge per district, e.g. { "Cumilla": 80 }.
+     * A district not listed uses the inside/outside charge.
+     */
+    district_rates: Record<string, number>;
     standard_inside: number;
     standard_outside: number;
     /** 0 hides express delivery for that zone. */
@@ -342,6 +369,8 @@ function buildPublicSettings(raw: Record<string, string>): PublicSettings {
       home_districts: raw['SHIPPING.home_districts']
         ? arr('SHIPPING.home_districts')
         : ['Dhaka', 'Gazipur', 'Narayanganj', 'Munshiganj', 'Manikganj', 'Narsingdi'],
+      home_division: str('SHIPPING.home_division', ''),
+      district_rates: districtRates(json('SHIPPING.district_rates')),
       standard_inside: num('SHIPPING.standard_inside', 60),
       standard_outside: num('SHIPPING.standard_outside', 120),
       express_inside: num('SHIPPING.express_inside', 120),
