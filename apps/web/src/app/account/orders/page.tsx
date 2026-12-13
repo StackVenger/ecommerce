@@ -109,9 +109,41 @@ export default function OrderHistoryPage() {
         className="mb-0 sm:mb-0"
       />
 
-      {/* Status Tabs */}
-      <div className="rounded-[1.5rem] border border-foreground/[0.04] bg-card p-2 shadow-bento">
-        <div className="scrollbar-none flex gap-1 overflow-x-auto">
+      {/* Status filter, phones / tablets: every status visible at once as tiles
+          (a sideways-scrolling row hid the later ones). */}
+      <div
+        className="grid grid-cols-4 gap-2 sm:grid-cols-7 lg:hidden"
+        role="group"
+        aria-label="Filter orders by status"
+      >
+        {statusTabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => handleTabChange(tab.key)}
+              aria-pressed={isActive}
+              className={`flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-2xl px-1 py-2 text-center text-xs font-bold leading-tight transition-all ${
+                isActive
+                  ? 'bg-card text-gray-900 shadow-sm ring-1 ring-primary/30'
+                  : 'bg-card/60 text-gray-500 hover:bg-card hover:text-gray-900'
+              }`}
+            >
+              <Icon
+                className={`h-5 w-5 shrink-0 ${isActive ? 'text-primary' : 'text-gray-400'}`}
+                strokeWidth={2.25}
+              />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Status Tabs (desktop) */}
+      <div className="hidden rounded-[1.5rem] border border-foreground/[0.04] bg-card p-2 shadow-bento lg:block">
+        <div className="flex gap-1">
           {statusTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.key;
