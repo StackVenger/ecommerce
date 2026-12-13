@@ -246,6 +246,25 @@ export class AdminUsersService {
     });
   }
 
+  /**
+   * Set a new password for a user and sign them out everywhere, so the old
+   * password and any open sessions stop working.
+   */
+  async resetPassword(id: string, password: string, actor: UserActor = {}) {
+    const user = await this.findById(id);
+    assertCanManageUser((user as { role?: string }).role, actor);
+    await this.prisma.user.update({
+      where: { id },
+      data: {
+        password: await bcrypt.hash(password, 12),
+        refreshToken: null,
+        resetToken: null,
+        resetTokenExp: null,
+      },
+    });
+    return { id, message: 'Password reset. The user has been signed out everywhere.' };
+  }
+
   async toggleActive(id: string, actor: UserActor = {}) {
     const user = await this.findById(id);
     assertCanManageUser((user as { role?: string }).role, actor);

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Pencil, ShoppingBag, UserRound } from 'lucide-react';
+import { ArrowLeft, KeyRound, Pencil, ShoppingBag, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -10,6 +10,7 @@ import { OrderStatusPill } from '@/components/admin/orders/order-status';
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
 import { AccountStatusPill, RolePill } from '@/components/admin/users/user-pills';
 import { EmptyState, LoadingState, PageHeader, SectionHeader } from '@/components/ui/bento';
+import { PasswordInput } from '@/components/ui/password-input';
 import { useAuth } from '@/hooks/use-auth';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
@@ -65,6 +66,11 @@ export default function AdminUserDetailPage() {
   const [staffRoles, setStaffRoles] = useState<Array<{ id: string; name: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // Reset password: a new password for the user (signs them out everywhere).
+  const [resetting, setResetting] = useState(false);
+  const [resetForm, setResetForm] = useState({ password: '', confirm: '' });
+  const [resetErrors, setResetErrors] = useState<{ password?: string; confirm?: string }>({});
+  const [resetSaving, setResetSaving] = useState(false);
   const { confirm, dialog: confirmDialog } = useConfirm();
 
   useEffect(() => {
@@ -117,6 +123,32 @@ export default function AdminUserDetailPage() {
       toast.error(getApiErrorMessage(err, 'Failed to update user'));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    const next: { password?: string; confirm?: string } = {};
+    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(resetForm.password)) {
+      next.password =
+        'At least 8 characters, with an uppercase letter, a lowercase letter and a number';
+    }
+    if (resetForm.confirm !== resetForm.password) {
+      next.confirm = 'The passwords do not match';
+    }
+    setResetErrors(next);
+    if (Object.keys(next).length > 0) {
+      return;
+    }
+    setResetSaving(true);
+    try {
+      await apiClient.patch(`/admin/users/${id}/password`, { password: resetForm.password });
+      toast.success('Password reset. The user has been signed out everywhere.');
+      setResetting(false);
+      setResetForm({ password: '', confirm: '' });
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to reset password'));
+    } finally {
+      setResetSaving(false);
     }
   };
 
@@ -175,6 +207,17 @@ export default function AdminUserDetailPage() {
           <>
             <button
               type="button"
+              onClick={() => {
+                setResetting(!resetting);
+                setResetErrors({});
+              }}
+              className={`btn ${resetting ? 'btn-soft' : 'btn-secondary'}`}
+            >
+              <KeyRound className="h-4 w-4" strokeWidth={2.25} />
+              {resetting ? 'Cancel reset' : 'Reset password'}
+            </button>
+            <button
+              type="button"
               onClick={() => setEditing(!editing)}
               className={`btn ${editing ? 'btn-soft' : 'btn-secondary'}`}
             >
@@ -186,6 +229,52 @@ export default function AdminUserDetailPage() {
           </>
         }
       />
+
+      {resetting && (
+        <div className="bento-card mb-6 p-6 sm:p-8">
+          <SectionHeader
+            title="Reset password"
+            caption="The user is signed out everywhere"
+            icon={KeyRound}
+          />
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div>
+              <label className="field-label" htmlFor="reset-password">
+                New password
+              </label>
+              <PasswordInput
+                id="reset-password"
+                value={resetForm.password}
+                onChange={(v) => setResetForm({ ...resetForm, password: v })}
+                autoComplete="new-password"
+                error={resetErrors.password}
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="reset-password-confirm">
+                Confirm new password
+              </label>
+              <PasswordInput
+                id="reset-password-confirm"
+                value={resetForm.confirm}
+                onChange={(v) => setResetForm({ ...resetForm, confirm: v })}
+                autoComplete="new-password"
+                error={resetErrors.confirm}
+              />
+            </div>
+            <div className="col-span-full flex justify-end border-t border-gray-200 pt-5">
+              <button
+                type="button"
+                onClick={handleResetPassword}
+                disabled={resetSaving}
+                className="btn btn-primary"
+              >
+                {resetSaving ? 'Saving...' : 'Set New Password'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Edit Form or Info Display */}
       {editing ? (

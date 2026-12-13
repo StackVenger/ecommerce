@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import { PageHeader, SectionHeader } from '@/components/ui/bento';
+import { PasswordInput } from '@/components/ui/password-input';
 import { useAuth } from '@/hooks/use-auth';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
@@ -51,6 +52,7 @@ export default function NewUserPage() {
     email: '',
     phone: '',
     password: '',
+    confirmPassword: '',
     role: 'CUSTOMER',
   });
   const [saving, setSaving] = useState(false);
@@ -75,6 +77,11 @@ export default function NewUserPage() {
     if (!PASSWORD_RULE.test(form.password)) {
       next.password =
         'At least 8 characters, with an uppercase letter, a lowercase letter and a number';
+    }
+    if (!form.confirmPassword) {
+      next.confirmPassword = 'Please type the password again';
+    } else if (form.confirmPassword !== form.password) {
+      next.confirmPassword = 'The passwords do not match';
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -151,11 +158,32 @@ export default function NewUserPage() {
           {field('lastName', 'Last name', { autoComplete: 'off', required: true })}
           {field('email', 'Email', { type: 'email', autoComplete: 'off', required: true })}
           {field('phone', 'Phone (optional)', { type: 'tel', placeholder: '01XXXXXXXXX' })}
-          {field('password', 'Password', {
-            type: 'password',
-            autoComplete: 'new-password',
-            required: true,
-          })}
+          <div>
+            <label className="field-label" htmlFor="new-user-password">
+              Password
+            </label>
+            <PasswordInput
+              id="new-user-password"
+              value={form.password}
+              onChange={(v) => set('password', v)}
+              autoComplete="new-password"
+              error={errors.password}
+              required
+            />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="new-user-confirmPassword">
+              Confirm password
+            </label>
+            <PasswordInput
+              id="new-user-confirmPassword"
+              value={form.confirmPassword}
+              onChange={(v) => set('confirmPassword', v)}
+              autoComplete="new-password"
+              error={errors.confirmPassword}
+              required
+            />
+          </div>
           <div>
             <label className="field-label" htmlFor="new-user-role">
               Role
