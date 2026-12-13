@@ -2,6 +2,7 @@
 
 import { DollarSign, Package, AlertTriangle, Info } from 'lucide-react';
 
+import { AmountInput, CountInput } from '@/components/admin/ui/number-input';
 import { cn } from '@/lib/utils';
 
 // ──────────────────────────────────────────────────────────
@@ -68,16 +69,10 @@ function CurrencyInput({
         <span className="inline-flex items-center border-r border-gray-200 bg-gray-50 px-4 text-sm font-bold text-gray-500">
           ৳
         </span>
-        <input
+        <AmountInput
           id={id}
-          type="number"
-          min="0"
-          step="0.01"
-          value={value ?? ''}
-          onChange={(e) => {
-            const val = e.target.value;
-            onChange(val === '' ? null : parseFloat(val));
-          }}
+          value={value}
+          onValueChange={onChange}
           placeholder={placeholder}
           className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm font-medium outline-none"
         />
@@ -218,12 +213,10 @@ export function PricingForm({
                 <label htmlFor="quantity" className="field-label">
                   Stock Quantity <span className="text-red-500">*</span>
                 </label>
-                <input
+                <CountInput
                   id="quantity"
-                  type="number"
-                  min="0"
                   value={data.quantity}
-                  onChange={(e) => onChange('quantity', parseInt(e.target.value, 10) || 0)}
+                  onValueChange={(v) => onChange('quantity', v)}
                   className="field-input w-full"
                 />
                 {errors.quantity && <p className="field-error">{errors.quantity}</p>}
@@ -234,12 +227,10 @@ export function PricingForm({
                 <label htmlFor="lowStockThreshold" className="field-label">
                   Low Stock Threshold
                 </label>
-                <input
+                <CountInput
                   id="lowStockThreshold"
-                  type="number"
-                  min="0"
                   value={data.lowStockThreshold}
-                  onChange={(e) => onChange('lowStockThreshold', parseInt(e.target.value, 10) || 0)}
+                  onValueChange={(v) => onChange('lowStockThreshold', v)}
                   className="field-input w-full"
                 />
                 <p className="field-hint">Alert when stock drops below this number</p>
@@ -252,15 +243,10 @@ export function PricingForm({
             <label htmlFor="weight" className="field-label">
               Weight (grams)
             </label>
-            <input
+            <AmountInput
               id="weight"
-              type="number"
-              min="0"
-              value={data.weight ?? ''}
-              onChange={(e) => {
-                const val = e.target.value;
-                onChange('weight', val === '' ? null : parseFloat(val));
-              }}
+              value={data.weight}
+              onValueChange={(v) => onChange('weight', v)}
               placeholder="e.g., 500"
               className="field-input w-full"
             />
