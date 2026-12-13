@@ -9,7 +9,7 @@ import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import { Observable } from 'rxjs';
 
-import { requiredPermission } from './permissions';
+import { DENY, requiredPermission } from './permissions';
 import { ROLES_KEY } from '../../auth/decorators/roles.decorator';
 
 interface StaffRequest {
@@ -40,10 +40,21 @@ export class PermissionsInterceptor implements NestInterceptor {
     ) {
       return next.handle();
     }
-    const path = req.originalUrl ?? req.url ?? req.route?.path ?? '';
-    const needed = requiredPermission(req.method, path);
-    if (needed && !permissions.includes(needed)) {
-      throw new ForbiddenException(`Your role does not allow this (needs "${needed}").`);
+    // The route Express matched (e.g. /api/v1/admin/orders/:id/status), not
+    // the raw URL, so an oddly written URL cannot change the answer.
+    const needed = requiredPermission(req.method, req.route?.path ?? '');
+    const allowed =
+      needed === DENY
+        ? false
+        : Array.isArray(needed)
+          ? needed.some((p) => permissions.includes(p))
+          : permissions.includes(needed);
+    if (!allowed) {
+      throw new ForbiddenException(
+        needed === DENY
+          ? 'Your role does not allow this.'
+          : `Your role does not allow this (needs "${Array.isArray(needed) ? needed.join('" or "') : needed}").`,
+      );
     }
     return next.handle();
   }
