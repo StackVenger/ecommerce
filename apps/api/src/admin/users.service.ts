@@ -10,6 +10,15 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminUserQueryDto, CreateAdminUserDto, UpdateAdminUserDto } from './dto/admin-user.dto';
 
+const STAFF_ROLES = new Set(['ADMIN', 'SUPER_ADMIN']);
+
+/** Admins may create customers and vendors; only a super admin may grant staff roles. */
+export function assertCanGrantRole(role: string, actorRole?: string): void {
+  if (STAFF_ROLES.has(role) && actorRole !== 'SUPER_ADMIN') {
+    throw new ForbiddenException('Only a super admin can give a user the admin role');
+  }
+}
+
 @Injectable()
 export class AdminUsersService {
   private readonly logger = new Logger(AdminUsersService.name);
@@ -98,9 +107,11 @@ export class AdminUsersService {
     return user;
   }
 
-  async create(dto: CreateAdminUserDto) {
-    const existing = await this.prisma.user.findUnique({
-      where: { email: dto.email },
+  async create(dto: CreateAdminUserDto, actorRole?: string) {
+    assertCanGrantRole(dto.role, actorRole);
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
     });
 
     if (existing) {
@@ -113,18 +124,27 @@ export class AdminUsersService {
       data: {
         firstName: dto.firstName,
         lastName: dto.lastName,
-        email: dto.email,
+        email,
         password: hashedPassword,
         role: dto.role,
-        phone: dto.phone,
+        phone: dto.phone || null,
         status: 'ACTIVE',
+        // Created by staff: no verification code to wait for.
+        emailVerified: true,
       },
       select: { id: true, firstName: true, lastName: true, email: true, role: true },
     });
   }
 
-  async update(id: string, dto: UpdateAdminUserDto) {
-    await this.findById(id);
+  async update(id: string, dto: UpdateAdminUserDto, actorRole?: string) {
+    const current = await this.findById(id);
+    // Only a super admin may change a super admin, or hand out admin roles.
+    if ((current as { role?: string }).role === 'SUPER_ADMIN' && actorRole !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('Only a super admin can change a super admin');
+    }
+    if (dto.role !== undefined && dto.role !== (current as { role?: string }).role) {
+      assertCanGrantRole(dto.role, actorRole);
+    }
 
     const data: Record<string, unknown> = {};
     if (dto.firstName !== undefined) {

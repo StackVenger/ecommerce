@@ -1,0 +1,39 @@
+import { ForbiddenException } from '@nestjs/common';
+
+import { AdminUsersService, assertCanGrantRole } from '../users.service';
+
+/** Any admin could create a super admin from Admin > Users. */
+describe('admin user roles', () => {
+  it('lets admins create customers and vendors only', () => {
+    expect(() => assertCanGrantRole('CUSTOMER', 'ADMIN')).not.toThrow();
+    expect(() => assertCanGrantRole('VENDOR', 'ADMIN')).not.toThrow();
+    expect(() => assertCanGrantRole('ADMIN', 'ADMIN')).toThrow(ForbiddenException);
+    expect(() => assertCanGrantRole('SUPER_ADMIN', 'ADMIN')).toThrow(ForbiddenException);
+    expect(() => assertCanGrantRole('ADMIN', 'SUPER_ADMIN')).not.toThrow();
+  });
+
+  it('creates a verified, active user with a lowercase email', async () => {
+    const prisma = {
+      user: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockImplementation(({ data }) => ({ id: 'u1', ...data })),
+      },
+    };
+    const service = new AdminUsersService(prisma as any);
+    await service.create(
+      {
+        firstName: 'New',
+        lastName: 'Staff',
+        email: 'New.Staff@Example.com',
+        password: 'Passw0rdX',
+        role: 'CUSTOMER' as any,
+      },
+      'ADMIN',
+    );
+    expect(prisma.user.create.mock.calls[0][0].data).toMatchObject({
+      email: 'new.staff@example.com',
+      status: 'ACTIVE',
+      emailVerified: true,
+    });
+  });
+});
