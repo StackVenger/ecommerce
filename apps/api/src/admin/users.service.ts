@@ -13,6 +13,27 @@ import { AdminUserQueryDto, CreateAdminUserDto, UpdateAdminUserDto } from './dto
 
 const STAFF_ROLES = new Set(['ADMIN', 'SUPER_ADMIN']);
 
+/** Who is making an admin change: their role and, if limited, their staff permissions. */
+export interface UserActor {
+  role?: string;
+  staffPermissions?: string[] | null;
+}
+
+/**
+ * Staff accounts are protected: only a super admin may touch a super admin,
+ * and an admin limited by a staff role may not touch any admin account
+ * (changing a full admin's email and resetting the password would hand
+ * them that admin's access).
+ */
+export function assertCanManageUser(targetRole: string | undefined, actor: UserActor): void {
+  if (targetRole === 'SUPER_ADMIN' && actor.role !== 'SUPER_ADMIN') {
+    throw new ForbiddenException('Only a super admin can change a super admin');
+  }
+  if (targetRole === 'ADMIN' && actor.role === 'ADMIN' && Array.isArray(actor.staffPermissions)) {
+    throw new ForbiddenException('Your role cannot change admin accounts');
+  }
+}
+
 /** Admins may create customers and vendors; only a super admin may grant staff roles. */
 export function assertCanGrantRole(role: string, actorRole?: string): void {
   if (STAFF_ROLES.has(role) && actorRole !== 'SUPER_ADMIN') {
@@ -139,12 +160,10 @@ export class AdminUsersService {
     });
   }
 
-  async update(id: string, dto: UpdateAdminUserDto, actorRole?: string) {
+  async update(id: string, dto: UpdateAdminUserDto, actor: UserActor = {}) {
+    const actorRole = actor.role;
     const current = await this.findById(id);
-    // Only a super admin may change a super admin, or hand out admin roles.
-    if ((current as { role?: string }).role === 'SUPER_ADMIN' && actorRole !== 'SUPER_ADMIN') {
-      throw new ForbiddenException('Only a super admin can change a super admin');
-    }
+    assertCanManageUser((current as { role?: string }).role, actor);
     if (dto.role !== undefined && dto.role !== (current as { role?: string }).role) {
       assertCanGrantRole(dto.role, actorRole);
     }
@@ -207,8 +226,9 @@ export class AdminUsersService {
     });
   }
 
-  async toggleActive(id: string) {
+  async toggleActive(id: string, actor: UserActor = {}) {
     const user = await this.findById(id);
+    assertCanManageUser((user as { role?: string }).role, actor);
     const newStatus = user.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
 
     return this.prisma.user.update({
@@ -228,7 +248,7 @@ export class AdminUsersService {
    * Account, Address, Cart, Wishlist, Notification cascade automatically.
    * Pages keep their content with authorId nulled (they aren't customer data).
    */
-  async remove(id: string, currentUserId?: string) {
+  async remove(id: string, currentUserId?: string, actor: UserActor = {}) {
     if (currentUserId && id === currentUserId) {
       throw new ForbiddenException('You cannot delete your own account');
     }
@@ -243,6 +263,7 @@ export class AdminUsersService {
     if (user.role === 'SUPER_ADMIN') {
       throw new ForbiddenException('Cannot delete a SUPER_ADMIN account');
     }
+    assertCanManageUser(user.role, actor);
 
     await this.prisma.$transaction(async (tx) => {
       await tx.auditLog.deleteMany({ where: { userId: id } });
