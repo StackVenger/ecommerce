@@ -36,12 +36,7 @@ const AUTH_ROUTES = ['/login', '/register', '/forgot-password', '/reset-password
  * is considered protected, but these prefixes are explicitly protected
  * to make intent clear.
  */
-const PROTECTED_PREFIXES = [
-  '/account',
-  // The admin panel is not shown to signed-out visitors at all; the API
-  // checks the admin role on every request as well.
-  '/admin',
-];
+const PROTECTED_PREFIXES = ['/account'];
 
 /**
  * Paths under protected prefixes that guests are allowed to access
@@ -49,8 +44,38 @@ const PROTECTED_PREFIXES = [
  */
 const GUEST_ALLOWED_PATHS = ['/checkout', '/orders/track'];
 
-/** Cookie name used to store the access token (must match tokens.ts). */
+/** Cookie names used to store the tokens (must match tokens.ts). */
 const AUTH_COOKIE_NAME = 'ecom_access_token';
+const REFRESH_COOKIE_NAME = 'ecom_refresh_token';
+
+/** Roles that may open the admin panel. */
+const STAFF_ROLES = new Set(['ADMIN', 'SUPER_ADMIN']);
+
+/**
+ * The role inside a JWT, read without verifying it. Only used to decide
+ * whether to show the admin panel or a 404; every admin API call is still
+ * checked by the server.
+ */
+function roleFromToken(token: string | undefined): string | null {
+  if (!token) {
+    return null;
+  }
+  try {
+    const part = token.split('.')[1];
+    if (!part) {
+      return null;
+    }
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/'));
+    const role = (JSON.parse(json) as { role?: unknown }).role;
+    return typeof role === 'string' ? role : null;
+  } catch {
+    return null;
+  }
+}
+
+function isAdminPath(pathname: string): boolean {
+  return pathname === '/admin' || pathname.startsWith('/admin/');
+}
 
 /** Where to send unauthenticated users. */
 const LOGIN_PATH = '/login';
@@ -92,6 +117,17 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const accessToken = request.cookies.get(AUTH_COOKIE_NAME)?.value;
   const isAuthenticated = Boolean(accessToken);
+
+  // ── Admin panel: anyone who is not signed in as staff gets the normal
+  // 404 page, so visitors and customers cannot tell it exists. ──
+  if (isAdminPath(pathname)) {
+    const role =
+      roleFromToken(accessToken) ?? roleFromToken(request.cookies.get(REFRESH_COOKIE_NAME)?.value);
+    if (!role || !STAFF_ROLES.has(role)) {
+      return NextResponse.rewrite(new URL('/404', request.url), { status: 404 });
+    }
+    return NextResponse.next();
+  }
 
   // ── Authenticated user visiting auth pages → redirect away ──
   if (isAuthenticated && isAuthRoute(pathname)) {
