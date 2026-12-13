@@ -88,9 +88,14 @@ export class ReviewsAdminService {
       throw new NotFoundException('Review not found');
     }
 
+    // An empty reply removes the store's response.
+    const reply = response.trim();
     return this.prisma.review.update({
       where: { id },
-      data: { adminReply: response, repliedAt: new Date() },
+      data: reply
+        ? { adminReply: reply, repliedAt: new Date() }
+        : { adminReply: null, repliedAt: null },
+      select: { id: true, adminReply: true, repliedAt: true },
     });
   }
 

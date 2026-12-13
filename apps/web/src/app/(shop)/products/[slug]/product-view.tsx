@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -96,6 +96,20 @@ export default function ProductView({
   const [error, setError] = useState<string | null>(null);
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  /** Open the Reviews tab and scroll to it (rating link, #reviews in the URL). */
+  const showReviews = () => {
+    setActiveTab('reviews');
+    requestAnimationFrame(() =>
+      tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+    );
+  };
+  useEffect(() => {
+    if (window.location.hash === '#reviews') {
+      showReviews();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [activeTab, setActiveTab] = useState<'description' | 'specifications' | 'reviews'>(
     'description',
   );
@@ -514,9 +528,14 @@ export default function ProductView({
               {product.name}
             </h1>
 
-            {/* Rating */}
-            {totalReviews > 0 && (
-              <div className="mt-2 flex items-center gap-2">
+            {/* Rating: opens the Reviews tab and scrolls to it */}
+            {totalReviews > 0 ? (
+              <button
+                type="button"
+                onClick={showReviews}
+                className="group mt-2 flex items-center gap-2 text-left"
+                aria-label={`${Number(rating).toFixed(1)} out of 5, ${totalReviews} reviews. Go to reviews`}
+              >
                 <div className="flex items-center gap-0.5">
                   {[1, 2, 3, 4, 5].map((s) => (
                     <Star
@@ -531,11 +550,19 @@ export default function ProductView({
                 </div>
                 <span className="text-[13px] text-gray-500">
                   {Number(rating).toFixed(1)}{' '}
-                  <span className="text-gray-400">
+                  <span className="text-gray-400 underline-offset-2 group-hover:text-primary group-hover:underline">
                     ({totalReviews} {totalReviews === 1 ? 'review' : 'reviews'})
                   </span>
                 </span>
-              </div>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={showReviews}
+                className="mt-2 text-[13px] text-gray-500 underline-offset-2 hover:text-primary hover:underline"
+              >
+                No reviews yet. Be the first to review
+              </button>
             )}
 
             {/* Price */}
@@ -820,7 +847,7 @@ export default function ProductView({
         </div>
 
         {/* ── Tabs: Description / Specifications / Reviews ── */}
-        <div className="mt-12 sm:mt-16">
+        <div id="reviews" ref={tabsRef} className="mt-12 scroll-mt-24 sm:mt-16">
           <div
             role="tablist"
             aria-label="Product information"

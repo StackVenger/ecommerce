@@ -72,18 +72,23 @@ export default function AdminReviewsPage() {
     }
   };
 
-  const submitResponse = async (id: string) => {
-    if (!responseText.trim()) {
-      return;
-    }
+  /** Save the store's reply; an empty reply removes it. */
+  const submitResponse = async (id: string, text = responseText) => {
     try {
-      await apiClient.post(`/admin/reviews/${id}/respond`, { response: responseText });
+      await apiClient.post(`/admin/reviews/${id}/respond`, { response: text.trim() });
+      toast.success(text.trim() ? 'Reply saved' : 'Reply removed');
       setRespondingId(null);
       setResponseText('');
       fetchReviews();
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to submit response'));
+      toast.error(getApiErrorMessage(err, 'Failed to save the reply'));
     }
+  };
+
+  const startResponding = (review: { id: string; adminReply: string | null }) => {
+    setRespondingId(review.id);
+    // Editing starts from the current reply.
+    setResponseText(review.adminReply ?? '');
   };
 
   const deleteReview = async (id: string) => {
@@ -199,26 +204,35 @@ export default function AdminReviewsPage() {
 
               {/* Response Form */}
               {respondingId === review.id && (
-                <div className="mt-3 flex gap-2">
-                  <input
-                    type="text"
+                <div className="mt-3 space-y-2">
+                  <textarea
                     value={responseText}
                     onChange={(e) => setResponseText(e.target.value)}
-                    placeholder="Write a response..."
-                    className="flex-1 rounded-md border-gray-300 text-sm shadow-sm"
+                    placeholder="Write a reply to this review..."
+                    rows={3}
+                    maxLength={2000}
+                    className="field-input w-full text-sm"
                   />
-                  <button
-                    onClick={() => submitResponse(review.id)}
-                    className="btn btn-primary btn-sm"
-                  >
-                    Send
-                  </button>
-                  <button
-                    onClick={() => setRespondingId(null)}
-                    className="rounded-md border px-3 py-1 text-sm hover:bg-gray-50"
-                  >
-                    Cancel
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      onClick={() => submitResponse(review.id)}
+                      disabled={!responseText.trim()}
+                      className="btn btn-primary btn-sm"
+                    >
+                      {review.adminReply ? 'Save reply' : 'Send reply'}
+                    </button>
+                    <button onClick={() => setRespondingId(null)} className="btn btn-soft btn-sm">
+                      Cancel
+                    </button>
+                    {review.adminReply && (
+                      <button
+                        onClick={() => submitResponse(review.id, '')}
+                        className="ml-auto px-3 py-1 text-xs font-semibold text-rose-500 hover:bg-rose-50"
+                      >
+                        Remove reply
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -240,8 +254,8 @@ export default function AdminReviewsPage() {
                     </button>
                   </>
                 )}
-                <button onClick={() => setRespondingId(review.id)} className="btn btn-soft btn-sm">
-                  Respond
+                <button onClick={() => startResponding(review)} className="btn btn-soft btn-sm">
+                  {review.adminReply ? 'Edit reply' : 'Respond'}
                 </button>
                 <button
                   onClick={() => deleteReview(review.id)}
