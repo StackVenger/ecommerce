@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
 
 interface InvoiceLineItem {
   name: string;
@@ -50,7 +51,10 @@ interface InvoiceData {
 
 @Injectable()
 export class InvoiceService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+  ) {}
 
   async generateInvoice(orderId: string): Promise<Buffer> {
     const order = await this.prisma.order.findUnique({
@@ -132,7 +136,16 @@ export class InvoiceService {
     // Loaded lazily so the API only pulls in puppeteer when a PDF is rendered.
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const puppeteer = require('puppeteer');
-    const html = this.buildInvoiceHtml(data);
+    // The store's name and contact details come from admin settings, the
+    // same source as the website footer and contact page.
+    const { general } = await this.settings.getPublicSettings();
+    const html = this.buildInvoiceHtml(data, {
+      name: general.site_name,
+      nameBn: general.site_name_bn,
+      address: general.address,
+      phone: general.phone,
+      email: general.support_email,
+    });
 
     const browser = await puppeteer.launch({
       headless: true,
@@ -168,13 +181,18 @@ export class InvoiceService {
       .replace(/"/g, '&quot;');
   }
 
-  private buildInvoiceHtml(data: InvoiceData): string {
+  private buildInvoiceHtml(
+    data: InvoiceData,
+    store: { name: string; nameBn: string; address: string; phone: string; email: string },
+  ): string {
     const e = (s: string) => this.escapeHtml(s);
     const f = (n: number) => this.formatBDT(n);
+    // Customer-facing dates are Bangladesh time, whatever the server clock is.
     const invoiceDate = new Date(data.invoiceDate).toLocaleDateString('en-BD', {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
+      timeZone: 'Asia/Dhaka',
     });
 
     const itemRows = data.items
@@ -219,12 +237,11 @@ export class InvoiceService {
     <!-- Header -->
     <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1f2937;padding-bottom:24px">
       <div>
-        <h1 style="font-size:24px;font-weight:700;color:#111827">Ecommerce</h1>
-        <p style="font-size:14px;color:#4b5563">ইকমার্স</p>
-        <p style="font-size:14px;color:#4b5563;margin-top:4px">123 Gulshan Avenue, Dhaka-1212</p>
-        <p style="font-size:14px;color:#4b5563">১২৩ গুলশান এভিনিউ, ঢাকা-১২১২</p>
-        <p style="font-size:14px;color:#4b5563">ফোন: +880-1700-000000</p>
-        <p style="font-size:14px;color:#4b5563">ইমেইল: info@ecommerce.com</p>
+        <h1 style="font-size:24px;font-weight:700;color:#111827">${e(store.name)}</h1>
+        ${store.nameBn ? `<p style="font-size:14px;color:#4b5563">${e(store.nameBn)}</p>` : ''}
+        ${store.address ? `<p style="font-size:14px;color:#4b5563;margin-top:4px">${e(store.address)}</p>` : ''}
+        ${store.phone ? `<p style="font-size:14px;color:#4b5563">ফোন: ${e(store.phone)}</p>` : ''}
+        ${store.email ? `<p style="font-size:14px;color:#4b5563">ইমেইল: ${e(store.email)}</p>` : ''}
       </div>
       <div style="text-align:right">
         <h2 style="font-size:30px;font-weight:700;color:#111827">চালান</h2>
