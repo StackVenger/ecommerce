@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 
 import { EmailQueueService } from './email-queue.service';
+import { customerOrderUrl } from '../orders/order-links';
 
 interface UserRegisteredEvent {
   userId: string;
@@ -118,7 +119,7 @@ export class EmailEventsService {
       context: {
         name: event.name,
         changedAt: event.changedAt,
-        supportUrl: `${this.baseUrl}/support`,
+        supportUrl: `${this.baseUrl}/contact-us`,
       },
       locale: event.locale,
       priority: 'high',
@@ -144,7 +145,12 @@ export class EmailEventsService {
         discount: event.discount,
         total: event.total,
         trackingUrl:
-          event.trackingUrl ?? `${this.baseUrl}/orders/track?orderNumber=${event.orderNumber}`,
+          event.trackingUrl ??
+          customerOrderUrl(this.baseUrl, {
+            orderNumber: event.orderNumber,
+            registered: false,
+            email: event.customerEmail,
+          }),
       },
       locale: event.locale,
       priority: 'high',
@@ -166,7 +172,11 @@ export class EmailEventsService {
         carrier: event.carrier,
         trackingNumber: event.trackingNumber,
         estimatedDelivery: event.estimatedDelivery,
-        trackingUrl: `${this.baseUrl}/orders/track/${event.trackingNumber}`,
+        trackingUrl: customerOrderUrl(this.baseUrl, {
+          orderNumber: event.orderNumber,
+          registered: false,
+          email: event.customerEmail,
+        }),
       },
       locale: event.locale,
     });
