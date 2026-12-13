@@ -66,6 +66,20 @@ const nextConfig = {
     optimizePackageImports: ['lucide-react', '@ecommerce/ui'],
   },
 
+  /** Short or common addresses for the info pages and order tracking. */
+  async redirects() {
+    return [
+      ['/about', '/about-us'],
+      ['/contact', '/contact-us'],
+      ['/privacy', '/privacy-policy'],
+      ['/terms', '/terms-conditions'],
+      ['/returns', '/refund-policy'],
+      ['/return-policy', '/refund-policy'],
+      ['/track-order', '/orders/track'],
+      ['/track', '/orders/track'],
+    ].map(([source, destination]) => ({ source, destination, permanent: true }));
+  },
+
   /** Headers for security */
   async headers() {
     return [
