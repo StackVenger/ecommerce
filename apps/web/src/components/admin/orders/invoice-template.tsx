@@ -96,7 +96,7 @@ export default function InvoiceTemplate({ data, showActions = true }: InvoiceTem
       {/* Invoice */}
       <div
         ref={printRef}
-        className="theme-light mx-auto max-w-4xl overflow-x-auto rounded-[2rem] border border-foreground/[0.04] bg-card p-6 shadow-bento sm:p-10 print:overflow-visible print:rounded-none print:border-0 print:p-0 print:shadow-none"
+        className="invoice-print-area theme-light mx-auto max-w-4xl overflow-x-auto rounded-[2rem] border border-foreground/[0.04] bg-card p-6 shadow-bento sm:p-10 print:overflow-visible print:rounded-none print:border-0 print:p-0 print:shadow-none"
         style={{ fontFamily: "'Noto Sans Bengali', 'Noto Sans', sans-serif" }}
       >
         {/* Header */}
@@ -108,9 +108,11 @@ export default function InvoiceTemplate({ data, showActions = true }: InvoiceTem
             <h1 className="text-2xl font-black tracking-tight text-gray-900">{data.store.name}</h1>
             <p className="text-sm text-gray-600">{data.store.nameBn}</p>
             <p className="text-sm text-gray-600 mt-1">{data.store.address}</p>
-            <p className="text-sm text-gray-600">{data.store.addressBn}</p>
-            <p className="text-sm text-gray-600">Phone: {data.store.phone}</p>
-            <p className="text-sm text-gray-600">Email: {data.store.email}</p>
+            {data.store.addressBn && (
+              <p className="text-sm text-gray-600">{data.store.addressBn}</p>
+            )}
+            {data.store.phone && <p className="text-sm text-gray-600">Phone: {data.store.phone}</p>}
+            {data.store.email && <p className="text-sm text-gray-600">Email: {data.store.email}</p>}
             {data.store.taxId && (
               <p className="text-sm text-gray-600">TIN/BIN: {data.store.taxId}</p>
             )}
@@ -295,15 +297,19 @@ export default function InvoiceTemplate({ data, showActions = true }: InvoiceTem
           body * {
             visibility: hidden;
           }
-          .print\\:shadow-none,
-          .print\\:shadow-none * {
+          /* Print only the invoice (the admin sidebar and header stay hidden). */
+          .invoice-print-area,
+          .invoice-print-area * {
             visibility: visible;
           }
-          .print\\:shadow-none {
+          .invoice-print-area {
             position: absolute;
             left: 0;
             top: 0;
             width: 100%;
+            max-width: none;
+            background: #fff !important;
+            color: #111827 !important;
           }
           .print\\:hidden {
             display: none !important;
