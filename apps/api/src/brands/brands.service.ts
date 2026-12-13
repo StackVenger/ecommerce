@@ -117,7 +117,7 @@ export class BrandsService {
     });
 
     if (!brand) {
-      throw new NotFoundException(`Brand with slug "${slug}" not found`);
+      throw new NotFoundException('Brand not found');
     }
 
     return {
