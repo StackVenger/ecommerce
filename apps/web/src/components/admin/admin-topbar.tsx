@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  Bell,
   Search,
   Menu,
   User,
@@ -15,6 +14,7 @@ import {
 import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
 
+import { NotificationsPanel } from '@/components/admin/notifications-panel';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
@@ -101,13 +101,7 @@ export function AdminTopbar({ sidebarCollapsed, onMenuToggle, onDesktopToggle }:
         <ThemeToggle />
 
         {/* Notifications */}
-        <button
-          className="btn-icon relative border border-foreground/[0.05] bg-card text-gray-700 shadow-sm hover:bg-gray-50"
-          aria-label="Notifications"
-        >
-          <Bell className="h-5 w-5" strokeWidth={2.25} />
-          <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-primary ring-2 ring-card" />
-        </button>
+        <NotificationsPanel />
 
         {/* User menu */}
         <div className="relative" ref={menuRef}>

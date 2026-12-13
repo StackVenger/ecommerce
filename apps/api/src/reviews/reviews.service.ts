@@ -3,17 +3,30 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadService } from '../upload/upload.service';
 import { CreateReviewDto } from './dto/create-review.dto';
+import { REVIEW_CREATED, type ReviewCreatedEvent } from '../notifications/notification-events';
+
+/** "Rizwan S." — the name shown to staff in notifications. */
+function displayName(user: { firstName?: string | null; lastName?: string | null } | null): string {
+  if (!user) {
+    return 'A customer';
+  }
+  const last = user.lastName?.trim();
+  return `${user.firstName?.trim() || 'A customer'}${last ? ` ${last.charAt(0)}.` : ''}`;
+}
 
 @Injectable()
 export class ReviewsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly uploadService: UploadService,
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   /** Submit a review (customer must have purchased the product). */
@@ -52,8 +65,18 @@ export class ReviewsService {
       },
       include: {
         user: { select: { id: true, firstName: true, lastName: true } },
+        product: { select: { name: true } },
       },
     });
+
+    // Tell the store staff (admin notification bell).
+    this.events?.emit(REVIEW_CREATED, {
+      reviewId: review.id,
+      productId: dto.productId,
+      productName: review.product?.name ?? 'a product',
+      rating: dto.rating,
+      authorName: displayName(review.user),
+    } satisfies ReviewCreatedEvent);
 
     // PENDING reviews don't influence the visible aggregate, but recompute
     // defensively so the column stays consistent if a moderator preapproves.
