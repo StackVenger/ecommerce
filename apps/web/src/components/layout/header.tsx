@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, Menu, Search, User, X } from 'lucide-react';
+import { ChevronDown, LayoutDashboard, Menu, Search, User, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -71,6 +71,28 @@ const ACCOUNT_LINKS = [
   { href: '/account/orders', label: 'My Orders' },
   { href: '/account/wishlist', label: 'Wishlist' },
 ];
+
+/**
+ * "Admin" button for store staff (ADMIN / SUPER_ADMIN), opening the admin
+ * panel. Customers and visitors never see it; /admin itself is also guarded.
+ */
+function AdminButton() {
+  const { user, isAuthenticated } = useAuth();
+  const role = (user as { role?: string } | null)?.role;
+  if (!isAuthenticated || (role !== 'ADMIN' && role !== 'SUPER_ADMIN')) {
+    return null;
+  }
+  return (
+    <Link
+      href="/admin"
+      className="inline-flex h-11 items-center gap-2 border border-white/40 px-3 text-sm font-semibold text-white transition-colors hover:bg-white/15"
+      aria-label="Open admin panel"
+    >
+      <LayoutDashboard className="h-5 w-5" strokeWidth={1.75} />
+      <span className="hidden sm:inline">Admin</span>
+    </Link>
+  );
+}
 
 /** "My Account ⌄" dropdown (signed in) or Sign in / Register links, for the coral top bar. */
 function TopBarAccount() {
@@ -461,6 +483,7 @@ export function Header({ siteName = 'Store', logoUrl, menu, social }: HeaderProp
 
             <div className="flex items-center gap-2">
               <ThemeToggle className="hidden border-white/40 bg-transparent text-white shadow-none hover:bg-white/15 sm:inline-flex" />
+              <AdminButton />
               <CartIcon />
             </div>
           </div>
