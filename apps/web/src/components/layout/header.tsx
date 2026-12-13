@@ -130,6 +130,124 @@ function TopBarAccount() {
   );
 }
 
+/**
+ * Small screens: the same account drop-down as the desktop top bar, opened by
+ * a tap (there is no hover on a phone). Signed out, it offers Sign In / Create
+ * Account.
+ */
+function MobileAccountMenu() {
+  const { user, isAuthenticated, isLoading, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+
+  // Close on navigation, outside tap and Escape.
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onDown = (e: MouseEvent | TouchEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('touchstart', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('touchstart', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  if (isLoading) {
+    return <span className="h-3 w-20 animate-pulse bg-gray-100" />;
+  }
+
+  const label = isAuthenticated
+    ? user?.firstName
+      ? `Hi, ${user.firstName}`
+      : 'My Account'
+    : 'Account';
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label="Account menu"
+        className="flex items-center gap-1.5 py-2 text-[13px] text-gray-600 hover:text-primary"
+      >
+        <User className="h-4 w-4" strokeWidth={1.75} />
+        <span className="max-w-[9rem] truncate">{label}</span>
+        <ChevronDown
+          className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-180')}
+          strokeWidth={1.75}
+        />
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-50 mt-1 w-48 border border-gray-200 bg-card py-2 shadow-bento-hover"
+        >
+          {isAuthenticated ? (
+            <>
+              {ACCOUNT_LINKS.map((l) => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  role="menuitem"
+                  onClick={() => setOpen(false)}
+                  className="block px-4 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-50 hover:text-primary"
+                >
+                  {l.label}
+                </Link>
+              ))}
+              <hr className="my-1.5 border-gray-200" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  void logout();
+                }}
+                className="block w-full px-4 py-2.5 text-left text-sm text-rose-600 transition-colors hover:bg-rose-50"
+              >
+                Sign Out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="block px-4 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-50 hover:text-primary"
+              >
+                Sign In
+              </Link>
+              <Link
+                href="/register"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="block px-4 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-50 hover:text-primary"
+              >
+                Create Account
+              </Link>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Stacked account links for the mobile menu panel. */
 function MobileAccount({ onNavigate }: { onNavigate: () => void }) {
   const { isAuthenticated, isLoading, logout } = useAuth();
@@ -388,13 +506,9 @@ export function Header({ siteName = 'Store', logoUrl, menu, social }: HeaderProp
               )}
               Menu
             </button>
-            <Link
-              href="/account"
-              className="flex items-center gap-1.5 text-[13px] text-gray-600 hover:text-primary md:hidden"
-            >
-              <User className="h-4 w-4" strokeWidth={1.75} />
-              Account
-            </Link>
+            <div className="md:hidden">
+              <MobileAccountMenu />
+            </div>
           </div>
         </div>
       </div>
