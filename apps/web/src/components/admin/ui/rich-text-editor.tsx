@@ -70,7 +70,12 @@ export function RichTextEditor({
     immediatelyRender: false,
     editorProps: {
       attributes: {
-        class: cn('prose prose-sm max-w-none focus:outline-none sm:prose-base', 'px-3 py-2'),
+        // dark:prose-invert: prose uses fixed dark text colours, unreadable on
+        // the dark card in dark mode (the storefront's RichText does the same).
+        class: cn(
+          'prose prose-sm max-w-none text-gray-900 focus:outline-none dark:prose-invert sm:prose-base',
+          'px-3 py-2',
+        ),
         'aria-label': ariaLabel ?? 'Rich text editor',
         spellcheck: 'true',
       },
