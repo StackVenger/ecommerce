@@ -12,6 +12,14 @@ interface CategoryPageProps {
 
 export const revalidate = 300;
 
+/**
+ * Category pages are built on first visit and then served from cache (refreshed
+ * every 5 minutes or on admin edits) instead of rendering on every request.
+ */
+export function generateStaticParams(): { slug: string }[] {
+  return [];
+}
+
 type Category = CategoryInitialData['category'];
 
 function getCategory(slug: string) {

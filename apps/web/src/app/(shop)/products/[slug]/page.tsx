@@ -17,6 +17,14 @@ interface ProductPageProps {
 /** Product pages are rebuilt at most every 5 minutes (and on admin edits via tags). */
 export const revalidate = 300;
 
+/**
+ * Product pages are built on first visit and then served from cache (refreshed
+ * every 5 minutes or on admin edits) instead of rendering on every request.
+ */
+export function generateStaticParams(): { slug: string }[] {
+  return [];
+}
+
 async function getProduct(slug: string): Promise<Product | null> {
   const raw = await serverGet<Record<string, unknown>>(`/products/${encodeURIComponent(slug)}`, {
     tags: ['products', `product:${slug}`],
