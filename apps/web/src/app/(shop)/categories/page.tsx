@@ -1,11 +1,18 @@
-'use client';
-
 import { ArrowUpRight, ChevronRight, LayoutGrid, Package, Sparkles } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
 
 import { BentoGlow, EmptyState, StatCard } from '@/components/ui/bento';
-import { apiClient } from '@/lib/api/client';
+import { serverGet } from '@/lib/server-api';
+
+import type { Metadata } from 'next';
+
+export const revalidate = 300;
+
+export const metadata: Metadata = {
+  title: 'Browse Categories',
+  description: 'Every category in our store, with the number of products in each.',
+  alternates: { canonical: '/categories' },
+};
 
 interface Category {
   id: string;
@@ -46,19 +53,17 @@ const CATEGORY_IMAGES: Record<string, string> = {
   pets: 'https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=800&h=600&fit=crop&q=80',
 };
 
-export default function CategoriesPage() {
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    apiClient
-      .get('/categories?tree=true')
-      .then(({ data }) => {
-        setCategories(data.data ?? data ?? []);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+/**
+ * Rendered on the server, so the first HTML already has every category and
+ * the real counts (it used to say "0 categories" until scripts loaded).
+ */
+export default async function CategoriesPage() {
+  const tree = await serverGet<Category[]>('/categories?tree=true', { tags: ['categories'] });
+  // Only categories a customer can open: with products, or with subcategories.
+  const categories = (Array.isArray(tree) ? tree : []).filter(
+    (cat) => getCatProductCount(cat) > 0 || (cat.children?.length ?? 0) > 0,
+  );
+  const loading = false;
 
   const totalProducts = categories.reduce((sum, cat) => sum + getCatProductCount(cat), 0);
 
@@ -90,7 +95,7 @@ export default function CategoriesPage() {
                 {totalProducts > 0 && (
                   <>
                     {' '}
-                    with <span className="text-white">{totalProducts.toLocaleString()}+</span>{' '}
+                    with <span className="text-white">{totalProducts.toLocaleString()}</span>{' '}
                     products
                   </>
                 )}

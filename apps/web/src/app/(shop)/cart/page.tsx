@@ -424,6 +424,7 @@ export default function CartPage() {
   if (isLoading) {
     return (
       <div className="site-container px-4 py-12 sm:px-6 lg:px-8">
+        <PageHeader title="Shopping Cart" />
         <LoadingState label="Loading your cart…" className="py-20" />
       </div>
     );

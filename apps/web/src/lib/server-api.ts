@@ -32,3 +32,19 @@ export async function serverGet<T>(
     return null;
   }
 }
+
+/** Like serverGet, but returns the whole response body (e.g. to read `meta`). */
+export async function serverGetRaw<T>(
+  path: string,
+  { tags = [], revalidate = 300 }: { tags?: string[]; revalidate?: number } = {},
+): Promise<T | null> {
+  try {
+    const res = await fetch(`${apiBaseUrl()}${path}`, {
+      headers: { accept: 'application/json' },
+      next: { tags, revalidate },
+    });
+    return res.ok ? ((await res.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}

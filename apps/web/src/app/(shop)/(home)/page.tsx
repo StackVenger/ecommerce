@@ -375,6 +375,8 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-gray-50 pb-16">
+      {/* The page's one H1; slide titles are H2s. */}
+      <h1 className="sr-only">Online shopping in Bangladesh</h1>
       {/* ─── Hero bento: carousel + promo tiles ──────────────────────── */}
       <section className="site-container px-4 pt-4 sm:pt-6">
         <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
@@ -411,13 +413,13 @@ export default function HomePage() {
                     >
                       <Sparkles className="h-3 w-3" strokeWidth={2.5} /> Limited Time Offer
                     </span>
-                    <h1
+                    <h2
                       className={`mb-3 text-3xl font-black leading-[1.05] tracking-tighter text-white sm:mb-4 sm:text-5xl lg:text-6xl transition-all duration-700 delay-300 ${
                         i === heroIndex ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
                       }`}
                     >
                       {slide.title}
-                    </h1>
+                    </h2>
                     <p
                       className={`mb-6 text-sm font-bold text-white/80 sm:mb-8 sm:text-lg transition-all duration-700 delay-[400ms] ${
                         i === heroIndex ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
@@ -709,7 +711,7 @@ export default function HomePage() {
 
 const TRUST_ITEMS: { title: string; caption: string; icon: LucideIcon; tone: BentoTone }[] = [
   { title: 'Free Delivery', caption: 'On orders over ৳2,000', icon: Truck, tone: 'brand' },
-  { title: 'Secure Payment', caption: 'bKash, Nagad, Cards', icon: Shield, tone: 'blue' },
+  { title: 'Cash on Delivery', caption: 'Pay when your order arrives', icon: Shield, tone: 'blue' },
   { title: 'Easy Returns', caption: '7-day return policy', icon: RotateCcw, tone: 'amber' },
   {
     title: 'Made in Bangladesh',

@@ -982,7 +982,7 @@ function CheckoutLoginForm() {
 export default function CheckoutPage() {
   const router = useRouter();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
-  const { cart, refreshCart } = useCart();
+  const { cart, refreshCart, isLoading: cartLoading } = useCart();
 
   const [currentStep, setCurrentStep] = useState<StepId>('address');
   const [completedSteps, setCompletedSteps] = useState<StepId[]>([]);
@@ -2116,8 +2116,19 @@ export default function CheckoutPage() {
     }
   };
 
+  // Until the cart has loaded, show a loader rather than an empty "0 items,
+  // ৳0" checkout.
+  if (authLoading || cartLoading) {
+    return (
+      <div className="site-container flex items-center justify-center px-4 py-24">
+        <h1 className="sr-only">Checkout</h1>
+        <Loader2 className="h-8 w-8 animate-spin text-primary" strokeWidth={2.5} />
+      </div>
+    );
+  }
+
   // Empty cart guard
-  if (!authLoading && itemCount === 0) {
+  if (itemCount === 0) {
     return (
       <div className="site-container px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
         <EmptyState
@@ -2125,7 +2136,7 @@ export default function CheckoutPage() {
           title="Your cart is empty"
           description="Add some items to your cart before checkout."
           action={
-            <a href="/products" className="btn btn-primary btn-lg">
+            <a href="/shop" className="btn btn-primary btn-lg">
               Continue Shopping
             </a>
           }
