@@ -10,7 +10,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
-import { AdminUserQueryDto, CreateAdminUserDto, UpdateAdminUserDto } from './dto/admin-user.dto';
+import {
+  AdminUserQueryDto,
+  CreateAdminUserDto,
+  ResetUserPasswordDto,
+  UpdateAdminUserDto,
+} from './dto/admin-user.dto';
 import { AdminUsersService, type UserActor } from './users.service';
 import { CurrentUser, AuthenticatedUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -51,6 +56,16 @@ export class AdminUsersController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return { data: await this.usersService.update(id, dto, actorOf(user)) };
+  }
+
+  /** PATCH /admin/users/:id/password: set a new password for the user. */
+  @Patch(':id/password')
+  async resetPassword(
+    @Param('id') id: string,
+    @Body() dto: ResetUserPasswordDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return { data: await this.usersService.resetPassword(id, dto.password, actorOf(user)) };
   }
 
   @Patch(':id/toggle-active')

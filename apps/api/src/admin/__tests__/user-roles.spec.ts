@@ -47,4 +47,23 @@ describe('admin user roles', () => {
     ).toThrow(ForbiddenException);
     expect(() => assertCanManageUser('ADMIN', { role: 'SUPER_ADMIN' })).not.toThrow();
   });
+
+  it('resets a password, signs the user out, and protects admin accounts', async () => {
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'u1', role: 'CUSTOMER', _count: {} }),
+        update: jest.fn().mockResolvedValue({}),
+      },
+    };
+    const service = new AdminUsersService(prisma as any);
+    await service.resetPassword('u1', 'NewPassw0rd', { role: 'ADMIN', staffPermissions: null });
+    const data = prisma.user.update.mock.calls[0][0].data;
+    expect(data.refreshToken).toBeNull();
+    expect(data.password).not.toBe('NewPassw0rd');
+
+    prisma.user.findUnique.mockResolvedValue({ id: 'u2', role: 'SUPER_ADMIN', _count: {} });
+    await expect(
+      service.resetPassword('u2', 'NewPassw0rd', { role: 'ADMIN', staffPermissions: null }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
 });
