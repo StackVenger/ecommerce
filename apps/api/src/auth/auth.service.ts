@@ -359,33 +359,36 @@ export class AuthService {
    * Verify a user's email address using the verification token.
    */
   /**
-   * Wrong verification codes per email. After MAX_VERIFY_FAILURES, codes for
-   * that email are refused for VERIFY_LOCK_MS. The code itself is kept, so
-   * nobody can cancel another person's code; guessing stays capped at a few
-   * hundred tries a day against a million possible codes. In memory: the
+   * Verification attempts per email. Each attempt is counted before the
+   * database lookup (so parallel guesses cannot slip past the limit); after
+   * MAX_VERIFY_FAILURES unsuccessful ones, codes for that email are refused
+   * for VERIFY_LOCK_MS. The code is kept, and requesting a new code clears
+   * the lock, so a stranger cannot keep the real owner out. In memory: the
    * API runs as one instance.
    */
-  private readonly verifyFailures = new Map<string, { count: number; lockedUntil: number }>();
+  private readonly verifyAttempts = new Map<string, { count: number; lockedUntil: number }>();
 
-  private assertNotLocked(email: string): void {
-    const entry = this.verifyFailures.get(email.toLowerCase());
-    if (entry && entry.lockedUntil > Date.now()) {
+  /** Count an attempt for this email, or refuse it while locked. */
+  private reserveVerifyAttempt(email: string): void {
+    const key = email.toLowerCase();
+    const now = Date.now();
+    const entry = this.verifyAttempts.get(key) ?? { count: 0, lockedUntil: 0 };
+    if (entry.lockedUntil > now) {
       throw new HttpException(
-        'Too many wrong codes. Please wait 15 minutes and try again.',
+        'Too many wrong codes. Request a new code, or wait 15 minutes and try again.',
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
+    entry.count = entry.lockedUntil !== 0 ? 1 : entry.count + 1; // a lapsed lock starts afresh
+    entry.lockedUntil = entry.count >= MAX_VERIFY_FAILURES ? now + VERIFY_LOCK_MS : 0;
+    if (entry.lockedUntil) {
+      this.logger.warn(`Verification locked for 15 minutes after ${entry.count} attempts: ${key}`);
+    }
+    this.verifyAttempts.set(key, entry);
   }
 
-  private recordFailedVerification(email: string): void {
-    const key = email.toLowerCase();
-    const count = (this.verifyFailures.get(key)?.count ?? 0) + 1;
-    if (count >= MAX_VERIFY_FAILURES) {
-      this.verifyFailures.set(key, { count: 0, lockedUntil: Date.now() + VERIFY_LOCK_MS });
-      this.logger.warn(`Verification locked for 15 minutes after ${count} wrong codes: ${key}`);
-    } else {
-      this.verifyFailures.set(key, { count, lockedUntil: 0 });
-    }
+  private clearVerifyAttempts(email: string): void {
+    this.verifyAttempts.delete(email.toLowerCase());
   }
 
   /** Attach guest orders placed with this (verified) email to the account. */
@@ -405,7 +408,7 @@ export class AuthService {
   async verifyEmail(dto: VerifyEmailDto) {
     const { token, email } = dto;
     if (email) {
-      this.assertNotLocked(email);
+      this.reserveVerifyAttempt(email);
     }
 
     // Find the user with this verification code, bound to their email when
@@ -424,15 +427,12 @@ export class AuthService {
     });
 
     if (!user) {
-      if (email) {
-        this.recordFailedVerification(email);
-      }
       throw new BadRequestException(
         'Invalid or expired verification token. Please request a new one.',
       );
     }
     if (email) {
-      this.verifyFailures.delete(email.toLowerCase());
+      this.clearVerifyAttempts(email);
     }
 
     if (user.emailVerified) {
@@ -504,6 +504,8 @@ export class AuthService {
         verifyTokenExp,
       },
     });
+    // A fresh code: the owner is not held up by earlier wrong guesses.
+    this.clearVerifyAttempts(user.email);
 
     this.logger.log(`Verification email resent to: ${user.email}`);
 
