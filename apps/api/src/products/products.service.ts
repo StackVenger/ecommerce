@@ -29,21 +29,80 @@ function isAdminActor(role?: string | null): boolean {
   return role === 'ADMIN' || role === 'SUPER_ADMIN';
 }
 
+/** Product fields a customer may see; everything else stays in the admin API. */
+const PUBLIC_PRODUCT_FIELDS = [
+  'id',
+  'name',
+  'nameBn',
+  'slug',
+  'description',
+  'descriptionBn',
+  'shortDescription',
+  'sku',
+  'price',
+  'compareAtPrice',
+  'quantity',
+  'status',
+  'tags',
+  'isFeatured',
+  'averageRating',
+  'totalReviews',
+  'metaTitle',
+  'metaDescription',
+  'createdAt',
+  'updatedAt',
+  'category',
+  'brand',
+  'images',
+  'inventory',
+  'variants',
+  'attributes',
+] as const;
+
+const PUBLIC_VARIANT_FIELDS = [
+  'id',
+  'name',
+  'sku',
+  'price',
+  'compareAtPrice',
+  'quantity',
+  'lowStockThreshold',
+  'isDefault',
+  'isActive',
+  'sortOrder',
+  'images',
+  'attributeValues',
+] as const;
+
+const MONEY_FIELDS = new Set(['price', 'compareAtPrice']);
+
+function pick(source: Record<string, unknown>, fields: readonly string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const field of fields) {
+    if (field in source) {
+      const value = source[field];
+      // Money goes out as a number everywhere (Prisma Decimals serialise
+      // as strings), so clients never do arithmetic on text.
+      out[field] =
+        MONEY_FIELDS.has(field) && value !== null && value !== undefined ? Number(value) : value;
+    }
+  }
+  return out;
+}
+
 /**
- * Remove internal pricing (cost price → margins) from a product and its
- * variants before it is sent to anyone but staff.
+ * The customer-facing shape of a product: an allowlist, so an internal
+ * column added later (cost price, view counts, dimensions…) never leaks
+ * by default. Admins get the full record.
  */
-export function withoutInternalPricing<T extends { costPrice?: unknown; variants?: unknown }>(
-  product: T,
-): T {
-  const { costPrice: _costPrice, ...rest } = product;
-  const variants = Array.isArray(product.variants)
-    ? product.variants.map((v: { costPrice?: unknown }) => {
-        const { costPrice: _variantCost, ...variant } = v;
-        return variant;
-      })
-    : product.variants;
-  return (variants === undefined ? rest : { ...rest, variants }) as T;
+export function toPublicProduct(product: object): Record<string, unknown> {
+  const out = pick(product as Record<string, unknown>, PUBLIC_PRODUCT_FIELDS);
+  if (Array.isArray(out.variants)) {
+    out.variants = out.variants.map((v) =>
+      pick(v as Record<string, unknown>, PUBLIC_VARIANT_FIELDS),
+    );
+  }
+  return out;
 }
 
 /**
@@ -466,7 +525,7 @@ export class ProductsService {
     const totalPages = Math.ceil(total / limit);
 
     return {
-      data: isAdminActor(actorRole) ? products : products.map(withoutInternalPricing),
+      data: isAdminActor(actorRole) ? products : products.map(toPublicProduct),
       meta: {
         total,
         page,
@@ -541,10 +600,10 @@ export class ProductsService {
       },
     });
     if (!alias?.product) {
-      throw new NotFoundException(`No product alias for slug "${oldSlug}"`);
+      throw new NotFoundException('Product not found');
     }
     if (alias.product.status === 'ARCHIVED') {
-      throw new NotFoundException(`Product for slug "${oldSlug}" is archived`);
+      throw new NotFoundException('Product not found');
     }
     return { id: alias.product.id, slug: alias.product.slug };
   }
@@ -622,7 +681,7 @@ export class ProductsService {
     });
 
     if (!product) {
-      throw new NotFoundException(`Product with slug "${slug}" not found`);
+      throw new NotFoundException('Product not found');
     }
 
     // Hide DRAFT/ARCHIVED products from the storefront — direct-link access
@@ -630,7 +689,7 @@ export class ProductsService {
     // Sold-out products keep their page (shown as out of stock) so links and
     // search results do not break; drafts and archived products stay hidden.
     if (!PUBLIC_PRODUCT_STATUSES.includes(product.status) && !isAdminActor(actorRole)) {
-      throw new NotFoundException(`Product with slug "${slug}" not found`);
+      throw new NotFoundException('Product not found');
     }
 
     const reviewStats = await this.prisma.review.aggregate({
@@ -660,7 +719,7 @@ export class ProductsService {
     }
 
     return {
-      ...(isAdminActor(actorRole) ? product : withoutInternalPricing(product)),
+      ...(isAdminActor(actorRole) ? product : toPublicProduct(product)),
       reviewSummary: {
         averageRating: reviewStats._avg.rating ?? 0,
         totalReviews: reviewStats._count.rating,

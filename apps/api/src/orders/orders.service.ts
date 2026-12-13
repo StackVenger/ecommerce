@@ -892,11 +892,11 @@ export class OrdersService {
     });
 
     if (!order) {
-      throw new NotFoundException(`Order ${cleaned} not found`);
+      throw new NotFoundException('Order not found');
     }
 
     if (userId && order.userId !== userId) {
-      throw new NotFoundException(`Order ${cleaned} not found`);
+      throw new NotFoundException('Order not found');
     }
 
     // Orders have no payment column; surface the latest payment's method and

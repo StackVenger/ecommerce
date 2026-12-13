@@ -231,7 +231,7 @@ export class CategoriesService {
     });
 
     if (!category) {
-      throw new NotFoundException(`Category with slug "${slug}" not found`);
+      throw new NotFoundException('Category not found');
     }
 
     return {
