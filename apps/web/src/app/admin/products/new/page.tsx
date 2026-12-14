@@ -2,7 +2,7 @@
 
 import { Save, ArrowLeft, Info, DollarSign, ImageIcon, Layers, Tag } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { CategorizationForm } from '@/components/admin/products/categorization-form';
@@ -14,7 +14,8 @@ import { RichTextEditor } from '@/components/admin/ui/rich-text-editor';
 import { toastProductErrors } from '@/lib/admin/product-form';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
-import { productSlug, skuBaseFromName } from '@/lib/product-slug';
+import { normalizeSku, rebaseVariantSkus, skuBaseFromName, skuInput } from '@/lib/product-sku';
+import { productSlug } from '@/lib/product-slug';
 import { cn } from '@/lib/utils';
 
 // ──────────────────────────────────────────────────────────
@@ -93,6 +94,8 @@ const tabs: Tab[] = [
 export default function AdminProductCreatePage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<TabId>('basic');
+  // True once the admin types their own SKU (it then stops following the name).
+  const skuTouchedRef = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -130,6 +133,17 @@ export default function AdminProductCreatePage() {
       // The URL slug always follows the name and cannot be edited.
       if (field === 'name' && typeof value === 'string') {
         next.slug = productSlug(value);
+        // The SKU follows the name too, until the admin types their own.
+        if (!skuTouchedRef.current) {
+          next.sku = skuBaseFromName(value);
+        }
+      }
+      // Variant SKUs start with the product SKU: keep them in step.
+      if (field === 'sku' && typeof value === 'string') {
+        next.sku = skuInput(value);
+      }
+      if (next.sku !== prev.sku) {
+        next.variants = rebaseVariantSkus(prev.variants, prev.sku, next.sku);
       }
 
       return next;
@@ -212,11 +226,8 @@ export default function AdminProductCreatePage() {
         metaTitle: formData.metaTitle.trim() || undefined,
         metaDescription: formData.metaDescription.trim() || undefined,
         status: publish ? 'ACTIVE' : 'DRAFT',
-        // With variants, each variant has its own SKU and this one is generated.
-        sku:
-          formData.variants.length === 0
-            ? formData.sku.trim().toUpperCase() || undefined
-            : undefined,
+        // The product SKU (with variants, the base their SKUs start with).
+        sku: normalizeSku(formData.sku) || undefined,
       };
 
       const { data } = await apiClient.post('/products', payload);
@@ -439,43 +450,41 @@ export default function AdminProductCreatePage() {
               />
             </div>
 
-            {/* SKU: one per product, or one per variant when it has variants */}
-            {formData.variants.length > 0 ? (
-              <div>
-                <span className="field-label">SKU</span>
-                <p className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
-                  This product has variants, so each variant has its own SKU.{' '}
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('variants')}
-                    className="font-semibold text-primary underline-offset-2 hover:underline"
-                  >
-                    Set them in the Variants tab
-                  </button>
-                </p>
-              </div>
-            ) : (
-              <div className="sm:max-w-xs">
-                <label htmlFor="sku" className="field-label">
-                  SKU
-                </label>
-                <input
-                  id="sku"
-                  type="text"
-                  value={formData.sku}
-                  onChange={(e) => updateField('sku', e.target.value)}
-                  onBlur={(e) => updateField('sku', e.target.value.toUpperCase())}
-                  placeholder="Leave empty to generate one"
-                  className={cn(
-                    'field-input w-full uppercase',
-                    errors.sku
-                      ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                      : 'border-gray-300 focus:border-brand-500 focus:ring-brand-500',
-                  )}
-                />
-                {errors.sku && <p className="field-error">{errors.sku}</p>}
-              </div>
-            )}
+            {/* SKU: the product's SKU, or the base every variant SKU starts with */}
+            <div className="sm:max-w-md">
+              <label htmlFor="sku" className="field-label">
+                {formData.variants.length > 0 ? 'Base SKU' : 'SKU'}
+              </label>
+              <input
+                id="sku"
+                type="text"
+                value={formData.sku}
+                onChange={(e) => {
+                  skuTouchedRef.current = e.target.value.trim() !== '';
+                  updateField('sku', e.target.value);
+                }}
+                onBlur={(e) => updateField('sku', normalizeSku(e.target.value))}
+                placeholder="e.g., APPLE"
+                className={cn(
+                  'field-input w-full uppercase',
+                  errors.sku
+                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                    : 'border-gray-300 focus:border-brand-500 focus:ring-brand-500',
+                )}
+              />
+              {errors.sku && <p className="field-error">{errors.sku}</p>}
+              <p className="field-hint mt-1.5">
+                {formData.variants.length > 0 ? (
+                  <>
+                    Every variant SKU starts with it, e.g.{' '}
+                    <span className="font-mono">{normalizeSku(formData.sku) || 'APPLE'}-BLACK</span>
+                    . Change it and the variant SKUs follow.
+                  </>
+                ) : (
+                  'Filled in from the product name; change it if you like.'
+                )}
+              </p>
+            </div>
           </div>
         </div>
       )}
@@ -507,7 +516,7 @@ export default function AdminProductCreatePage() {
           onOptionsChange={(options) => updateField('options', options)}
           onVariantsChange={(variants) => updateField('variants', variants)}
           basePrice={formData.price}
-          baseSku={skuBaseFromName(formData.name) || formData.sku}
+          baseSku={normalizeSku(formData.sku)}
           productImages={formData.images}
         />
       )}

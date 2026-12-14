@@ -9,6 +9,7 @@ import {
 import { Prisma } from '@prisma/client';
 
 import { customerListingOrder, customerListingWhere } from './customer-listing';
+import { skuBaseFromName, variantSku } from './product-sku';
 import { productSlug } from './product-slug';
 import { stockUpdateFor } from './stock';
 import { PrismaService } from '../prisma/prisma.service';
@@ -180,33 +181,14 @@ export class ProductsService {
     }
   }
 
+  /** A product SKU from its name: "Apple Watch S10" → "APPLE-WATCH-S10". */
   generateSku(name: string): string {
-    const prefix = name
-      .toUpperCase()
-      .replace(/[^A-Z0-9]/g, '')
-      .substring(0, 6);
-
-    const uniquePart = Date.now().toString(36).toUpperCase().slice(-4);
-    const random = Math.random().toString(36).substring(2, 5).toUpperCase();
-
-    return `${prefix}-${uniquePart}${random}`;
+    return skuBaseFromName(name) || 'PRODUCT';
   }
 
-  generateVariantSku(productSlug: string, attributeValues: string[]): string {
-    const base = productSlug.toUpperCase().replace(/-/g, '').substring(0, 6);
-
-    const attrPart = attributeValues
-      .map((v) =>
-        v
-          .toUpperCase()
-          .replace(/[^A-Z0-9]/g, '')
-          .substring(0, 3),
-      )
-      .join('-');
-
-    const random = Math.random().toString(36).substring(2, 5).toUpperCase();
-
-    return attrPart ? `${base}-${attrPart}-${random}` : `${base}-VAR-${random}`;
+  /** A variant SKU: the product's (base) SKU, then its option values. */
+  generateVariantSku(productSku: string, attributeValues: string[]): string {
+    return variantSku(productSku, attributeValues.length > 0 ? attributeValues : ['VAR']);
   }
 
   /** Throws a 409 naming the product that already has this SKU. */
@@ -222,6 +204,7 @@ export class ProductsService {
 
   private async ensureUniqueSku(sku: string): Promise<string> {
     let currentSku = sku;
+    let counter = 1;
 
     // eslint-disable-next-line no-constant-condition -- loop exits via return once a unique sku is found
     while (true) {
@@ -234,13 +217,14 @@ export class ProductsService {
         return currentSku;
       }
 
-      const random = Math.random().toString(36).substring(2, 5).toUpperCase();
-      currentSku = `${sku.split('-')[0]}-${random}${Date.now().toString(36).toUpperCase().slice(-3)}`;
+      counter++;
+      currentSku = `${sku}-${counter}`;
     }
   }
 
   private async ensureUniqueVariantSku(sku: string): Promise<string> {
     let currentSku = sku;
+    let counter = 1;
 
     // eslint-disable-next-line no-constant-condition -- loop exits via return once a unique sku is found
     while (true) {
@@ -253,8 +237,8 @@ export class ProductsService {
         return currentSku;
       }
 
-      const random = Math.random().toString(36).substring(2, 5).toUpperCase();
-      currentSku = `${sku.split('-')[0]}-${random}${Date.now().toString(36).toUpperCase().slice(-3)}`;
+      counter++;
+      currentSku = `${sku}-${counter}`;
     }
   }
 
@@ -1144,7 +1128,7 @@ export class ProductsService {
 
     const product = await this.prisma.product.findUnique({
       where: { id: productId },
-      select: { id: true, slug: true },
+      select: { id: true, sku: true },
     });
 
     if (!product) {
@@ -1152,7 +1136,7 @@ export class ProductsService {
     }
 
     const attrValues = dto.attributeValues?.map((av) => av.value) ?? [];
-    const rawSku = this.generateVariantSku(product.slug, attrValues);
+    const rawSku = this.generateVariantSku(product.sku, attrValues);
     const sku = await this.ensureUniqueVariantSku(rawSku);
 
     const lastVariant = await this.prisma.productVariant.findFirst({
@@ -1333,7 +1317,7 @@ export class ProductsService {
 
     const product = await this.prisma.product.findUnique({
       where: { id: productId },
-      select: { id: true, slug: true, price: true },
+      select: { id: true, sku: true, price: true },
     });
     if (!product) {
       throw new NotFoundException(`Product with ID "${productId}" not found`);
@@ -1372,7 +1356,7 @@ export class ProductsService {
         if (v.sku?.trim()) {
           return v.sku.trim().toUpperCase();
         }
-        const raw = this.generateVariantSku(product.slug, Object.values(v.options));
+        const raw = this.generateVariantSku(product.sku, Object.values(v.options));
         return this.ensureUniqueVariantSku(raw);
       }),
     );
