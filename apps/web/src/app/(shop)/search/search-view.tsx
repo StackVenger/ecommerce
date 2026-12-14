@@ -220,7 +220,7 @@ export default function SearchView({
               </h1>
               {pagination && (
                 <p className="mt-0.5 text-sm font-bold text-gray-500">
-                  {pagination.total} product{pagination.total !== 1 ? 's' : ''} found
+                  {`${pagination.total} product${pagination.total !== 1 ? 's' : ''} found`}
                 </p>
               )}
             </div>

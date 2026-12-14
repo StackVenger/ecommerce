@@ -262,7 +262,8 @@ export function Footer({
         <div className="relative z-10 mt-10 border-t border-white/10 pt-6">
           <div className="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
             <p className="text-xs font-bold text-white/40">
-              &copy; {new Date().getFullYear()} {siteName}. All rights reserved.
+              {/* One text run: separate whitespace nodes were dropped by text extractors. */}
+              {`© ${new Date().getFullYear()} ${siteName}. All rights reserved.`}
             </p>
             {paymentsText && (
               <span className="rounded-xl bg-white/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-white/60">

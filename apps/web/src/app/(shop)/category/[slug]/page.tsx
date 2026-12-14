@@ -174,7 +174,7 @@ export default function CategoryPage() {
             className="mt-1 text-sm font-medium text-gray-500"
           />
         )}
-        {pagination && <p className="page-subtitle mt-1">{pagination.total} products</p>}
+        {pagination && <p className="page-subtitle mt-1">{`${pagination.total} products`}</p>}
       </div>
 
       <div className="flex flex-col gap-6 lg:flex-row">

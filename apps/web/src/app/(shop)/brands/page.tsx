@@ -44,28 +44,33 @@ export default async function BrandsPage() {
                 href={`/products?brand=${encodeURIComponent(brand.slug)}`}
                 className="bento-card bento-card-hover group flex h-full flex-col items-center justify-center gap-3 p-5 text-center"
               >
-                <div className="flex h-16 w-full items-center justify-center">
-                  {brand.logo ? (
-                    <img
-                      src={brand.logo}
-                      alt={`${brand.name} logo`}
-                      width={120}
-                      height={64}
-                      loading="lazy"
-                      className="max-h-16 max-w-[120px] object-contain"
-                    />
-                  ) : (
-                    <span className="text-2xl font-black text-gray-300">
-                      {brand.name.charAt(0)}
+                {brand.logo ? (
+                  <>
+                    <div className="flex h-16 w-full items-center justify-center">
+                      <img
+                        src={brand.logo}
+                        alt={`${brand.name} logo`}
+                        width={120}
+                        height={64}
+                        loading="lazy"
+                        className="max-h-16 max-w-[120px] object-contain"
+                      />
+                    </div>
+                    <p className="font-black text-gray-900 group-hover:text-primary">
+                      {brand.name}
+                    </p>
+                  </>
+                ) : (
+                  // No logo: the brand name as a clean wordmark, not a lone letter.
+                  <div className="flex h-16 w-full items-center justify-center rounded-2xl bg-gray-50 px-2 transition-colors group-hover:bg-brand-50/60">
+                    <span className="line-clamp-2 text-[15px] font-black uppercase leading-tight tracking-[0.12em] text-gray-900 group-hover:text-primary">
+                      {brand.name}
                     </span>
-                  )}
-                </div>
-                <div>
-                  <p className="font-black text-gray-900 group-hover:text-primary">{brand.name}</p>
-                  <p className="text-[13px] tabular-nums text-gray-500">
-                    {brand.productCount} product{brand.productCount === 1 ? '' : 's'}
-                  </p>
-                </div>
+                  </div>
+                )}
+                <p className="text-[13px] tabular-nums text-gray-500">
+                  {`${brand.productCount} ${brand.productCount === 1 ? 'product' : 'products'}`}
+                </p>
               </Link>
             </li>
           ))}

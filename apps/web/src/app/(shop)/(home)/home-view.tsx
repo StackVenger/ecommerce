@@ -673,7 +673,7 @@ export default function HomeView({ initial }: { initial: HomeInitial }) {
                     {cat.name}
                   </h3>
                   {productCount > 0 && (
-                    <span className="eyebrow mt-1">{productCount} products</span>
+                    <span className="eyebrow mt-1">{`${productCount} ${productCount === 1 ? 'product' : 'products'}`}</span>
                   )}
                 </Link>
               );

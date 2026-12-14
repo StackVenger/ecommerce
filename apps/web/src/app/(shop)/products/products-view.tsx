@@ -629,9 +629,7 @@ export default function ProductsView({ initial }: { initial: ProductsInitial }) 
           description={
             pagination ? (
               <>
-                Showing {Math.min((pagination.page - 1) * pagination.limit + 1, pagination.total)}–
-                {Math.min(pagination.page * pagination.limit, pagination.total)} of{' '}
-                {pagination.total} products
+                {`Showing ${Math.min((pagination.page - 1) * pagination.limit + 1, pagination.total)}–${Math.min(pagination.page * pagination.limit, pagination.total)} of ${pagination.total} products`}
               </>
             ) : undefined
           }

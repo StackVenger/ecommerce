@@ -319,7 +319,7 @@ export default function CategoryView({ initial }: { initial: CategoryInitialData
               )}
               {pagination && (
                 <p className="mt-2 text-[10px] font-black uppercase tracking-widest text-white/50 lg:hidden">
-                  {pagination.total} product{pagination.total !== 1 ? 's' : ''} found
+                  {`${pagination.total} product${pagination.total !== 1 ? 's' : ''} found`}
                 </p>
               )}
               {category?.description && (

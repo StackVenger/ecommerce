@@ -97,13 +97,12 @@ export default async function CategoriesPage() {
                 Browse Categories
               </h1>
               <p className="mt-4 max-w-xl text-sm font-bold text-white/60 sm:text-base">
-                Explore our wide range of products across{' '}
-                <span className="text-white">{categories.length} categories</span>
+                {'Explore our wide range of products across '}
+                <span className="text-white">{`${categories.length} categories`}</span>
                 {totalProducts > 0 && (
                   <>
-                    {' '}
-                    with <span className="text-white">{totalProducts.toLocaleString()}</span>{' '}
-                    products
+                    {' with '}
+                    <span className="text-white">{`${totalProducts.toLocaleString()} products`}</span>
                   </>
                 )}
               </p>
@@ -194,7 +193,7 @@ export default async function CategoriesPage() {
                       {totalCount > 0 && (
                         <span className="mb-3 inline-flex w-fit items-center gap-1 rounded-xl bg-white/15 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-white backdrop-blur-md">
                           <Sparkles className="h-3 w-3" strokeWidth={2.5} />
-                          {totalCount} products
+                          {`${totalCount} ${totalCount === 1 ? 'product' : 'products'}`}
                         </span>
                       )}
 
