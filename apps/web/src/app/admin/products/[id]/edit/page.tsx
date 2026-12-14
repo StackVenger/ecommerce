@@ -26,7 +26,8 @@ import { RichTextEditor } from '@/components/admin/ui/rich-text-editor';
 import { toastProductErrors } from '@/lib/admin/product-form';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
-import { productSlug, skuBaseFromName } from '@/lib/product-slug';
+import { normalizeSku, rebaseVariantSkus, skuInput } from '@/lib/product-sku';
+import { productSlug } from '@/lib/product-slug';
 import { cn } from '@/lib/utils';
 
 // ──────────────────────────────────────────────────────────
@@ -473,6 +474,11 @@ export default function AdminProductEditPage() {
       const next = { ...prev, [field]: value };
       // The URL slug follows the name and cannot be edited: renaming shows
       // the new URL, going back to the saved name shows the saved one.
+      // Variant SKUs start with the product SKU: keep them in step.
+      if (field === 'sku' && typeof value === 'string') {
+        next.sku = skuInput(value);
+        next.variants = rebaseVariantSkus(prev.variants, prev.sku, next.sku);
+      }
       if (field === 'name' && typeof value === 'string') {
         const saved = savedSlugRef.current;
         next.slug = value.trim() === saved.name ? saved.slug : productSlug(value) || saved.slug;
@@ -533,11 +539,8 @@ export default function AdminProductEditPage() {
         name: formData.name.trim(),
         description: formData.description.trim(),
         descriptionBn: formData.descriptionBn.trim() || undefined,
-        // With variants, each variant has its own SKU; the product's is left as is.
-        sku:
-          formData.variants.length === 0
-            ? formData.sku.trim().toUpperCase() || undefined
-            : undefined,
+        // The product SKU (with variants, the base their SKUs start with).
+        sku: normalizeSku(formData.sku) || undefined,
         price: formData.price,
         compareAtPrice: formData.compareAtPrice ?? undefined,
         costPrice: formData.costPrice ?? undefined,
@@ -946,36 +949,37 @@ export default function AdminProductEditPage() {
               />
             </div>
 
-            {/* SKU: one per product, or one per variant when it has variants */}
-            {formData.variants.length > 0 ? (
-              <div>
-                <span className="field-label">SKU</span>
-                <p className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
-                  This product has variants, so each variant has its own SKU.{' '}
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('variants')}
-                    className="font-semibold text-primary underline-offset-2 hover:underline"
-                  >
-                    Set them in the Variants tab
-                  </button>
-                </p>
-              </div>
-            ) : (
-              <div className="sm:max-w-xs">
-                <label htmlFor="edit-sku" className="field-label">
-                  SKU
-                </label>
-                <input
-                  id="edit-sku"
-                  type="text"
-                  value={formData.sku}
-                  onChange={(e) => updateField('sku', e.target.value)}
-                  onBlur={(e) => updateField('sku', e.target.value.toUpperCase())}
-                  className="field-input w-full uppercase"
-                />
-              </div>
-            )}
+            {/* SKU: the product's SKU, or the base every variant SKU starts with */}
+            <div className="sm:max-w-md">
+              <label htmlFor="edit-sku" className="field-label">
+                {formData.variants.length > 0 ? 'Base SKU' : 'SKU'}
+              </label>
+              <input
+                id="edit-sku"
+                type="text"
+                value={formData.sku}
+                onChange={(e) => updateField('sku', e.target.value)}
+                onBlur={(e) => updateField('sku', normalizeSku(e.target.value))}
+                className={cn(
+                  'field-input w-full uppercase',
+                  errors.sku
+                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                    : 'border-gray-300 focus:border-brand-500 focus:ring-brand-500',
+                )}
+              />
+              {errors.sku && <p className="field-error">{errors.sku}</p>}
+              <p className="field-hint mt-1.5">
+                {formData.variants.length > 0 ? (
+                  <>
+                    Every variant SKU starts with it, e.g.{' '}
+                    <span className="font-mono">{normalizeSku(formData.sku) || 'APPLE'}-BLACK</span>
+                    . Change it and the variant SKUs follow.
+                  </>
+                ) : (
+                  'The code for this product in orders and stock lists.'
+                )}
+              </p>
+            </div>
           </div>
         </div>
       )}
@@ -1009,7 +1013,7 @@ export default function AdminProductEditPage() {
             onOptionsChange={(options) => updateField('options', options)}
             onVariantsChange={(variants) => updateField('variants', variants)}
             basePrice={formData.price}
-            baseSku={skuBaseFromName(formData.name) || formData.sku}
+            baseSku={normalizeSku(formData.sku)}
             productImages={formData.images}
           />
         </>

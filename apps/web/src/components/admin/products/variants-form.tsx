@@ -26,6 +26,7 @@ import {
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
 import { AmountInput, CountInput } from '@/components/admin/ui/number-input';
 import { apiClient } from '@/lib/api/client';
+import { normalizeSku, skuInput, variantSku } from '@/lib/product-sku';
 import { cn } from '@/lib/utils';
 
 // ──────────────────────────────────────────────────────────
@@ -130,7 +131,9 @@ function generateVariantMatrix(
       costPrice: null,
       stock: 0,
       lowStockThreshold: 10,
-      sku: `${baseSku}-${Object.values(optionValues).join('-').toUpperCase().replace(/\s+/g, '')}`,
+      // Base SKU + option values (APPLE-BLACK); empty without a base, the
+      // server then makes one.
+      sku: baseSku ? variantSku(baseSku, Object.values(optionValues)) : '',
       isActive: true,
       isDefault: false,
       imageUrls: [],
@@ -1014,12 +1017,56 @@ export function VariantsForm({
                         />
                       </td>
                       <td className="px-4 py-2">
-                        <input
-                          type="text"
-                          value={variant.sku}
-                          onChange={(e) => updateVariant(index, 'sku', e.target.value)}
-                          className="field-input w-36 py-2.5"
-                        />
+                        {baseSku && variant.sku.startsWith(`${baseSku}-`) ? (
+                          // The base SKU is fixed here (change it in Basic
+                          // Info); only the part after it is typed.
+                          <div className="field-input flex w-52 items-center gap-0 py-0 pr-1 focus-within:border-brand-500">
+                            <span className="shrink-0 font-mono text-xs text-gray-400">
+                              {baseSku}-
+                            </span>
+                            <input
+                              type="text"
+                              aria-label={`SKU ending for variant ${index + 1}`}
+                              value={variant.sku.slice(baseSku.length + 1)}
+                              onChange={(e) =>
+                                updateVariant(
+                                  index,
+                                  'sku',
+                                  `${baseSku}-${skuInput(e.target.value)}`,
+                                )
+                              }
+                              onBlur={() =>
+                                updateVariant(
+                                  index,
+                                  'sku',
+                                  normalizeSku(variant.sku.slice(baseSku.length + 1))
+                                    ? `${baseSku}-${normalizeSku(variant.sku.slice(baseSku.length + 1))}`
+                                    : variantSku(baseSku, Object.values(variant.options)),
+                                )
+                              }
+                              className="min-w-0 flex-1 bg-transparent py-2.5 font-mono text-xs uppercase outline-none"
+                            />
+                          </div>
+                        ) : (
+                          <input
+                            type="text"
+                            aria-label={`SKU for variant ${index + 1}`}
+                            value={variant.sku}
+                            onChange={(e) => updateVariant(index, 'sku', skuInput(e.target.value))}
+                            onBlur={() =>
+                              updateVariant(
+                                index,
+                                'sku',
+                                normalizeSku(variant.sku) ||
+                                  (baseSku
+                                    ? variantSku(baseSku, Object.values(variant.options))
+                                    : ''),
+                              )
+                            }
+                            placeholder={baseSku ? `${baseSku}-…` : 'Generated on save'}
+                            className="field-input w-52 py-2.5 font-mono text-xs uppercase"
+                          />
+                        )}
                       </td>
                       <td className="px-4 py-2 text-center">
                         <input
