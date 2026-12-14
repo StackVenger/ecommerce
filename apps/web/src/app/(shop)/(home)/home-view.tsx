@@ -242,18 +242,64 @@ const CATEGORY_ICONS: Record<string, string> = {
 // Component
 // ────────────────────────────────────────────────────────────────────────────
 
-export default function HomePage() {
-  const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
-  const [newArrivals, setNewArrivals] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [heroSlides, setHeroSlides] = useState<HeroSlide[]>(DEFAULT_HERO_SLIDES);
-  const [sidebarBanners, setSidebarBanners] = useState<PromoBanner[]>([]);
+/** Sidebar promo cards from banner rows (rows without an image or title are skipped). */
+function bannersToPromos(payload: unknown): PromoBanner[] {
+  if (!Array.isArray(payload)) {
+    return [];
+  }
+  return payload
+    .filter((b: { image?: string; title?: string }) => b?.image && b?.title)
+    .map((b) => ({
+      id: b.id,
+      title: b.title,
+      subtitle: b.subtitle ?? null,
+      image: b.image,
+      link: b.link ?? null,
+    }));
+}
+
+/**
+ * What the server page loaded (raw API items). null = it couldn't be
+ * loaded on the server; the browser then loads everything itself.
+ */
+export interface HomeInitial {
+  featured: unknown[] | null;
+  newArrivals: unknown[] | null;
+  categories: unknown[] | null;
+  heroBanners: unknown[] | null;
+  sidebarBanners: unknown[] | null;
+}
+
+export default function HomeView({ initial }: { initial: HomeInitial }) {
+  // The product rows, categories and banners come with the page from the
+  // server, so it arrives filled in (no skeletons, no default-slide flash).
+  const fromServer =
+    initial.featured !== null && initial.newArrivals !== null && initial.categories !== null;
+  const [featuredProducts, setFeaturedProducts] = useState<Product[]>(() =>
+    (initial.featured ?? []).map(normalizeProduct),
+  );
+  const [newArrivals, setNewArrivals] = useState<Product[]>(() =>
+    (initial.newArrivals ?? []).map(normalizeProduct),
+  );
+  const [categories, setCategories] = useState<Category[]>(
+    () => (initial.categories ?? []) as Category[],
+  );
+  const [heroSlides, setHeroSlides] = useState<HeroSlide[]>(() => {
+    const fromAdmin = bannersToHeroSlides(initial.heroBanners ?? []);
+    return fromAdmin.length > 0 ? fromAdmin : DEFAULT_HERO_SLIDES;
+  });
+  const [sidebarBanners, setSidebarBanners] = useState<PromoBanner[]>(() =>
+    bannersToPromos(initial.sidebarBanners),
+  );
   const [heroIndex, setHeroIndex] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!fromServer);
   const { cart, addItem } = useCart();
   const { wishlist, toggleWishlist } = useWishlist();
 
   useEffect(() => {
+    if (fromServer) {
+      return; // already rendered from the server's data
+    }
     async function fetchData() {
       try {
         const [featuredRes, newRes, catRes, heroRes, sidebarRes] = await Promise.all([
@@ -290,19 +336,7 @@ export default function HomePage() {
 
         if (sidebarRes) {
           const payload = sidebarRes.data?.data ?? sidebarRes.data?.banners ?? sidebarRes.data;
-          if (Array.isArray(payload)) {
-            setSidebarBanners(
-              payload
-                .filter((b: { image?: string; title?: string }) => b?.image && b?.title)
-                .map((b) => ({
-                  id: b.id,
-                  title: b.title,
-                  subtitle: b.subtitle ?? null,
-                  image: b.image,
-                  link: b.link ?? null,
-                })),
-            );
-          }
+          setSidebarBanners(bannersToPromos(payload));
         }
       } catch (err) {
         console.error('Failed to fetch homepage data:', err);
@@ -310,7 +344,8 @@ export default function HomePage() {
         setLoading(false);
       }
     }
-    fetchData();
+    void fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Auto-rotate hero — depends on `heroSlides` so swapping the source
