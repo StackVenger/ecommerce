@@ -652,7 +652,7 @@ export function HomePage({
                     </h3>
                     {productCount > 0 && (
                       <span className="mt-1 block text-xs text-gray-500">
-                        {productCount} products
+                        {`${productCount} ${productCount === 1 ? 'product' : 'products'}`}
                       </span>
                     )}
                   </span>

@@ -164,7 +164,9 @@ export default function CategoryPage() {
           {category?.description && (
             <RichText html={category.description} className="mt-3 text-sm text-gray-600" />
           )}
-          {pagination && <p className="mt-2 text-sm text-gray-500">{pagination.total} products</p>}
+          {pagination && (
+            <p className="mt-2 text-sm text-gray-500">{`${pagination.total} products`}</p>
+          )}
         </div>
 
         <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">

@@ -217,9 +217,7 @@ export default function SearchView({
         <div className="mb-7 flex flex-col gap-3 border border-gray-200 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-3">
           <p className="text-[13px] text-gray-500">
             {pagination && (
-              <>
-                {pagination.total} product{pagination.total !== 1 ? 's' : ''} found
-              </>
+              <>{`${pagination.total} product${pagination.total !== 1 ? 's' : ''} found`}</>
             )}
           </p>
           <div className="flex items-center gap-2">

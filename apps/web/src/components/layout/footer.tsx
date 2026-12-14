@@ -234,7 +234,9 @@ export function Footer({
         {/* Bottom bar */}
         <div className="flex flex-col items-center justify-between gap-4 border-t border-gray-200 py-5 text-center sm:flex-row sm:text-left">
           <p className="text-[13px] font-light text-gray-500">
-            Copyright &copy; {new Date().getFullYear()}{' '}
+            {/* One text run per phrase: separate whitespace nodes were dropped by
+                text extractors ("©2026Veyborn"). */}
+            {`Copyright © ${new Date().getFullYear()} `}
             <span className="font-medium text-gray-900">{siteName}</span>. All Rights Reserved.
           </p>
           {methods.length > 0 && (

@@ -63,16 +63,14 @@ export default async function CategoriesPage() {
           title="Browse Categories"
           caption={
             <>
-              Explore our wide range of products across{' '}
-              <span className="font-medium text-gray-900">{categories.length} categories</span>
+              {'Explore our wide range of products across '}
+              <span className="font-medium text-gray-900">{`${categories.length} categories`}</span>
               {totalProducts > 0 && (
                 <>
-                  {' '}
-                  with{' '}
+                  {' with '}
                   <span className="font-medium text-gray-900">
-                    {totalProducts.toLocaleString()}
-                  </span>{' '}
-                  products
+                    {`${totalProducts.toLocaleString()} products`}
+                  </span>
                 </>
               )}
             </>
@@ -131,7 +129,7 @@ export default async function CategoriesPage() {
                       </div>
                       {totalCount > 0 && (
                         <span className="shrink-0 pt-1 text-[13px] tabular-nums text-gray-500">
-                          {totalCount} products
+                          {`${totalCount} ${totalCount === 1 ? 'product' : 'products'}`}
                         </span>
                       )}
                     </div>

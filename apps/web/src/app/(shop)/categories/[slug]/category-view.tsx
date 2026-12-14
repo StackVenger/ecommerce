@@ -443,7 +443,7 @@ export default function CategoryView({ initial }: { initial: CategoryInitialData
 
             {pagination && (
               <p className="-mt-4 mb-5 text-[13px] text-gray-500 sm:hidden">
-                {pagination.total} product{pagination.total !== 1 ? 's' : ''} found
+                {`${pagination.total} product${pagination.total !== 1 ? 's' : ''} found`}
               </p>
             )}
 
