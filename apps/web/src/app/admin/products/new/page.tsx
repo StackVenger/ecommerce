@@ -14,7 +14,7 @@ import { RichTextEditor } from '@/components/admin/ui/rich-text-editor';
 import { toastProductErrors } from '@/lib/admin/product-form';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
-import { productSlug } from '@/lib/product-slug';
+import { productSlug, skuBaseFromName } from '@/lib/product-slug';
 import { cn } from '@/lib/utils';
 
 // ──────────────────────────────────────────────────────────
@@ -212,6 +212,11 @@ export default function AdminProductCreatePage() {
         metaTitle: formData.metaTitle.trim() || undefined,
         metaDescription: formData.metaDescription.trim() || undefined,
         status: publish ? 'ACTIVE' : 'DRAFT',
+        // With variants, each variant has its own SKU and this one is generated.
+        sku:
+          formData.variants.length === 0
+            ? formData.sku.trim().toUpperCase() || undefined
+            : undefined,
       };
 
       const { data } = await apiClient.post('/products', payload);
@@ -270,7 +275,9 @@ export default function AdminProductCreatePage() {
           })
           .catch((err) => {
             console.error('Failed to sync variants:', err);
-            toast.error('Product saved, but variant sync failed — open Edit to retry');
+            toast.error(
+              `Product saved, but its variants were not: ${getApiErrorMessage(err, 'please retry')}. Open Edit to fix and save again.`,
+            );
           });
       }
 
@@ -432,27 +439,43 @@ export default function AdminProductCreatePage() {
               />
             </div>
 
-            {/* SKU */}
-            <div className="sm:max-w-xs">
-              <label htmlFor="sku" className="field-label">
-                SKU <span className="text-red-500">*</span>
-              </label>
-              <input
-                id="sku"
-                type="text"
-                value={formData.sku}
-                onChange={(e) => updateField('sku', e.target.value)}
-                onBlur={(e) => updateField('sku', e.target.value.toUpperCase())}
-                placeholder="e.g., RICE-BAS-001"
-                className={cn(
-                  'field-input w-full uppercase',
-                  errors.sku
-                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                    : 'border-gray-300 focus:border-brand-500 focus:ring-brand-500',
-                )}
-              />
-              {errors.sku && <p className="field-error">{errors.sku}</p>}
-            </div>
+            {/* SKU: one per product, or one per variant when it has variants */}
+            {formData.variants.length > 0 ? (
+              <div>
+                <span className="field-label">SKU</span>
+                <p className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
+                  This product has variants, so each variant has its own SKU.{' '}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('variants')}
+                    className="font-semibold text-primary underline-offset-2 hover:underline"
+                  >
+                    Set them in the Variants tab
+                  </button>
+                </p>
+              </div>
+            ) : (
+              <div className="sm:max-w-xs">
+                <label htmlFor="sku" className="field-label">
+                  SKU
+                </label>
+                <input
+                  id="sku"
+                  type="text"
+                  value={formData.sku}
+                  onChange={(e) => updateField('sku', e.target.value)}
+                  onBlur={(e) => updateField('sku', e.target.value.toUpperCase())}
+                  placeholder="Leave empty to generate one"
+                  className={cn(
+                    'field-input w-full uppercase',
+                    errors.sku
+                      ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                      : 'border-gray-300 focus:border-brand-500 focus:ring-brand-500',
+                  )}
+                />
+                {errors.sku && <p className="field-error">{errors.sku}</p>}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -484,7 +507,7 @@ export default function AdminProductCreatePage() {
           onOptionsChange={(options) => updateField('options', options)}
           onVariantsChange={(variants) => updateField('variants', variants)}
           basePrice={formData.price}
-          baseSku={formData.sku}
+          baseSku={skuBaseFromName(formData.name) || formData.sku}
           productImages={formData.images}
         />
       )}

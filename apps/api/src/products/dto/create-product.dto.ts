@@ -10,6 +10,7 @@ import {
   Min,
   MaxLength,
   MinLength,
+  Matches,
 } from 'class-validator';
 
 export enum ProductStatus {
@@ -30,6 +31,19 @@ export class CreateProductDto {
   @IsOptional()
   @MaxLength(255)
   nameBn?: string;
+
+  /**
+   * Only for a product without variants (a product with variants is sold by
+   * variant, each with its own SKU). Left out, one is generated.
+   */
+  @IsString()
+  @IsOptional()
+  @MinLength(2)
+  @MaxLength(64)
+  @Matches(/^[A-Za-z0-9 -]+$/, {
+    message: 'SKU may only contain letters, digits and hyphens',
+  })
+  sku?: string;
 
   @IsString()
   @IsNotEmpty()
