@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import { customerListingOrder, customerListingWhere } from './customer-listing';
 import { stockUpdateFor } from './stock';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -370,10 +371,11 @@ export class ProductsService {
       where.status = status;
     } else if (!isAdminActor(actorRole)) {
       // Customers may not list DRAFT or ARCHIVED products by asking for them.
-      // Storefront listings hide DRAFT and ARCHIVED — only ACTIVE products are
-      // ever sold to customers. Admins still see everything by default.
-      where.status = 'ACTIVE';
+      // Lists show products on sale; a search also finds sold-out ones
+      // (after the in-stock ones). Admins still see everything by default.
+      where.status = customerListingWhere(Boolean(search?.trim()));
     }
+    const customerSearch = !status && !isAdminActor(actorRole) && Boolean(search?.trim());
 
     // Conditions are collected here and ANDed, so filters never overwrite
     // each other (search used to replace the low-stock OR).
@@ -452,9 +454,7 @@ export class ProductsService {
       where.AND = and;
     }
 
-    const orderBy: Prisma.ProductOrderByWithRelationInput = {
-      [sortBy]: sortOrder,
-    };
+    const orderBy = customerListingOrder(customerSearch, { [sortBy]: sortOrder });
 
     const [products, total] = await Promise.all([
       this.prisma.product.findMany({

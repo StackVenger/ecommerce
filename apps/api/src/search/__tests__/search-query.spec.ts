@@ -1,3 +1,4 @@
+import { customerListingWhere, customerListingOrder } from '../../products/customer-listing';
 import { SearchService, buildSearchWhere, toDisplayPrices } from '../search.service';
 
 /**
@@ -7,7 +8,8 @@ import { SearchService, buildSearchWhere, toDisplayPrices } from '../search.serv
 describe('product search', () => {
   it('matches every word against name, SKU, brand, tags or description', () => {
     const where = buildSearchWhere({ query: '  casio   G-Shock ' });
-    expect(where.status).toBe('ACTIVE');
+    // Sold-out products are found too (listed after the in-stock ones).
+    expect(where.status).toEqual({ in: ['ACTIVE', 'OUT_OF_STOCK'] });
     const and = where.AND as Array<{ OR?: unknown[] }>;
     expect(and).toHaveLength(2);
     expect(JSON.stringify(and[1])).toContain('"contains":"G-Shock"');
@@ -26,6 +28,27 @@ describe('product search', () => {
     expect(toDisplayPrices('13500', '14900')).toEqual({ price: 14900, salePrice: 13500 });
     expect(toDisplayPrices('13500', null)).toEqual({ price: 13500, salePrice: null });
     expect(toDisplayPrices('13500', '13000')).toEqual({ price: 13500, salePrice: null });
+  });
+
+  it('lists in-stock products before sold-out ones, whatever the sort', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const prisma = { product: { findMany, count: jest.fn().mockResolvedValue(0) } };
+    const service = new SearchService(prisma as any);
+    await service.search({ query: 'vivo', sortBy: 'price_asc' });
+    expect(findMany.mock.calls[0][0].orderBy).toEqual([{ status: 'asc' }, { price: 'asc' }]);
+    await service.search({ query: 'vivo' });
+    expect(findMany.mock.calls[1][0].orderBy[0]).toEqual({ status: 'asc' });
+  });
+
+  it('the product search page (product list with ?search) includes sold-out products', () => {
+    expect(customerListingWhere(true)).toEqual({ in: ['ACTIVE', 'OUT_OF_STOCK'] });
+    // Category pages and plain product lists keep hiding them.
+    expect(customerListingWhere(false)).toBe('ACTIVE');
+    expect(customerListingOrder(true, { createdAt: 'desc' })).toEqual([
+      { status: 'asc' },
+      { createdAt: 'desc' },
+    ]);
+    expect(customerListingOrder(false, { createdAt: 'desc' })).toEqual([{ createdAt: 'desc' }]);
   });
 
   it('returns the shape the storefront renders', async () => {
