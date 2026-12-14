@@ -5,10 +5,11 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 
-import type { CartItem } from '@/lib/api/cart';
 
-import { EmptyState, LoadingState, PageHeader } from '@/components/ui/bento';
+import { EmptyState, PageHeader, SkeletonBlock } from '@/components/ui/bento';
 import { useCart } from '@/hooks/use-cart';
+
+import type { CartItem } from '@/lib/api/cart';
 
 // ──────────────────────────────────────────────────────────
 // Helpers
@@ -418,6 +419,48 @@ function EmptyCartPage() {
 // Cart Page
 // ──────────────────────────────────────────────────────────
 
+/**
+ * Shown until the cart loads in the browser (the cart is kept per browser,
+ * so the server can't draw it): the shape of the cart, not a bare
+ * "Loading" line, and a plain message when JavaScript is off.
+ */
+function CartSkeleton() {
+  return (
+    <div className="grid gap-6 lg:grid-cols-12 lg:gap-8" aria-busy="true" aria-live="polite">
+      <span className="sr-only">Loading your cart</span>
+      <div className="space-y-3 lg:col-span-8">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="bento-card flex gap-4 p-4">
+            <SkeletonBlock className="h-20 w-20 shrink-0 rounded-2xl" />
+            <div className="flex-1 space-y-2 py-1">
+              <SkeletonBlock className="h-4 w-3/4" />
+              <SkeletonBlock className="h-4 w-1/3" />
+              <SkeletonBlock className="mt-3 h-8 w-28 rounded-xl" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="lg:col-span-4">
+        <div className="bento-card space-y-3 p-5">
+          <SkeletonBlock className="h-5 w-1/2" />
+          <SkeletonBlock className="h-4 w-full" />
+          <SkeletonBlock className="h-4 w-full" />
+          <SkeletonBlock className="mt-4 h-11 w-full rounded-2xl" />
+        </div>
+      </div>
+      <noscript>
+        <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-800 lg:col-span-12">
+          Your cart needs JavaScript to show. Please turn JavaScript on in your browser, or{' '}
+          <a href="/products" className="underline">
+            browse our products
+          </a>
+          .
+        </p>
+      </noscript>
+    </div>
+  );
+}
+
 export default function CartPage() {
   const { cart, isLoading, clearCart, isUpdating } = useCart();
 
@@ -425,7 +468,7 @@ export default function CartPage() {
     return (
       <div className="site-container px-4 py-12 sm:px-6 lg:px-8">
         <PageHeader title="Shopping Cart" />
-        <LoadingState label="Loading your cart…" className="py-20" />
+        <CartSkeleton />
       </div>
     );
   }
