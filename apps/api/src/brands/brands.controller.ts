@@ -8,19 +8,21 @@ import {
   Param,
   Query,
   UseGuards,
+  UseInterceptors,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { IsString, IsOptional, IsNumber, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
+import { IsString, IsOptional, IsNumber, Min, Max } from 'class-validator';
 
 import { BrandsService } from './brands.service';
 import { CreateBrandDto } from './dto/create-brand.dto';
 import { UpdateBrandDto } from './dto/update-brand.dto';
+import { Public } from '../auth/decorators/public.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { Roles } from '../auth/decorators/roles.decorator';
-import { Public } from '../auth/decorators/public.decorator';
+import { RefreshStorefrontInterceptor } from '../products/refresh-storefront.interceptor';
 
 /**
  * Query parameters for brand listing.
@@ -46,6 +48,8 @@ class BrandFilterDto {
 
 @Controller('brands')
 @UseGuards(JwtAuthGuard, RolesGuard)
+// Category and brand changes show on the store at once (menus, listings).
+@UseInterceptors(RefreshStorefrontInterceptor)
 export class BrandsController {
   constructor(private readonly brandsService: BrandsService) {}
 
@@ -95,10 +99,7 @@ export class BrandsController {
    */
   @Patch(':id')
   @Roles('ADMIN', 'SUPER_ADMIN')
-  async update(
-    @Param('id') id: string,
-    @Body() updateBrandDto: UpdateBrandDto,
-  ) {
+  async update(@Param('id') id: string, @Body() updateBrandDto: UpdateBrandDto) {
     return this.brandsService.update(id, updateBrandDto);
   }
 
