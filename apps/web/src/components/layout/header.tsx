@@ -270,49 +270,24 @@ function MobileAccountMenu() {
   );
 }
 
-/** Stacked account links for the mobile menu panel. */
+/** Sign In / Sign Up for the mobile menu panel (signed out only). */
 function MobileAccount({ onNavigate }: { onNavigate: () => void }) {
-  const { isAuthenticated, isLoading, logout } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
 
-  if (isLoading) {
-    return <div className="h-10 animate-pulse bg-gray-100" />;
-  }
-
-  if (!isAuthenticated) {
-    return (
-      <div className="grid grid-cols-2 gap-2">
-        <Link href="/login" className="btn btn-secondary" onClick={onNavigate}>
-          Sign In
-        </Link>
-        <Link href="/register" className="btn btn-primary" onClick={onNavigate}>
-          Sign Up
-        </Link>
-      </div>
-    );
+  // Signed in: My Account, My Orders, Wishlist and Sign Out are in the
+  // account drop-down on the right of the bar, so the menu doesn't repeat them.
+  if (isLoading || isAuthenticated) {
+    return null;
   }
 
   return (
-    <div className="flex flex-col">
-      {ACCOUNT_LINKS.map((l) => (
-        <Link
-          key={l.href}
-          href={l.href}
-          onClick={onNavigate}
-          className="py-2.5 text-sm text-gray-700 transition-colors hover:text-primary"
-        >
-          {l.label}
-        </Link>
-      ))}
-      <button
-        type="button"
-        onClick={() => {
-          onNavigate();
-          void logout();
-        }}
-        className="py-2.5 text-left text-sm text-rose-600"
-      >
-        Sign Out
-      </button>
+    <div className="grid grid-cols-2 gap-2 border-t border-gray-200 pt-4">
+      <Link href="/login" className="btn btn-secondary" onClick={onNavigate}>
+        Sign In
+      </Link>
+      <Link href="/register" className="btn btn-primary" onClick={onNavigate}>
+        Sign Up
+      </Link>
     </div>
   );
 }
@@ -573,9 +548,7 @@ export function Header({ siteName = 'Store', logoUrl, menu, social }: HeaderProp
               <ThemeModeSwitcher />
             </div>
 
-            <div className="border-t border-gray-200 pt-4">
-              <MobileAccount onNavigate={() => setMobileMenuOpen(false)} />
-            </div>
+            <MobileAccount onNavigate={() => setMobileMenuOpen(false)} />
 
             <SocialLinks social={social} className="border-t border-gray-200 pt-4" />
           </div>
