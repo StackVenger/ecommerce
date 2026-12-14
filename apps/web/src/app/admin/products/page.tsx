@@ -286,6 +286,28 @@ export default function AdminProductsPage() {
     router.push(`/admin/products?${params.toString()}`);
   };
 
+  // ─── Status filter (kept in the address bar) ──────────────────────
+
+  /** Change the status filter: update the URL too, and start from page 1. */
+  const changeStatusFilter = (value: string) => {
+    setStatusFilter(value);
+    const params = new URLSearchParams(searchParams.toString());
+    if (value === 'all') {
+      params.delete('status');
+    } else {
+      params.set('status', value);
+    }
+    params.delete('page');
+    const query = params.toString();
+    router.replace(query ? `/admin/products?${query}` : '/admin/products', { scroll: false });
+  };
+
+  // Back / forward (or a link) changing ?status= updates the dropdown too.
+  const statusInUrl = searchParams.get('status') ?? 'all';
+  useEffect(() => {
+    setStatusFilter(statusInUrl);
+  }, [statusInUrl]);
+
   // ─── Pagination ───────────────────────────────────────────────────
 
   const goToPage = (newPage: number) => {
@@ -394,7 +416,7 @@ export default function AdminProductsPage() {
             <Filter className="h-4 w-4 text-gray-400" />
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => changeStatusFilter(e.target.value)}
               aria-label="Filter by status"
               className="field-input w-auto py-2.5 font-bold"
             >
