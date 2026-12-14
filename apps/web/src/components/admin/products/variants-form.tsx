@@ -173,30 +173,33 @@ function VariantImagePicker({ value, productImages, onChange }: VariantImagePick
   };
 
   // Position the popover relative to the viewport so it escapes the table's
-  // `overflow-x-auto` ancestor. Anchored to the trigger's bottom-right,
-  // flipped above when there isn't enough room below.
+  // `overflow-x-auto` ancestor: under the trigger, left edges aligned, kept
+  // inside the screen. It flips above only when it doesn't fit below, using
+  // its real (measured) height — the first pass places it, the next one
+  // measures it, and it settles once the position stops changing.
   useLayoutEffect(() => {
     if (!open) {
       return;
     }
     const POPOVER_W = 288;
-    const POPOVER_H = 360;
     const GAP = 6;
+    const EDGE = 8;
     const rect = triggerRef.current?.getBoundingClientRect();
     if (!rect) {
       return;
     }
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const top = spaceBelow >= POPOVER_H + GAP ? rect.bottom + GAP : rect.top - POPOVER_H - GAP;
-    let left = rect.right - POPOVER_W;
-    if (left < 8) {
-      left = 8;
+    const height = popoverRef.current?.offsetHeight ?? 0;
+    let top = rect.bottom + GAP;
+    if (height > 0 && top + height > window.innerHeight - EDGE) {
+      const above = rect.top - GAP - height;
+      top = above >= EDGE ? above : Math.max(EDGE, window.innerHeight - EDGE - height);
     }
-    if (left + POPOVER_W > window.innerWidth - 8) {
-      left = window.innerWidth - POPOVER_W - 8;
-    }
-    setCoords({ top, left });
-  }, [open]);
+    const left = Math.min(
+      Math.max(rect.left, EDGE),
+      Math.max(EDGE, window.innerWidth - POPOVER_W - EDGE),
+    );
+    setCoords((prev) => (prev && prev.top === top && prev.left === left ? prev : { top, left }));
+  }, [open, coords, value.length, uploading]);
 
   useEffect(() => {
     if (!open) {
