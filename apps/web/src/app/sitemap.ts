@@ -3,6 +3,13 @@ import type { MetadataRoute } from 'next';
 import { apiBaseUrl } from '@/lib/server-api';
 import { SITE_URL } from '@/lib/site-url';
 
+/**
+ * Built on each request: a statically cached sitemap kept old product URLs
+ * after a rename because tag revalidation does not reach it. The API calls
+ * below still come from the tagged data cache, so this stays cheap.
+ */
+export const dynamic = 'force-dynamic';
+
 interface SitemapEntry {
   slug: string;
   updatedAt: string;
