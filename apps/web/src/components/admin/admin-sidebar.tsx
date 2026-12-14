@@ -78,6 +78,7 @@ const navigation: NavItem[] = [
     icon: FileText,
     children: [
       // { label: 'Pages', href: '/admin/pages' },
+      { label: 'Home page layout', href: '/admin/appearance/home' },
       { label: 'Banners', href: '/admin/banners' },
       { label: 'Coupons', href: '/admin/coupons' },
     ],

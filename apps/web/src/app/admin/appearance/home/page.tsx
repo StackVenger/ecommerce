@@ -1,143 +1,39 @@
 'use client';
 
-import { ArrowDown, ArrowUp, Eye, EyeOff, Save } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, EyeOff, RotateCcw, Save } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
+import {
+  DEFAULT_HOME_SECTIONS,
+  HOME_SECTION_INFO,
+  type HomeSection,
+  parseHomeSections,
+} from '@/lib/home-sections';
+import { cn } from '@/lib/utils';
 
 /**
- * Admin-controlled layout of the public home page.
- *
- * Stored as `Settings.general.home_sections` (JSON). Each entry has an
- * id, a type (picked from the known section renderers), a visible flag,
- * a sortOrder, and an optional props bag for per-section knobs (headings,
- * item limits, trust-badge list, ...).
- *
- * The public home page iterates this list and renders one component per
- * `type`. Unknown types are skipped, so adding a new section renderer
- * later is backwards-compatible — just add the type to SECTION_TYPES,
- * ship the renderer, and admins can immediately reorder it in.
+ * Home page layout: the order of the home page sections, which are shown,
+ * and the headings of the titled ones. Saved as GENERAL.home_sections; the
+ * store's home page reads the same list (lib/home-sections.ts) and is
+ * refreshed as soon as this is saved.
  */
-
-type SectionType =
-  | 'hero'
-  | 'categories'
-  | 'featured_products'
-  | 'promo_strip'
-  | 'new_arrivals'
-  | 'trust_badges'
-  | 'newsletter';
-
-interface HomeSection {
-  id: string;
-  type: SectionType;
-  visible: boolean;
-  sortOrder: number;
-  props?: Record<string, unknown>;
-}
-
-const SECTION_LABELS: Record<SectionType, { label: string; description: string }> = {
-  hero: {
-    label: 'Hero carousel',
-    description: 'Rotating banners at the top (driven by /admin/banners, position=HERO).',
-  },
-  categories: {
-    label: 'Shop by Category',
-    description: 'Grid of top-level categories with product counts.',
-  },
-  featured_products: {
-    label: 'Featured Products',
-    description: 'Products flagged with isFeatured in the catalog.',
-  },
-  promo_strip: {
-    label: 'Promo strip',
-    description: 'Mid-page promotional cards (driven by /admin/banners, position=SIDEBAR).',
-  },
-  new_arrivals: {
-    label: 'New Arrivals',
-    description: 'Most recently created products.',
-  },
-  trust_badges: {
-    label: 'Trust badges',
-    description: '"Free delivery", "Secure payment", etc. Editable below.',
-  },
-  newsletter: {
-    label: 'Newsletter signup',
-    description: 'Email capture strip near the bottom of the page.',
-  },
-};
-
-const DEFAULT_SECTIONS: HomeSection[] = [
-  { id: 'hero', type: 'hero', visible: true, sortOrder: 0, props: {} },
-  {
-    id: 'categories',
-    type: 'categories',
-    visible: true,
-    sortOrder: 1,
-    props: { heading: 'Shop by Category', limit: 8 },
-  },
-  {
-    id: 'featured',
-    type: 'featured_products',
-    visible: true,
-    sortOrder: 2,
-    props: { heading: 'Featured Products', limit: 8 },
-  },
-  { id: 'promo', type: 'promo_strip', visible: true, sortOrder: 3, props: {} },
-  {
-    id: 'new',
-    type: 'new_arrivals',
-    visible: true,
-    sortOrder: 4,
-    props: { heading: 'New Arrivals', limit: 8 },
-  },
-  { id: 'trust', type: 'trust_badges', visible: true, sortOrder: 5, props: {} },
-  { id: 'newsletter', type: 'newsletter', visible: true, sortOrder: 6, props: {} },
-];
-
-function parseSections(raw: unknown): HomeSection[] {
-  if (!Array.isArray(raw)) {
-    return DEFAULT_SECTIONS;
-  }
-  const valid = raw
-    .filter(
-      (s): s is HomeSection =>
-        s !== null &&
-        typeof s === 'object' &&
-        typeof (s as HomeSection).id === 'string' &&
-        typeof (s as HomeSection).type === 'string' &&
-        (s as HomeSection).type in SECTION_LABELS,
-    )
-    .sort((a, b) => a.sortOrder - b.sortOrder);
-  return valid.length > 0 ? valid : DEFAULT_SECTIONS;
-}
-
-export default function AdminHomeSectionsPage() {
-  const [sections, setSections] = useState<HomeSection[]>(DEFAULT_SECTIONS);
+export default function HomeLayoutPage() {
+  const [sections, setSections] = useState<HomeSection[]>(DEFAULT_HOME_SECTIONS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const res = await apiClient.get<{
-        data?: Record<string, string>;
-        home_sections?: string;
-      }>('/admin/settings/general');
-      const raw = res.data?.data?.home_sections ?? res.data?.home_sections;
-      if (typeof raw === 'string' && raw.length > 0) {
-        try {
-          setSections(parseSections(JSON.parse(raw) as unknown));
-        } catch (err) {
-          setSections(DEFAULT_SECTIONS);
-        }
-      }
+      const res = await apiClient.get('/admin/settings/general');
+      const body = res.data?.data ?? res.data ?? {};
+      setSections(parseHomeSections(body.home_sections));
     } catch (err) {
-      // eslint-disable-next-line no-console
-      console.error('Failed to load home sections:', err);
-      toast.error(getApiErrorMessage(err, 'Failed to load home sections'));
+      toast.error(getApiErrorMessage(err, 'Could not load the home page layout'));
     } finally {
       setLoading(false);
     }
@@ -147,198 +43,190 @@ export default function AdminHomeSectionsPage() {
     void load();
   }, [load]);
 
+  const update = (next: HomeSection[]) => {
+    setSections(next);
+    setDirty(true);
+  };
+
+  const move = (index: number, by: -1 | 1) => {
+    const target = index + by;
+    if (target < 0 || target >= sections.length) {
+      return;
+    }
+    const next = [...sections];
+    [next[index], next[target]] = [next[target]!, next[index]!];
+    update(next);
+  };
+
+  const patch = (index: number, change: Partial<HomeSection>) =>
+    update(sections.map((s, i) => (i === index ? { ...s, ...change } : s)));
+
   const save = async () => {
     setSaving(true);
     try {
-      // Persist as part of the GENERAL settings group; the group PUT
-      // endpoint upserts per-key, so we only need to send the one we
-      // care about.
-      const normalized = sections.map((s, i) => ({ ...s, sortOrder: i }));
-      await apiClient.put('/admin/settings/general', {
-        home_sections: JSON.stringify(normalized),
-      });
-      setSections(normalized);
+      const clean = parseHomeSections(sections);
+      await apiClient.put('/admin/settings/general', { home_sections: JSON.stringify(clean) });
+      setSections(clean);
       setDirty(false);
-      toast.success('Home sections saved');
+      toast.success('Home page layout saved — the store is updated');
     } catch (err) {
-      // eslint-disable-next-line no-console
-      console.error('Save failed:', err);
-      toast.error('Save failed');
+      toast.error(getApiErrorMessage(err, 'Could not save the home page layout'));
     } finally {
       setSaving(false);
     }
   };
 
-  const reset = () => {
-    setSections(DEFAULT_SECTIONS);
-    setDirty(true);
-  };
-
-  const moveUp = (index: number) => {
-    if (index === 0) {
-      return;
-    }
-    const next = [...sections];
-    [next[index - 1], next[index]] = [next[index]!, next[index - 1]!];
-    setSections(next);
-    setDirty(true);
-  };
-
-  const moveDown = (index: number) => {
-    if (index === sections.length - 1) {
-      return;
-    }
-    const next = [...sections];
-    [next[index], next[index + 1]] = [next[index + 1]!, next[index]!];
-    setSections(next);
-    setDirty(true);
-  };
-
-  const toggleVisible = (index: number) => {
-    const next = [...sections];
-    const current = next[index];
-    if (!current) {
-      return;
-    }
-    next[index] = { ...current, visible: !current.visible };
-    setSections(next);
-    setDirty(true);
-  };
-
-  const updateProp = (index: number, key: string, value: unknown) => {
-    const next = [...sections];
-    const current = next[index];
-    if (!current) {
-      return;
-    }
-    next[index] = { ...current, props: { ...(current.props ?? {}), [key]: value } };
-    setSections(next);
-    setDirty(true);
-  };
-
-  if (loading) {
-    return <div className="p-8 text-gray-500">Loading…</div>;
-  }
+  const visibleCount = sections.filter((s) => s.visible).length;
 
   return (
-    <div className="p-6">
-      <div className="mb-6 flex items-start justify-between gap-4">
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="page-title">Home page layout</h1>
-          <p className="page-subtitle">
-            Reorder, hide, or tweak the storefront home sections. Changes take effect on the next
-            request once saved.
+          <h1 className="font-heading text-2xl font-semibold text-gray-900">Home page layout</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            Reorder the sections of the store’s home page, hide the ones you don’t need, and change
+            section headings.{' '}
+            <Link href="/" target="_blank" className="font-medium text-primary hover:underline">
+              View home page
+            </Link>
           </p>
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={reset} className="btn btn-secondary">
-            Reset to defaults
+          <button
+            type="button"
+            onClick={() => update(DEFAULT_HOME_SECTIONS.map((s) => ({ ...s })))}
+            disabled={loading || saving}
+            className="btn btn-secondary btn-sm"
+          >
+            <RotateCcw className="h-4 w-4" />
+            Reset to default
           </button>
           <button
             type="button"
-            onClick={save}
-            disabled={!dirty || saving}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => void save()}
+            disabled={loading || saving || !dirty}
+            className="btn btn-primary btn-sm"
           >
             <Save className="h-4 w-4" />
-            {saving ? 'Saving…' : 'Save layout'}
+            {saving ? 'Saving…' : 'Save'}
           </button>
         </div>
       </div>
 
-      <ul className="space-y-3">
-        {sections.map((section, index) => {
-          const meta = SECTION_LABELS[section.type];
-          return (
-            <li
-              key={section.id}
-              className={`bento-card p-5 transition-opacity ${section.visible ? '' : 'opacity-60'}`}
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-gray-100 text-xs font-semibold text-gray-600">
-                      {index + 1}
-                    </span>
-                    <h3 className="text-lg font-heading font-semibold text-gray-900">
-                      {meta.label}
-                    </h3>
-                    {!section.visible && (
-                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">
-                        hidden
-                      </span>
-                    )}
-                  </div>
-                  <p className="field-hint">{meta.description}</p>
+      {dirty && (
+        <p className="border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+          You have unsaved changes.
+        </p>
+      )}
 
-                  {section.type === 'categories' ||
-                  section.type === 'featured_products' ||
-                  section.type === 'new_arrivals' ? (
-                    <div className="mt-3 grid grid-cols-2 gap-3">
-                      <label className="text-xs text-gray-600">
-                        Heading
-                        <input
-                          type="text"
-                          value={(section.props?.heading as string | undefined) ?? ''}
-                          onChange={(e) => updateProp(index, 'heading', e.target.value)}
-                          placeholder={meta.label}
-                          className="field-input block w-full"
-                        />
-                      </label>
-                      <label className="text-xs text-gray-600">
-                        Max items
-                        <input
-                          type="number"
-                          min={1}
-                          max={24}
-                          value={(section.props?.limit as number | undefined) ?? 8}
-                          onChange={(e) =>
-                            updateProp(
-                              index,
-                              'limit',
-                              Math.max(1, Math.min(24, Number(e.target.value) || 1)),
-                            )
-                          }
-                          className="field-input block w-full"
-                        />
-                      </label>
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className="flex items-center gap-1">
+      {loading ? (
+        <div className="space-y-3">
+          {DEFAULT_HOME_SECTIONS.map((s) => (
+            <div key={s.type} className="h-20 animate-pulse border border-gray-200 bg-gray-50" />
+          ))}
+        </div>
+      ) : (
+        <ol className="space-y-3">
+          {sections.map((section, index) => {
+            const info = HOME_SECTION_INFO[section.type];
+            return (
+              <li
+                key={section.type}
+                className={cn(
+                  'flex gap-3 border bg-card p-4 transition-colors sm:gap-4',
+                  section.visible ? 'border-gray-200' : 'border-dashed border-gray-300 opacity-70',
+                )}
+              >
+                <div className="flex flex-col gap-1">
                   <button
                     type="button"
-                    onClick={() => moveUp(index)}
+                    onClick={() => move(index, -1)}
                     disabled={index === 0}
-                    className="rounded-xl p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-30 transition-all"
-                    aria-label="Move up"
+                    aria-label={`Move ${info.label} up`}
+                    className="flex h-8 w-8 items-center justify-center border border-gray-200 text-gray-600 hover:text-primary disabled:opacity-30"
                   >
                     <ArrowUp className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => moveDown(index)}
+                    onClick={() => move(index, 1)}
                     disabled={index === sections.length - 1}
-                    className="rounded-xl p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-30 transition-all"
-                    aria-label="Move down"
+                    aria-label={`Move ${info.label} down`}
+                    className="flex h-8 w-8 items-center justify-center border border-gray-200 text-gray-600 hover:text-primary disabled:opacity-30"
                   >
                     <ArrowDown className="h-4 w-4" />
                   </button>
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs tabular-nums text-gray-400">{index + 1}.</span>
+                    <h2 className="font-heading text-base font-semibold text-gray-900">
+                      {info.label}
+                    </h2>
+                    <span
+                      className={cn(
+                        'px-2 py-0.5 text-xs font-medium',
+                        section.visible
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-gray-100 text-gray-600',
+                      )}
+                    >
+                      {section.visible ? 'Shown' : 'Hidden'}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[13px] text-gray-500">{info.description}</p>
+
+                  {info.defaultHeading && (
+                    <div className="mt-3">
+                      <label className="field-label" htmlFor={`heading-${section.type}`}>
+                        Heading on the store
+                      </label>
+                      <input
+                        id={`heading-${section.type}`}
+                        type="text"
+                        maxLength={80}
+                        value={section.heading ?? ''}
+                        placeholder={info.defaultHeading}
+                        onChange={(e) => patch(index, { heading: e.target.value })}
+                        className="field-input w-full sm:max-w-md"
+                      />
+                      <p className="field-hint">Leave empty to use “{info.defaultHeading}”.</p>
+                    </div>
+                  )}
+                </div>
+
+                <div>
                   <button
                     type="button"
-                    onClick={() => toggleVisible(index)}
-                    className="rounded-xl p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition-all"
-                    aria-label={section.visible ? 'Hide section' : 'Show section'}
+                    onClick={() => {
+                      if (section.visible && visibleCount === 1) {
+                        toast.error('Keep at least one section on the home page.');
+                        return;
+                      }
+                      patch(index, { visible: !section.visible });
+                    }}
+                    aria-pressed={!section.visible}
+                    className={cn('btn btn-sm', section.visible ? 'btn-secondary' : 'btn-primary')}
                   >
-                    {section.visible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                    {section.visible ? (
+                      <>
+                        <EyeOff className="h-4 w-4" />
+                        Hide
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="h-4 w-4" />
+                        Show
+                      </>
+                    )}
                   </button>
                 </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            );
+          })}
+        </ol>
+      )}
     </div>
   );
 }

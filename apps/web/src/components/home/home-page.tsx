@@ -2,13 +2,14 @@
 
 import { ChevronLeft, ChevronRight, Sparkles, Zap } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 
 import { ProductCard, ProductCardSkeleton, ProductGrid } from '@/components/products/product-card';
 import { EmptyState, ShopSectionHeading } from '@/components/ui/bento';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { apiClient } from '@/lib/api/client';
+import { DEFAULT_HOME_SECTIONS, type HomeSection, sectionHeading } from '@/lib/home-sections';
 
 // ────────────────────────────────────────────────────────────────────────────
 // Types
@@ -219,6 +220,8 @@ interface HomePageProps {
   tagline: string;
   /** The biggest discount in the catalogue right now, in whole percent (0 = none). */
   maxDiscountPercent: number;
+  /** Section order, visibility and headings (Admin → Content → Home page layout). */
+  sections?: HomeSection[];
   /**
    * Product rows and categories loaded on the server (raw API items), so the
    * page arrives filled in instead of as skeletons. null = the server
@@ -235,6 +238,7 @@ export function HomePage({
   siteName,
   tagline,
   maxDiscountPercent,
+  sections = DEFAULT_HOME_SECTIONS,
   initialFeatured = null,
   initialNewArrivals = null,
   initialCategories = null,
@@ -356,294 +360,341 @@ export function HomePage({
 
   const activeSlide = heroSlides[heroIndex] ?? heroSlides[0];
 
+  /**
+   * One home section, as arranged in Admin → Content → Home page layout.
+   * `afterHero`: the promo boxes sit close under the hero, otherwise they
+   * get the normal gap between sections.
+   */
+  const renderSection = (section: HomeSection, afterHero: boolean) => {
+    switch (section.type) {
+      case 'hero':
+        return (
+          <>
+            {/* ─── Hero: image-first banner carousel ──────────────────────── */}
+            <section
+              className="relative aspect-[2/1] max-h-[560px] w-full overflow-hidden bg-gray-100 sm:aspect-[5/2] lg:aspect-[3/1]"
+              aria-roledescription="carousel"
+              aria-label="Featured promotions"
+            >
+              {heroSlides.map((slide, i) => (
+                <Link
+                  key={slide.id}
+                  href={slide.href}
+                  tabIndex={i === heroIndex ? undefined : -1}
+                  aria-hidden={i !== heroIndex}
+                  className={`absolute inset-0 block transition-opacity duration-700 ease-in-out ${
+                    i === heroIndex ? 'z-10 opacity-100' : 'z-0 opacity-0'
+                  }`}
+                >
+                  <img
+                    src={slide.image}
+                    alt={slide.title}
+                    className="absolute inset-0 h-full w-full object-cover"
+                    fetchPriority={i === 0 ? 'high' : 'auto'}
+                  />
+                  {/* Compact caption: the picture is the banner */}
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent px-4 pb-8 pt-12 sm:px-8 sm:pb-10">
+                    <div className="site-container flex flex-wrap items-end justify-between gap-3">
+                      <h2 className="max-w-[75%] font-heading text-lg font-semibold leading-tight text-white drop-shadow sm:text-2xl lg:text-3xl">
+                        {slide.title}
+                      </h2>
+                      <span className="inline-flex items-center bg-primary px-3 py-1.5 text-xs font-semibold text-white sm:px-4 sm:py-2 sm:text-sm">
+                        {slide.cta || 'Shop now'}
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+
+              {heroSlides.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setHeroIndex((i) => (i - 1 + heroSlides.length) % heroSlides.length)
+                    }
+                    aria-label="Previous slide"
+                    className="absolute left-3 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-primary md:flex"
+                  >
+                    <ChevronLeft className="h-5 w-5" strokeWidth={2} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHeroIndex((i) => (i + 1) % heroSlides.length)}
+                    aria-label="Next slide"
+                    className="absolute right-3 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-primary md:flex"
+                  >
+                    <ChevronRight className="h-5 w-5" strokeWidth={2} />
+                  </button>
+                  <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
+                    {heroSlides.map((slide, i) => (
+                      <button
+                        key={slide.id}
+                        type="button"
+                        onClick={() => setHeroIndex(i)}
+                        aria-label={`Go to slide ${i + 1}`}
+                        aria-current={i === heroIndex}
+                        className={`h-1.5 rounded-full transition-all duration-300 ${
+                          i === heroIndex ? 'w-6 bg-white' : 'w-1.5 bg-white/60 hover:bg-white'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+              <span className="sr-only" aria-live="polite">
+                {activeSlide
+                  ? `Slide ${heroIndex + 1} of ${heroSlides.length}: ${activeSlide.title}`
+                  : ''}
+              </span>
+            </section>
+          </>
+        );
+      case 'promo_boxes':
+        return (
+          <>
+            {/* ─── Promo boxes: Deals, Brands and the SIDEBAR banners, as a
+              compact 2×2 grid under the hero (4 across on desktop) ───────── */}
+            <section
+              className={`site-container px-3 sm:px-6 lg:px-8 ${
+                afterHero ? 'pt-3 sm:pt-5' : 'pt-10 sm:pt-12'
+              }`}
+            >
+              <ul className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+                <li>
+                  <Link
+                    href="/deals"
+                    className="group relative block aspect-[7/4] overflow-hidden bg-ink text-white"
+                  >
+                    <Zap
+                      className="absolute -right-4 -top-4 h-24 w-24 text-white/[0.07] transition-transform duration-700 group-hover:scale-110 sm:h-32 sm:w-32"
+                      strokeWidth={1}
+                      aria-hidden
+                    />
+                    <div className="relative flex h-full flex-col justify-center p-3 sm:p-5">
+                      <p className="text-[10px] uppercase tracking-wider text-primary sm:text-xs">
+                        Offers
+                      </p>
+                      <h3 className="font-heading text-base font-semibold leading-tight sm:text-2xl">
+                        Deals
+                      </h3>
+                      <p className="mt-0.5 hidden text-xs text-white/80 sm:block">
+                        {maxDiscountPercent > 0
+                          ? `Save up to ${maxDiscountPercent}% on selected items`
+                          : 'Handpicked offers, updated regularly'}
+                      </p>
+                      <span className="mt-1.5 w-fit border-b border-white pb-0.5 font-heading text-[10px] font-semibold uppercase tracking-wide transition-colors group-hover:border-primary group-hover:text-primary sm:mt-3 sm:text-xs">
+                        View Deals
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/brands"
+                    className="group relative block aspect-[7/4] overflow-hidden bg-gray-100"
+                  >
+                    <Sparkles
+                      className="absolute -right-4 -top-4 h-24 w-24 text-gray-900/[0.06] transition-transform duration-700 group-hover:scale-110 sm:h-32 sm:w-32"
+                      strokeWidth={1}
+                      aria-hidden
+                    />
+                    <div className="relative flex h-full flex-col justify-center p-3 sm:p-5">
+                      <p className="text-[10px] uppercase tracking-wider text-primary sm:text-xs">
+                        Collection
+                      </p>
+                      <h3 className="font-heading text-base font-semibold leading-tight text-gray-900 sm:text-2xl">
+                        Shop by Brand
+                      </h3>
+                      <p className="mt-0.5 hidden text-xs text-gray-600 sm:block">
+                        Every brand we carry, in one place
+                      </p>
+                      <span className="mt-1.5 w-fit border-b border-gray-900 pb-0.5 font-heading text-[10px] font-semibold uppercase tracking-wide text-gray-900 transition-colors group-hover:border-primary group-hover:text-primary sm:mt-3 sm:text-xs">
+                        Browse Brands
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+                {sidebarBanners.slice(0, 6).map((b) => {
+                  const card = (
+                    <>
+                      <img
+                        src={b.image}
+                        alt=""
+                        loading="lazy"
+                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/35 to-transparent" />
+                      <div className="relative flex h-full flex-col justify-center p-3 sm:p-5 text-white">
+                        <h3 className="font-heading text-base font-semibold leading-tight sm:text-2xl">
+                          {b.title}
+                        </h3>
+                        {b.subtitle && (
+                          <p className="mt-0.5 hidden text-xs text-white/85 sm:line-clamp-2">
+                            {b.subtitle}
+                          </p>
+                        )}
+                        {b.link && (
+                          <span className="mt-1.5 w-fit border-b border-white pb-0.5 font-heading text-[10px] font-semibold uppercase tracking-wide sm:mt-3 sm:text-xs">
+                            Shop Now
+                          </span>
+                        )}
+                      </div>
+                    </>
+                  );
+                  return (
+                    <li key={b.id}>
+                      {b.link ? (
+                        <Link
+                          href={b.link}
+                          className="group relative block aspect-[7/4] overflow-hidden bg-gray-900"
+                        >
+                          {card}
+                        </Link>
+                      ) : (
+                        <div className="group relative block aspect-[7/4] overflow-hidden bg-gray-900">
+                          {card}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          </>
+        );
+      case 'categories':
+        return (
+          <>
+            {/* ─── Shop by Category ────────────────────────────────────────── */}
+            {topCategories.length > 0 && (
+              <section className="site-container px-4 pt-10 sm:px-6 sm:pt-12 lg:px-8">
+                <ShopSectionHeading
+                  title={sectionHeading(section)}
+                  action={
+                    <Link
+                      href="/categories"
+                      className="text-sm font-medium text-gray-700 transition-colors hover:text-primary"
+                    >
+                      View All
+                    </Link>
+                  }
+                />
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                  {topCategories.map((cat: any) => {
+                    const productCount =
+                      cat.productCount ??
+                      cat._count?.products ??
+                      cat.children?.reduce(
+                        (s: number, c: any) => s + (c.productCount ?? c._count?.products ?? 0),
+                        0,
+                      ) ??
+                      0;
+                    return (
+                      <Link
+                        key={cat.id}
+                        href={`/categories/${cat.slug}`}
+                        className="group flex flex-col border border-gray-200 bg-card text-center transition-colors hover:border-primary"
+                      >
+                        {cat.image ? (
+                          <span className="relative block aspect-square overflow-hidden bg-gray-50">
+                            <img
+                              src={cat.image}
+                              alt={cat.name}
+                              loading="lazy"
+                              className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                            />
+                          </span>
+                        ) : (
+                          <span className="mx-auto mt-5 flex h-14 w-14 items-center justify-center rounded-full bg-gray-50 text-2xl transition-transform duration-300 group-hover:scale-110">
+                            {CATEGORY_ICONS[cat.slug] || '📦'}
+                          </span>
+                        )}
+                        <span className="px-3 pb-4 pt-3">
+                          <h3 className="w-full truncate font-heading text-sm font-semibold text-gray-900 transition-colors group-hover:text-primary">
+                            {cat.name}
+                          </h3>
+                          {productCount > 0 && (
+                            <span className="mt-1 block text-xs text-gray-500">
+                              {`${productCount} ${productCount === 1 ? 'product' : 'products'}`}
+                            </span>
+                          )}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+          </>
+        );
+      case 'featured':
+        return (
+          <>
+            {/* ─── Featured Products ───────────────────────────────────────── */}
+            <section className="site-container px-4 pt-10 sm:px-6 sm:pt-12 lg:px-8">
+              <ShopSectionHeading
+                title={sectionHeading(section)}
+                action={
+                  <Link
+                    href="/products?isFeatured=true"
+                    className="text-sm font-medium text-gray-700 transition-colors hover:text-primary"
+                  >
+                    View All
+                  </Link>
+                }
+              />
+
+              <ProductGrid>
+                {loading ? renderProductSkeleton() : featuredProducts.map(renderProductCard)}
+              </ProductGrid>
+
+              {!loading && featuredProducts.length === 0 && (
+                <EmptyState bare icon={Zap} title="No featured products available." />
+              )}
+            </section>
+          </>
+        );
+      case 'new_arrivals':
+        return (
+          <>
+            {/* ─── New Arrivals ────────────────────────────────────────────── */}
+            <section className="site-container px-4 pt-10 sm:px-6 sm:pt-12 lg:px-8">
+              <ShopSectionHeading
+                title={sectionHeading(section)}
+                action={
+                  <Link
+                    href="/products?sortBy=createdAt&sortOrder=desc"
+                    className="text-sm font-medium text-gray-700 transition-colors hover:text-primary"
+                  >
+                    View All
+                  </Link>
+                }
+              />
+
+              <ProductGrid>
+                {loading ? renderProductSkeleton() : newArrivals.map(renderProductCard)}
+              </ProductGrid>
+            </section>
+          </>
+        );
+      default:
+        return null;
+    }
+  };
+
+  const visibleSections = sections.filter((x) => x.visible);
+
   return (
     <div className="min-h-screen bg-background pb-16">
       {/* The page's one H1; slide titles are H2s. */}
       <h1 className="sr-only">{tagline ? `${siteName} — ${tagline}` : siteName}</h1>
-      {/* ─── Hero: image-first banner carousel ──────────────────────── */}
-      <section
-        className="relative aspect-[2/1] max-h-[560px] w-full overflow-hidden bg-gray-100 sm:aspect-[5/2] lg:aspect-[3/1]"
-        aria-roledescription="carousel"
-        aria-label="Featured promotions"
-      >
-        {heroSlides.map((slide, i) => (
-          <Link
-            key={slide.id}
-            href={slide.href}
-            tabIndex={i === heroIndex ? undefined : -1}
-            aria-hidden={i !== heroIndex}
-            className={`absolute inset-0 block transition-opacity duration-700 ease-in-out ${
-              i === heroIndex ? 'z-10 opacity-100' : 'z-0 opacity-0'
-            }`}
-          >
-            <img
-              src={slide.image}
-              alt={slide.title}
-              className="absolute inset-0 h-full w-full object-cover"
-              fetchPriority={i === 0 ? 'high' : 'auto'}
-            />
-            {/* Compact caption: the picture is the banner */}
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent px-4 pb-8 pt-12 sm:px-8 sm:pb-10">
-              <div className="site-container flex flex-wrap items-end justify-between gap-3">
-                <h2 className="max-w-[75%] font-heading text-lg font-semibold leading-tight text-white drop-shadow sm:text-2xl lg:text-3xl">
-                  {slide.title}
-                </h2>
-                <span className="inline-flex items-center bg-primary px-3 py-1.5 text-xs font-semibold text-white sm:px-4 sm:py-2 sm:text-sm">
-                  {slide.cta || 'Shop now'}
-                </span>
-              </div>
-            </div>
-          </Link>
-        ))}
-
-        {heroSlides.length > 1 && (
-          <>
-            <button
-              type="button"
-              onClick={() => setHeroIndex((i) => (i - 1 + heroSlides.length) % heroSlides.length)}
-              aria-label="Previous slide"
-              className="absolute left-3 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-primary md:flex"
-            >
-              <ChevronLeft className="h-5 w-5" strokeWidth={2} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setHeroIndex((i) => (i + 1) % heroSlides.length)}
-              aria-label="Next slide"
-              className="absolute right-3 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-primary md:flex"
-            >
-              <ChevronRight className="h-5 w-5" strokeWidth={2} />
-            </button>
-            <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
-              {heroSlides.map((slide, i) => (
-                <button
-                  key={slide.id}
-                  type="button"
-                  onClick={() => setHeroIndex(i)}
-                  aria-label={`Go to slide ${i + 1}`}
-                  aria-current={i === heroIndex}
-                  className={`h-1.5 rounded-full transition-all duration-300 ${
-                    i === heroIndex ? 'w-6 bg-white' : 'w-1.5 bg-white/60 hover:bg-white'
-                  }`}
-                />
-              ))}
-            </div>
-          </>
-        )}
-        <span className="sr-only" aria-live="polite">
-          {activeSlide
-            ? `Slide ${heroIndex + 1} of ${heroSlides.length}: ${activeSlide.title}`
-            : ''}
-        </span>
-      </section>
-
-      {/* ─── Promo boxes: Deals, Brands and the SIDEBAR banners, as a
-          compact 2×2 grid under the hero (4 across on desktop) ───────── */}
-      <section className="site-container px-3 pt-3 sm:px-6 sm:pt-5 lg:px-8">
-        <ul className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
-          <li>
-            <Link
-              href="/deals"
-              className="group relative block aspect-[7/4] overflow-hidden bg-ink text-white"
-            >
-              <Zap
-                className="absolute -right-4 -top-4 h-24 w-24 text-white/[0.07] transition-transform duration-700 group-hover:scale-110 sm:h-32 sm:w-32"
-                strokeWidth={1}
-                aria-hidden
-              />
-              <div className="relative flex h-full flex-col justify-center p-3 sm:p-5">
-                <p className="text-[10px] uppercase tracking-wider text-primary sm:text-xs">
-                  Offers
-                </p>
-                <h3 className="font-heading text-base font-semibold leading-tight sm:text-2xl">
-                  Deals
-                </h3>
-                <p className="mt-0.5 hidden text-xs text-white/80 sm:block">
-                  {maxDiscountPercent > 0
-                    ? `Save up to ${maxDiscountPercent}% on selected items`
-                    : 'Handpicked offers, updated regularly'}
-                </p>
-                <span className="mt-1.5 w-fit border-b border-white pb-0.5 font-heading text-[10px] font-semibold uppercase tracking-wide transition-colors group-hover:border-primary group-hover:text-primary sm:mt-3 sm:text-xs">
-                  View Deals
-                </span>
-              </div>
-            </Link>
-          </li>
-          <li>
-            <Link
-              href="/brands"
-              className="group relative block aspect-[7/4] overflow-hidden bg-gray-100"
-            >
-              <Sparkles
-                className="absolute -right-4 -top-4 h-24 w-24 text-gray-900/[0.06] transition-transform duration-700 group-hover:scale-110 sm:h-32 sm:w-32"
-                strokeWidth={1}
-                aria-hidden
-              />
-              <div className="relative flex h-full flex-col justify-center p-3 sm:p-5">
-                <p className="text-[10px] uppercase tracking-wider text-primary sm:text-xs">
-                  Collection
-                </p>
-                <h3 className="font-heading text-base font-semibold leading-tight text-gray-900 sm:text-2xl">
-                  Shop by Brand
-                </h3>
-                <p className="mt-0.5 hidden text-xs text-gray-600 sm:block">
-                  Every brand we carry, in one place
-                </p>
-                <span className="mt-1.5 w-fit border-b border-gray-900 pb-0.5 font-heading text-[10px] font-semibold uppercase tracking-wide text-gray-900 transition-colors group-hover:border-primary group-hover:text-primary sm:mt-3 sm:text-xs">
-                  Browse Brands
-                </span>
-              </div>
-            </Link>
-          </li>
-          {sidebarBanners.slice(0, 6).map((b) => {
-            const card = (
-              <>
-                <img
-                  src={b.image}
-                  alt=""
-                  loading="lazy"
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/35 to-transparent" />
-                <div className="relative flex h-full flex-col justify-center p-3 sm:p-5 text-white">
-                  <h3 className="font-heading text-base font-semibold leading-tight sm:text-2xl">
-                    {b.title}
-                  </h3>
-                  {b.subtitle && (
-                    <p className="mt-0.5 hidden text-xs text-white/85 sm:line-clamp-2">
-                      {b.subtitle}
-                    </p>
-                  )}
-                  {b.link && (
-                    <span className="mt-1.5 w-fit border-b border-white pb-0.5 font-heading text-[10px] font-semibold uppercase tracking-wide sm:mt-3 sm:text-xs">
-                      Shop Now
-                    </span>
-                  )}
-                </div>
-              </>
-            );
-            return (
-              <li key={b.id}>
-                {b.link ? (
-                  <Link
-                    href={b.link}
-                    className="group relative block aspect-[7/4] overflow-hidden bg-gray-900"
-                  >
-                    {card}
-                  </Link>
-                ) : (
-                  <div className="group relative block aspect-[7/4] overflow-hidden bg-gray-900">
-                    {card}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      {/* ─── Shop by Category ────────────────────────────────────────── */}
-      {topCategories.length > 0 && (
-        <section className="site-container px-4 pt-10 sm:px-6 sm:pt-12 lg:px-8">
-          <ShopSectionHeading
-            title="Shop by Categories"
-            action={
-              <Link
-                href="/categories"
-                className="text-sm font-medium text-gray-700 transition-colors hover:text-primary"
-              >
-                View All
-              </Link>
-            }
-          />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {topCategories.map((cat: any) => {
-              const productCount =
-                cat.productCount ??
-                cat._count?.products ??
-                cat.children?.reduce(
-                  (s: number, c: any) => s + (c.productCount ?? c._count?.products ?? 0),
-                  0,
-                ) ??
-                0;
-              return (
-                <Link
-                  key={cat.id}
-                  href={`/categories/${cat.slug}`}
-                  className="group flex flex-col border border-gray-200 bg-card text-center transition-colors hover:border-primary"
-                >
-                  {cat.image ? (
-                    <span className="relative block aspect-square overflow-hidden bg-gray-50">
-                      <img
-                        src={cat.image}
-                        alt={cat.name}
-                        loading="lazy"
-                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                    </span>
-                  ) : (
-                    <span className="mx-auto mt-5 flex h-14 w-14 items-center justify-center rounded-full bg-gray-50 text-2xl transition-transform duration-300 group-hover:scale-110">
-                      {CATEGORY_ICONS[cat.slug] || '📦'}
-                    </span>
-                  )}
-                  <span className="px-3 pb-4 pt-3">
-                    <h3 className="w-full truncate font-heading text-sm font-semibold text-gray-900 transition-colors group-hover:text-primary">
-                      {cat.name}
-                    </h3>
-                    {productCount > 0 && (
-                      <span className="mt-1 block text-xs text-gray-500">
-                        {`${productCount} ${productCount === 1 ? 'product' : 'products'}`}
-                      </span>
-                    )}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* ─── Featured Products ───────────────────────────────────────── */}
-      <section className="site-container px-4 pt-10 sm:px-6 sm:pt-12 lg:px-8">
-        <ShopSectionHeading
-          title="Featured Products"
-          action={
-            <Link
-              href="/products?isFeatured=true"
-              className="text-sm font-medium text-gray-700 transition-colors hover:text-primary"
-            >
-              View All
-            </Link>
-          }
-        />
-
-        <ProductGrid>
-          {loading ? renderProductSkeleton() : featuredProducts.map(renderProductCard)}
-        </ProductGrid>
-
-        {!loading && featuredProducts.length === 0 && (
-          <EmptyState bare icon={Zap} title="No featured products available." />
-        )}
-      </section>
-
-      {/* ─── New Arrivals ────────────────────────────────────────────── */}
-      <section className="site-container px-4 pt-10 sm:px-6 sm:pt-12 lg:px-8">
-        <ShopSectionHeading
-          title="New Arrivals"
-          action={
-            <Link
-              href="/products?sortBy=createdAt&sortOrder=desc"
-              className="text-sm font-medium text-gray-700 transition-colors hover:text-primary"
-            >
-              View All
-            </Link>
-          }
-        />
-
-        <ProductGrid>
-          {loading ? renderProductSkeleton() : newArrivals.map(renderProductCard)}
-        </ProductGrid>
-      </section>
+      {/* Sections in the admin's order; hidden ones are skipped. */}
+      {visibleSections.map((section, i) => (
+        <Fragment key={section.type}>
+          {renderSection(section, visibleSections[i - 1]?.type === 'hero' || i === 0)}
+        </Fragment>
+      ))}
     </div>
   );
 }

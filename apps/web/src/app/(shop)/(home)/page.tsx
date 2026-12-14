@@ -1,5 +1,6 @@
 import { HomePage } from '@/components/home/home-page';
 import { getSiteConfig } from '@/lib/config/site-config';
+import { parseHomeSections } from '@/lib/home-sections';
 import { serverGetRaw } from '@/lib/server-api';
 
 export const revalidate = 300;
@@ -75,6 +76,7 @@ export default async function Page() {
       siteName={settings.general.site_name}
       tagline={settings.general.site_tagline}
       maxDiscountPercent={discount}
+      sections={parseHomeSections(settings.general.home_sections)}
       initialFeatured={featured}
       initialNewArrivals={newArrivals}
       initialCategories={categories}
