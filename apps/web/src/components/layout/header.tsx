@@ -1,13 +1,29 @@
 'use client';
 
-import { ChevronDown, LayoutDashboard, Menu, Search, User, X } from 'lucide-react';
+import {
+  ChevronDown,
+  LayoutDashboard,
+  Menu,
+  Search,
+  User,
+  X,
+  Home,
+  LayoutGrid,
+  ShoppingBag,
+  Percent,
+  BadgeCheck,
+  Sparkles,
+  Truck,
+  Compass,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { CartIcon } from '@/components/cart/cart-icon';
 import { SocialLinks, type SocialSettings } from '@/components/layout/social-links';
-import { ThemeModeSwitcher, ThemeToggle } from '@/components/theme/theme-toggle';
+import { ThemeSwitch, ThemeToggle } from '@/components/theme/theme-toggle';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
 
@@ -349,6 +365,150 @@ interface HeaderProps {
   social?: SocialSettings;
 }
 
+/** Icon for a menu link, by where it goes. */
+function iconForUrl(url: string): LucideIcon {
+  const path = url.split('?')[0] ?? url;
+  if (path === '/') {
+    return Home;
+  }
+  if (path.startsWith('/categor')) {
+    return LayoutGrid;
+  }
+  if (path.startsWith('/products') || path.startsWith('/shop')) {
+    return ShoppingBag;
+  }
+  if (path.startsWith('/deals') || path.startsWith('/sale')) {
+    return Percent;
+  }
+  if (path.startsWith('/brands')) {
+    return BadgeCheck;
+  }
+  if (path.startsWith('/collections')) {
+    return Sparkles;
+  }
+  if (path.startsWith('/orders/track')) {
+    return Truck;
+  }
+  return Compass;
+}
+
+/**
+ * Bottom navigation for phones and tablets, like a mobile app: the first
+ * four menu links as tabs, plus "More" for the rest of the menu, Track Order,
+ * the colour theme, Sign In / Sign Up and social links.
+ */
+function MobileTabBar({
+  items,
+  isActive,
+  moreOpen,
+  onToggleMore,
+  onCloseMore,
+  social,
+}: {
+  items: { id: string; label: string; url: string }[];
+  isActive: (url: string) => boolean;
+  moreOpen: boolean;
+  onToggleMore: () => void;
+  onCloseMore: () => void;
+  social?: SocialSettings;
+}) {
+  const tabs = items.slice(0, 4);
+  const extra = items.slice(4);
+  const tabClass = (active: boolean) =>
+    cn(
+      'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 pt-2 pb-1.5 text-[11px] font-medium leading-none transition-colors',
+      active ? 'text-primary' : 'text-gray-500 hover:text-gray-900',
+    );
+
+  return (
+    <>
+      {moreOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-40 bg-black/30 lg:hidden"
+            onClick={onCloseMore}
+            aria-hidden
+          />
+          <div
+            role="dialog"
+            aria-label="More"
+            className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 max-h-[70dvh] overflow-y-auto border-t border-gray-200 bg-card shadow-[0_-8px_24px_rgba(0,0,0,0.12)] lg:hidden"
+          >
+            <div className="site-container space-y-5 px-4 py-5 sm:px-6">
+              <nav className="flex flex-col divide-y divide-gray-200" aria-label="More pages">
+                {extra.map((link) => (
+                  <Link
+                    key={link.id}
+                    href={link.url}
+                    onClick={onCloseMore}
+                    className={cn(
+                      'py-3 font-heading text-sm font-semibold',
+                      isActive(link.url) ? 'text-primary' : 'text-gray-900 hover:text-primary',
+                    )}
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+                <Link
+                  href="/orders/track"
+                  onClick={onCloseMore}
+                  className="flex items-center gap-2 py-3 font-heading text-sm font-semibold text-gray-900 hover:text-primary"
+                >
+                  <Truck className="h-4 w-4" strokeWidth={1.75} />
+                  Track Order
+                </Link>
+              </nav>
+              <div className="border-t border-gray-200 pt-4">
+                <ThemeSwitch />
+              </div>
+              <MobileAccount onNavigate={onCloseMore} />
+              <SocialLinks social={social} className="border-t border-gray-200 pt-4" />
+            </div>
+          </div>
+        </>
+      )}
+
+      <nav
+        aria-label="Main navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(0,0,0,0.06)] lg:hidden"
+      >
+        <div className="mx-auto flex h-16 max-w-xl items-stretch">
+          {tabs.map((link) => {
+            const Icon = iconForUrl(link.url);
+            const active = isActive(link.url) && !moreOpen;
+            return (
+              <Link
+                key={link.id}
+                href={link.url}
+                aria-current={active ? 'page' : undefined}
+                className={tabClass(active)}
+                onClick={onCloseMore}
+              >
+                <Icon className="h-5 w-5 shrink-0" strokeWidth={active ? 2.25 : 1.75} />
+                <span className="max-w-full truncate px-1">{link.label}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={onToggleMore}
+            aria-expanded={moreOpen}
+            aria-label={moreOpen ? 'Close more menu' : 'More'}
+            className={tabClass(moreOpen)}
+          >
+            {moreOpen ? (
+              <X className="h-5 w-5 shrink-0" strokeWidth={2.25} />
+            ) : (
+              <Menu className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+            )}
+            <span>More</span>
+          </button>
+        </div>
+      </nav>
+    </>
+  );
+}
+
 /**
  * Main site header, three tiers:
  *  1. Coral utility bar — "Follow us" social links, account links.
@@ -488,72 +648,25 @@ export function Header({ siteName = 'Store', logoUrl, menu, social }: HeaderProp
             ))}
           </nav>
 
-          {/* Mobile menu bar */}
-          <div className="flex h-12 items-center justify-between lg:hidden">
-            <button
-              type="button"
-              className="flex items-center gap-2.5 font-heading text-sm font-semibold text-gray-900"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
-              aria-expanded={mobileMenuOpen}
-            >
-              {mobileMenuOpen ? (
-                <X className="h-5 w-5" strokeWidth={2} />
-              ) : (
-                <Menu className="h-5 w-5" strokeWidth={2} />
-              )}
-              Menu
-            </button>
-            <div className="md:hidden">
-              <MobileAccountMenu />
+          {/* Phones: search and account (the menu is the bottom tab bar) */}
+          <div className="flex h-14 items-center gap-3 md:hidden">
+            <div className="min-w-0 flex-1">
+              <SearchBar />
             </div>
+            <MobileAccountMenu />
           </div>
         </div>
       </div>
 
-      {/* Mobile menu panel */}
-      {mobileMenuOpen && (
-        <div className="max-h-[calc(100dvh-7rem)] overflow-y-auto border-b border-gray-200 bg-card lg:hidden">
-          <div className="site-container space-y-5 px-4 py-4 sm:px-6">
-            <div className="md:hidden">
-              <SearchBar />
-            </div>
-
-            <nav className="flex flex-col divide-y divide-gray-200" aria-label="Mobile navigation">
-              {navItems.map((link) => (
-                <Link
-                  key={link.id}
-                  href={link.url}
-                  aria-current={isActiveLink(link.url) ? 'page' : undefined}
-                  className={cn(
-                    'py-3 font-heading text-sm font-semibold transition-colors',
-                    isActiveLink(link.url) ? 'text-primary' : 'text-gray-900 hover:text-primary',
-                  )}
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  {link.label}
-                </Link>
-              ))}
-              <Link
-                href="/orders/track"
-                className="py-3 font-heading text-sm font-semibold text-gray-900 hover:text-primary"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Track Order
-              </Link>
-            </nav>
-
-            <div className="space-y-2 border-t border-gray-200 pt-4">
-              <p className="eyebrow">Theme</p>
-              <ThemeModeSwitcher />
-            </div>
-
-            <MobileAccount onNavigate={() => setMobileMenuOpen(false)} />
-
-            <SocialLinks social={social} className="border-t border-gray-200 pt-4" />
-          </div>
-        </div>
-      )}
+      {/* ─── Phones & tablets: app-style bottom tab bar ─────── */}
+      <MobileTabBar
+        items={navItems}
+        isActive={isActiveLink}
+        moreOpen={mobileMenuOpen}
+        onToggleMore={() => setMobileMenuOpen((v) => !v)}
+        onCloseMore={() => setMobileMenuOpen(false)}
+        social={social}
+      />
     </header>
   );
 }
