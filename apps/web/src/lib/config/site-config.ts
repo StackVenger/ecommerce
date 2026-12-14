@@ -329,7 +329,13 @@ export async function getSiteConfig(): Promise<SiteConfig> {
   ]);
 
   return {
-    settings,
+    settings: {
+      ...settings,
+      // WhatsApp (header, footer, CMS {{whatsapp}}) uses the store phone the
+      // admin saves in Settings > General, so there is one number to keep
+      // right. No phone saved = no WhatsApp link, never a placeholder.
+      social: { ...settings.social, whatsapp_number: settings.general.phone?.trim() || '' },
+    },
     theme,
     menus: { header: headerMenu, footer: footerMenu, mobile: mobileMenu },
     banners: {
