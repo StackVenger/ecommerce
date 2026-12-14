@@ -26,6 +26,7 @@ import { RichTextEditor } from '@/components/admin/ui/rich-text-editor';
 import { toastProductErrors } from '@/lib/admin/product-form';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
+import { productSlug } from '@/lib/product-slug';
 import { cn } from '@/lib/utils';
 
 // ──────────────────────────────────────────────────────────
@@ -99,19 +100,6 @@ const tabs: { id: TabId; label: string; icon: React.ComponentType<{ className?: 
   { id: 'variants', label: 'Variants', icon: Layers },
   { id: 'categorization', label: 'Categories & SEO', icon: Tag },
 ];
-
-// ──────────────────────────────────────────────────────────
-// Slug generator
-// ──────────────────────────────────────────────────────────
-
-function generateSlug(name: string): string {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/[\s_]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
 
 // ──────────────────────────────────────────────────────────
 // Variant hydration
@@ -285,6 +273,8 @@ export default function AdminProductEditPage() {
    * Variants are keyed by canonical option fingerprint, matching how the
    * backend identifies variants in replaceVariants.
    */
+  // The saved name and URL slug, so the slug preview can tell a rename.
+  const savedSlugRef = useRef({ name: '', slug: '' });
   const initialStockRef = useRef<{
     productQuantity: number;
     variants: Map<string, number>;
@@ -339,6 +329,7 @@ export default function AdminProductEditPage() {
         };
 
         setExistingImages(images);
+        savedSlugRef.current = { name: (product.name ?? '').trim(), slug: product.slug ?? '' };
         setFormData({
           name: product.name ?? '',
           nameBn: product.nameBn ?? '',
@@ -480,8 +471,11 @@ export default function AdminProductEditPage() {
   const updateField = <K extends keyof ProductFormData>(field: K, value: ProductFormData[K]) => {
     setFormData((prev) => {
       const next = { ...prev, [field]: value };
+      // The URL slug follows the name and cannot be edited: renaming shows
+      // the new URL, going back to the saved name shows the saved one.
       if (field === 'name' && typeof value === 'string') {
-        next.slug = generateSlug(value);
+        const saved = savedSlugRef.current;
+        next.slug = value.trim() === saved.name ? saved.slug : productSlug(value) || saved.slug;
       }
       return next;
     });
@@ -539,7 +533,6 @@ export default function AdminProductEditPage() {
         name: formData.name.trim(),
         description: formData.description.trim(),
         descriptionBn: formData.descriptionBn.trim() || undefined,
-        slug: formData.slug.trim().toLowerCase() || undefined,
         sku: formData.sku.trim().toUpperCase() || undefined,
         price: formData.price,
         compareAtPrice: formData.compareAtPrice ?? undefined,
@@ -561,6 +554,9 @@ export default function AdminProductEditPage() {
       const updated = patchResponse?.data ?? patchResponse;
 
       if (updated) {
+        if (updated.slug) {
+          savedSlugRef.current = { name: (updated.name ?? '').trim(), slug: updated.slug };
+        }
         setFormData((prev) => ({
           ...prev,
           name: updated.name ?? prev.name,
@@ -894,28 +890,23 @@ export default function AdminProductEditPage() {
               <label htmlFor="edit-slug" className="field-label">
                 URL Slug
               </label>
-              <div className="flex min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-card transition-all focus-within:border-brand-300 focus-within:ring-2 focus-within:ring-brand-500/10">
-                <span className="inline-flex shrink-0 items-center border-r border-gray-200 bg-gray-50 px-4 text-sm text-gray-500">
+              <div className="flex min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-gray-50">
+                <span className="inline-flex shrink-0 items-center border-r border-gray-200 px-4 text-sm text-gray-500">
                   /products/
                 </span>
                 <input
                   id="edit-slug"
                   type="text"
                   value={formData.slug}
-                  onChange={(e) =>
-                    updateField(
-                      'slug',
-                      e.target.value
-                        .toLowerCase()
-                        .replace(/[^a-z0-9-]/g, '-')
-                        .replace(/-+/g, '-'),
-                    )
-                  }
-                  className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm font-medium outline-none"
+                  readOnly
+                  tabIndex={-1}
+                  placeholder="Made from the product name"
+                  className="min-w-0 flex-1 cursor-default bg-transparent px-4 py-3 text-sm font-medium text-gray-600 outline-none"
                 />
               </div>
-              <p className="mt-1.5 text-xs text-amber-700">
-                ⚠️ Changing the URL will break existing links to this product.
+              <p className="field-hint mt-1.5">
+                Made automatically from the product name, and cannot be edited. Renaming the product
+                changes it; old links still redirect to the new one.
               </p>
             </div>
 

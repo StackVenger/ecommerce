@@ -14,6 +14,7 @@ import { RichTextEditor } from '@/components/admin/ui/rich-text-editor';
 import { toastProductErrors } from '@/lib/admin/product-form';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
+import { productSlug } from '@/lib/product-slug';
 import { cn } from '@/lib/utils';
 
 // ──────────────────────────────────────────────────────────
@@ -86,19 +87,6 @@ const tabs: Tab[] = [
 ];
 
 // ──────────────────────────────────────────────────────────
-// Slug generator
-// ──────────────────────────────────────────────────────────
-
-function generateSlug(name: string): string {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/[\s_]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
-// ──────────────────────────────────────────────────────────
 // Product Creation Page
 // ──────────────────────────────────────────────────────────
 
@@ -139,9 +127,9 @@ export default function AdminProductCreatePage() {
     setFormData((prev) => {
       const next = { ...prev, [field]: value };
 
-      // Auto-generate slug from name
+      // The URL slug always follows the name and cannot be edited.
       if (field === 'name' && typeof value === 'string') {
-        next.slug = generateSlug(value);
+        next.slug = productSlug(value);
       }
 
       return next;
@@ -290,7 +278,7 @@ export default function AdminProductCreatePage() {
       router.push(`/admin/products/${product.id}/edit`);
     } catch (err) {
       console.error('Failed to create product:', err);
-      // The API explains what it rejected (e.g. a duplicate SKU or slug).
+      // The API explains what it rejected (e.g. a duplicate name or SKU).
       toast.error(getApiErrorMessage(err, 'Failed to create product'));
     } finally {
       setIsSaving(false);
@@ -398,21 +386,26 @@ export default function AdminProductCreatePage() {
             {/* Slug */}
             <div>
               <label htmlFor="slug" className="field-label">
-                URL Slug <span className="text-red-500">*</span>
+                URL Slug
               </label>
-              <div className="flex min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-card transition-all focus-within:border-brand-300 focus-within:ring-2 focus-within:ring-brand-500/10">
-                <span className="inline-flex shrink-0 items-center border-r border-gray-200 bg-gray-50 px-4 text-sm text-gray-500">
+              <div className="flex min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-gray-50">
+                <span className="inline-flex shrink-0 items-center border-r border-gray-200 px-4 text-sm text-gray-500">
                   /products/
                 </span>
                 <input
                   id="slug"
                   type="text"
                   value={formData.slug}
-                  onChange={(e) => updateField('slug', e.target.value)}
-                  className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm font-medium outline-none"
+                  readOnly
+                  tabIndex={-1}
+                  placeholder="Made from the product name"
+                  className="min-w-0 flex-1 cursor-default bg-transparent px-4 py-3 text-sm font-medium text-gray-600 outline-none"
                 />
               </div>
-              {errors.slug && <p className="field-error">{errors.slug}</p>}
+              <p className="field-hint mt-1.5">
+                Made automatically from the product name, and cannot be edited. Product names must
+                be unique.
+              </p>
             </div>
 
             {/* Description */}
