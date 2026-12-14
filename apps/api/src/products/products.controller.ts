@@ -11,6 +11,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  UseInterceptors,
 } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import { IsString, IsNotEmpty, IsOptional, IsNumber, IsBoolean, IsArray } from 'class-validator';
@@ -26,6 +27,7 @@ import { ProductFilterDto } from './dto/product-filter.dto';
 import { ReplaceVariantsDto } from './dto/replace-variants.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductsService } from './products.service';
+import { RefreshStorefrontInterceptor } from './refresh-storefront.interceptor';
 import { CurrentUser, AuthenticatedUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -80,6 +82,7 @@ class ReorderImagesDto {
 
 @Controller('products')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@UseInterceptors(RefreshStorefrontInterceptor)
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
