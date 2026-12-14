@@ -1,11 +1,14 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useState, useCallback } from 'react';
+import { ShieldOff } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useState, useCallback, useEffect } from 'react';
 
 import { AdminSidebar } from '@/components/admin/admin-sidebar';
 import { AdminTopbar } from '@/components/admin/admin-topbar';
 import { useAuth } from '@/hooks/use-auth';
+import { canOpenAdminPage, firstAllowedAdminPage } from '@/lib/admin/access';
 import { cn } from '@/lib/utils';
 
 // ──────────────────────────────────────────────────────────
@@ -21,6 +24,16 @@ import { cn } from '@/lib/utils';
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
+  // A custom staff role only opens its own areas (the API enforces the same).
+  const allowed = canOpenAdminPage(user, pathname);
+  const home = firstAllowedAdminPage(user);
+  // The dashboard needs report access: send others to their first page.
+  useEffect(() => {
+    if (!isLoading && user && !allowed && pathname === '/admin' && home && home !== '/admin') {
+      router.replace(home);
+    }
+  }, [isLoading, user, allowed, pathname, home, router]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
@@ -89,7 +102,29 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         />
 
         {/* Page content */}
-        <main className="min-w-0 flex-1 px-4 pb-10 pt-2 sm:px-6 lg:px-8">{children}</main>
+        <main className="min-w-0 flex-1 px-4 pb-10 pt-2 sm:px-6 lg:px-8">
+          {allowed ? (
+            children
+          ) : pathname === '/admin' && home ? null : (
+            <div className="bento-card mx-auto mt-16 max-w-md p-8 text-center">
+              <ShieldOff className="mx-auto h-10 w-10 text-gray-400" strokeWidth={1.5} />
+              <h1 className="mt-4 font-heading text-lg font-semibold text-gray-900">
+                You don’t have access to this page
+              </h1>
+              <p className="mt-2 text-sm text-gray-600">
+                {user?.staffRoleName
+                  ? `Your role (${user.staffRoleName}) doesn’t include this area.`
+                  : 'Your role doesn’t include this area.'}{' '}
+                Ask a Super Admin if you need it.
+              </p>
+              {home && (
+                <Link href={home} className="btn btn-primary mt-6">
+                  Go to my admin pages
+                </Link>
+              )}
+            </div>
+          )}
+        </main>
       </div>
     </div>
   );

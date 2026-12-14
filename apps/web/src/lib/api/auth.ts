@@ -60,6 +60,9 @@ function normalizeAuthResponse(raw: any): AuthResponse & { refreshMaxAge?: numbe
     phone: raw.user.phone ?? undefined,
     hasPassword: raw.user.hasPassword ?? undefined,
     createdAt: raw.user.createdAt,
+    // Custom staff role (null = full access); decides the admin menu.
+    staffRoleName: raw.user.staffRoleName ?? null,
+    staffPermissions: raw.user.staffPermissions ?? null,
   };
 
   const tokens: AuthTokens = raw.tokens
@@ -199,6 +202,8 @@ export async function getProfile(): Promise<AuthUser> {
     phone: raw.phone ?? undefined,
     hasPassword: raw.hasPassword ?? undefined,
     createdAt: raw.createdAt,
+    staffRoleName: raw.staffRoleName ?? null,
+    staffPermissions: raw.staffPermissions ?? null,
   };
 }
 
@@ -220,6 +225,8 @@ export async function updateProfile(payload: UpdateProfileInput): Promise<AuthUs
     emailVerified: raw.emailVerified ?? false,
     phone: raw.phone ?? undefined,
     createdAt: raw.createdAt,
+    staffRoleName: raw.staffRoleName ?? null,
+    staffPermissions: raw.staffPermissions ?? null,
   };
 }
 
