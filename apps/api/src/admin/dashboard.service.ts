@@ -183,12 +183,9 @@ export class DashboardService {
       this.prisma.order.count({
         where: { status: 'PROCESSING' },
       }),
-      this.prisma.product.count({
-        where: {
-          status: 'ACTIVE',
-          quantity: { lte: 10 },
-        },
-      }),
+      // Same rule and same set as the products list's Low Stock filter, so
+      // the box, the Pulse line and the list it opens show one number.
+      productIdsByStock(this.prisma, 'restock').then((ids) => ids.length),
       this.prisma.payment.aggregate({
         _sum: { amount: true },
         where: { status: 'PAID', paidAt: { gte: start, lte: end } },
@@ -381,7 +378,8 @@ export class DashboardService {
       })
       .sort((x, y) => x.stock - y.stock)
       .slice(0, 20);
-    return { items, total: products.length };
+    // total matches the products list's Low Stock filter (all statuses).
+    return { items, total: ids.length };
   }
 
   // ─── Chart Data Helpers ─────────────────────────────────────────────────────
