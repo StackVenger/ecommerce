@@ -90,3 +90,49 @@ export function ThemeModeSwitcher({ className }: { className?: string }) {
     </div>
   );
 }
+
+// ──────────────────────────────────────────────────────────
+// Dark mode switch
+// ──────────────────────────────────────────────────────────
+
+/**
+ * "Dark mode" on/off switch for menus: one tap flips between light and dark
+ * (no "system" choice to think about).
+ */
+export function ThemeSwitch({ className }: { className?: string }) {
+  const { resolved, toggle } = useColorMode();
+  const isDark = resolved === 'dark';
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isDark}
+      onClick={toggle}
+      className={cn('flex w-full items-center justify-between gap-3 py-1 text-left', className)}
+    >
+      <span className="flex items-center gap-2 font-heading text-sm font-semibold text-gray-900">
+        {isDark ? (
+          <Moon className="h-4 w-4" strokeWidth={1.75} />
+        ) : (
+          <Sun className="h-4 w-4" strokeWidth={1.75} />
+        )}
+        Dark mode
+      </span>
+      <span
+        aria-hidden
+        className={cn(
+          'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors',
+          isDark ? 'bg-primary' : 'bg-gray-300',
+        )}
+      >
+        <span
+          className={cn(
+            'inline-block h-5 w-5 rounded-full bg-white shadow transition-transform',
+            isDark ? 'translate-x-[1.375rem]' : 'translate-x-0.5',
+          )}
+        />
+      </span>
+    </button>
+  );
+}
