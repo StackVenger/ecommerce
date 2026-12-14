@@ -61,20 +61,30 @@ function normalizeProduct(raw: any): Product {
   };
 }
 
-export default function DealsPage() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+/**
+ * Deals (discounted products). The server page passes the product list, so
+ * the deals are in the HTML; the browser only loads them if it couldn't.
+ */
+export default function DealsView({ initialRaw }: { initialRaw: unknown[] | null }) {
+  const [products, setProducts] = useState<Product[]>(() =>
+    (initialRaw ?? []).map(normalizeProduct).filter((p) => p.compareAtPrice !== null),
+  );
+  const [loading, setLoading] = useState(initialRaw === null);
 
   useEffect(() => {
+    if (initialRaw !== null) {
+      return;
+    }
     apiClient
       .get('/products?limit=60&sortBy=price&sortOrder=asc')
       .then(({ data }) => {
         const rawList = data.data?.products ?? data.data ?? [];
         const normalized = rawList.map(normalizeProduct);
-        setProducts(normalized.filter((p) => p.compareAtPrice !== null));
+        setProducts(normalized.filter((p: Product) => p.compareAtPrice !== null));
       })
       .catch(() => {})
       .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const formatPrice = (price: number) => `৳${price.toLocaleString('en-BD')}`;
