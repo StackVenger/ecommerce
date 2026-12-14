@@ -278,7 +278,7 @@ export class AuthService {
     const { password: _, ...userWithoutPassword } = user;
 
     return {
-      user: userWithoutPassword,
+      user: { ...userWithoutPassword, ...(await this.staffAccess(user.id, user.role)) },
       ...tokens,
     };
   }
@@ -352,7 +352,7 @@ export class AuthService {
     const { refreshToken: _, ...userWithoutToken } = user;
 
     return {
-      user: userWithoutToken,
+      user: { ...userWithoutToken, ...(await this.staffAccess(user.id, user.role)) },
       ...tokens,
     };
   }
@@ -834,7 +834,34 @@ export class AuthService {
     }
 
     const { password, ...rest } = user;
-    return { ...rest, hasPassword: !!password };
+    return {
+      ...rest,
+      hasPassword: !!password,
+      ...(await this.staffAccess(user.id, user.role)),
+    };
+  }
+
+  /**
+   * What an admin may open in the admin panel, for the browser (the API
+   * enforces the same permissions on every request). An ADMIN with a staff
+   * role gets that role's permissions; SUPER_ADMIN and an ADMIN without a
+   * staff role get null, meaning full access; customers get null too.
+   */
+  private async staffAccess(
+    userId: string,
+    role: string,
+  ): Promise<{ staffRoleName: string | null; staffPermissions: string[] | null }> {
+    if (role !== 'ADMIN') {
+      return { staffRoleName: null, staffPermissions: null };
+    }
+    const row = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { staffRole: { select: { name: true, permissions: true } } },
+    });
+    return {
+      staffRoleName: row?.staffRole?.name ?? null,
+      staffPermissions: row?.staffRole ? row.staffRole.permissions.map(String) : null,
+    };
   }
 
   /**
@@ -901,7 +928,7 @@ export class AuthService {
 
     this.logger.log(`Profile updated for user: ${updatedUser.email}`);
 
-    return updatedUser;
+    return { ...updatedUser, ...(await this.staffAccess(updatedUser.id, updatedUser.role)) };
   }
 
   /**

@@ -18,8 +18,10 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
+import { useAuth } from '@/hooks/use-auth';
+import { canOpenAdminPage } from '@/lib/admin/access';
 import { cn } from '@/lib/utils';
 
 // ──────────────────────────────────────────────────────────
@@ -52,6 +54,7 @@ const navigation: NavItem[] = [
       { label: 'Add Product', href: '/admin/products/new' },
       { label: 'Categories', href: '/admin/categories' },
       { label: 'Brands', href: '/admin/brands' },
+      { label: 'Product Questions', href: '/admin/questions' },
     ],
   },
   {
@@ -68,7 +71,6 @@ const navigation: NavItem[] = [
     children: [
       { label: 'All Customers', href: '/admin/customers' },
       { label: 'Reviews', href: '/admin/reviews' },
-      { label: 'Questions', href: '/admin/questions' },
     ],
   },
   {
@@ -127,6 +129,24 @@ export function AdminSidebar({
   onMobileClose,
 }: AdminSidebarProps) {
   const pathname = usePathname();
+  const { user } = useAuth();
+  // Only what this admin may open: a custom staff role sees just its areas
+  // (e.g. a products-only role sees Products); empty sections are dropped.
+  const items = useMemo(
+    () =>
+      navigation
+        .map((item) =>
+          item.children
+            ? { ...item, children: item.children.filter((c) => canOpenAdminPage(user, c.href)) }
+            : item,
+        )
+        .filter((item) =>
+          item.children
+            ? item.children.length > 0
+            : !item.href || canOpenAdminPage(user, item.href),
+        ),
+    [user],
+  );
   const [expandedSections, setExpandedSections] = useState<string[]>(() => {
     // Auto-expand the section that matches the current path
     return navigation
@@ -199,7 +219,7 @@ export function AdminSidebar({
           className={cn('scrollbar-thin flex-1 overflow-y-auto py-4', collapsed ? 'px-2' : 'px-0')}
         >
           <SidebarNav
-            items={navigation}
+            items={items}
             collapsed={collapsed}
             expandedSections={expandedSections}
             toggleSection={toggleSection}
@@ -240,7 +260,7 @@ export function AdminSidebar({
         {/* Mobile Navigation */}
         <nav className="scrollbar-thin flex-1 overflow-y-auto py-4">
           <SidebarNav
-            items={navigation}
+            items={items}
             collapsed={false}
             expandedSections={expandedSections}
             toggleSection={toggleSection}

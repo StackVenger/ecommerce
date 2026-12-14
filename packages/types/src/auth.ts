@@ -42,6 +42,13 @@ export interface AuthUser {
   phone?: string;
   hasPassword?: boolean;
   createdAt: string;
+  /** Admin with a custom staff role: its name. */
+  staffRoleName?: string | null;
+  /**
+   * Admin with a custom staff role: what it may do (e.g. "products:view").
+   * null / absent = full access (Super Admin, or Admin without a staff role).
+   */
+  staffPermissions?: string[] | null;
 }
 
 export interface ForgotPasswordRequest {
