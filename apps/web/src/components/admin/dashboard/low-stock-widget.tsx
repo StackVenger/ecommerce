@@ -74,7 +74,7 @@ export function LowStockWidget({ data, loading, className }: LowStockWidgetProps
         }
         action={
           <Link
-            href="/admin/products?filter=low-stock"
+            href="/admin/products?status=low-stock"
             className="btn-icon h-10 w-10 rounded-xl bg-orange-50 text-orange-500 hover:bg-orange-100"
             aria-label="View all low stock products"
           >
@@ -131,7 +131,7 @@ export function LowStockWidget({ data, loading, className }: LowStockWidgetProps
 
       {!isLoading && alerts.length > 0 && (
         <Link
-          href="/admin/products?filter=low-stock"
+          href="/admin/products?status=low-stock"
           className="mt-6 flex items-center justify-center gap-1.5 rounded-2xl bg-gray-50 py-3 text-[10px] font-black uppercase tracking-widest text-gray-500 transition-all hover:bg-gray-100 hover:text-gray-900"
         >
           View all

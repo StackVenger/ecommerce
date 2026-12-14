@@ -19,6 +19,7 @@ import { CreateVariantDto, UpdateVariantDto } from './dto/create-variant.dto';
 import { ProductFilterDto, ProductSortBy, SortOrder } from './dto/product-filter.dto';
 import { ReplaceVariantsDto } from './dto/replace-variants.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import { productIdsByStock } from './stock-filter';
 import { UploadService } from '../upload/upload.service';
 
 /**
@@ -381,9 +382,9 @@ export class ProductsService {
     // Stock filters use the same rule as the admin Stock column, with each
     // product's and each variant's own alert level (not a fixed 10).
     if (outOfStock) {
-      and.push({ id: { in: await this.productIdsByStock('out') } });
+      and.push({ id: { in: await productIdsByStock(this.prisma, 'out') } });
     } else if (lowStock) {
-      and.push({ id: { in: await this.productIdsByStock('restock') } });
+      and.push({ id: { in: await productIdsByStock(this.prisma, 'restock') } });
     }
 
     if (categoryId) {
@@ -2023,50 +2024,6 @@ export class ProductsService {
       categoryName: category.name,
       productIds: dto.productIds,
     };
-  }
-
-  /**
-   * Product ids by stock condition — the same rule as the admin Stock column
-   * (apps/web components/admin/products/stock-status.tsx):
-   *
-   * - out:     no active variants and quantity <= 0, or every active
-   *            variant has quantity <= 0
-   * - restock: no active variants and 0 < quantity <= the product's alert
-   *            level (Inventory.lowStockThreshold, 10 if none); or some
-   *            active variant still in stock and some active variant at or
-   *            below its own alert level (sold out included)
-   */
-  private async productIdsByStock(kind: 'out' | 'restock'): Promise<string[]> {
-    const rows =
-      kind === 'out'
-        ? await this.prisma.$queryRaw<{ id: string }[]>`
-            SELECT p.id FROM products p
-            WHERE (
-              NOT EXISTS (SELECT 1 FROM product_variants v
-                          WHERE v."productId" = p.id AND v."isActive")
-              AND p.quantity <= 0
-            ) OR (
-              EXISTS (SELECT 1 FROM product_variants v
-                      WHERE v."productId" = p.id AND v."isActive")
-              AND NOT EXISTS (SELECT 1 FROM product_variants v
-                              WHERE v."productId" = p.id AND v."isActive" AND v.quantity > 0)
-            )`
-        : await this.prisma.$queryRaw<{ id: string }[]>`
-            SELECT p.id FROM products p
-            LEFT JOIN inventories i ON i."productId" = p.id
-            WHERE (
-              NOT EXISTS (SELECT 1 FROM product_variants v
-                          WHERE v."productId" = p.id AND v."isActive")
-              AND p.quantity > 0
-              AND p.quantity <= COALESCE(i."lowStockThreshold", 10)
-            ) OR (
-              EXISTS (SELECT 1 FROM product_variants v
-                      WHERE v."productId" = p.id AND v."isActive" AND v.quantity > 0)
-              AND EXISTS (SELECT 1 FROM product_variants v
-                          WHERE v."productId" = p.id AND v."isActive"
-                            AND v.quantity <= v."lowStockThreshold")
-            )`;
-    return rows.map((r) => r.id);
   }
 }
 

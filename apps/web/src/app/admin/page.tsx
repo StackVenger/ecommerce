@@ -108,7 +108,12 @@ function DashboardGrid({
 }) {
   const charts = useDashboardCharts(dateRange);
   // Fetched once here and shared by the Pulse, ledger and stock tiles.
-  const { activity: activityData, isLoading: activityLoading } = useDashboardActivity();
+  const {
+    activity: activityData,
+    isLoading: activityLoading,
+    updatedAt: activityUpdatedAt,
+    stale: activityStale,
+  } = useDashboardActivity();
   const activity = { data: activityData ?? null, isLoading: activityLoading };
 
   return (
@@ -137,6 +142,8 @@ function DashboardGrid({
       <ActivityFeed
         data={activity.data}
         loading={activity.isLoading}
+        updatedAt={activityUpdatedAt}
+        stale={activityStale}
         limit={8}
         className="col-span-2 md:col-span-3 xl:col-span-3"
       />
@@ -166,7 +173,7 @@ function DashboardGrid({
           loading={statsLoading}
         />
         <HubStat
-          href="/admin/products?filter=low-stock"
+          href="/admin/products?status=low-stock"
           label="Low Stock"
           value={stats?.lowStockProducts.toLocaleString()}
           icon={AlertTriangle}

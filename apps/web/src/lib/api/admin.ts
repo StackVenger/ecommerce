@@ -77,6 +77,8 @@ export interface ActivityData {
   recentOrders: RecentOrder[];
   recentRegistrations: RecentRegistration[];
   lowStockAlerts: LowStockAlert[];
+  /** Every product that needs restocking (lowStockAlerts lists the first 20). */
+  lowStockCount?: number;
 }
 
 // ──────────────────────────────────────────────────────────
