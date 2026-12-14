@@ -16,3 +16,14 @@ export function productSlug(name: string): string {
     .replace(new RegExp(`-?${PRODUCT_SLUG_SUFFIX}$`), '');
   return base ? `${base}-${PRODUCT_SLUG_SUFFIX}` : '';
 }
+
+/**
+ * Start of the generated variant SKUs, from the product name:
+ * "Vivo F23" → "VIVOF23", so variants become VIVOF23-RED-8GB.
+ */
+export function skuBaseFromName(name: string): string {
+  return name
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '')
+    .slice(0, 12);
+}

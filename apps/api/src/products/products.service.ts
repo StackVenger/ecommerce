@@ -209,6 +209,17 @@ export class ProductsService {
     return attrPart ? `${base}-${attrPart}-${random}` : `${base}-VAR-${random}`;
   }
 
+  /** Throws a 409 naming the product that already has this SKU. */
+  private async assertSkuFree(sku: string, excludeId?: string): Promise<void> {
+    const clash = await this.prisma.product.findFirst({
+      where: { sku, ...(excludeId ? { NOT: { id: excludeId } } : {}) },
+      select: { id: true, name: true },
+    });
+    if (clash) {
+      throw new ConflictException(`SKU "${sku}" is already used by "${clash.name}"`);
+    }
+  }
+
   private async ensureUniqueSku(sku: string): Promise<string> {
     let currentSku = sku;
 
@@ -270,8 +281,11 @@ export class ProductsService {
     const slug = this.generateSlug(dto.name);
     await this.assertUniqueName(dto.name, slug);
 
-    const rawSku = this.generateSku(dto.name);
-    const sku = await this.ensureUniqueSku(rawSku);
+    const typedSku = dto.sku?.trim().toUpperCase().replace(/\s+/g, '-');
+    if (typedSku) {
+      await this.assertSkuFree(typedSku);
+    }
+    const sku = typedSku || (await this.ensureUniqueSku(this.generateSku(dto.name)));
 
     const category = await this.prisma.category.findUnique({
       where: { id: dto.categoryId },
@@ -835,13 +849,7 @@ export class ProductsService {
 
     const explicitSku = dto.sku?.trim().toUpperCase();
     if (explicitSku && explicitSku !== existing.sku) {
-      const clash = await this.prisma.product.findFirst({
-        where: { sku: explicitSku, NOT: { id } },
-        select: { id: true },
-      });
-      if (clash) {
-        throw new BadRequestException(`SKU "${explicitSku}" is already in use`);
-      }
+      await this.assertSkuFree(explicitSku, id);
       updateData.sku = explicitSku;
     }
 
@@ -1369,6 +1377,25 @@ export class ProductsService {
       }),
     );
 
+    // Every variant SKU must be unique: refuse with a message rather than
+    // silently keeping the old SKU.
+    const seenSkus = new Set<string>();
+    for (const sku of payloadSkus) {
+      if (seenSkus.has(sku)) {
+        throw new BadRequestException(`Two variants have the same SKU "${sku}"`);
+      }
+      seenSkus.add(sku);
+    }
+    const takenElsewhere = await this.prisma.productVariant.findFirst({
+      where: { sku: { in: payloadSkus }, NOT: { productId } },
+      select: { sku: true, product: { select: { name: true } } },
+    });
+    if (takenElsewhere) {
+      throw new ConflictException(
+        `SKU "${takenElsewhere.sku}" is already used by "${takenElsewhere.product.name}"`,
+      );
+    }
+
     // Exactly one variant carries isDefault=true. If the admin marked
     // multiple, the first one wins; if none, default to index 0 so the
     // storefront always has something to display.
@@ -1511,14 +1538,18 @@ export class ProductsService {
             data.quantity = payload.stock;
           }
           if (desiredSku && desiredSku !== existing.sku) {
-            // Check for clash on the new SKU; skip rename silently on conflict.
+            // Another variant of this product (e.g. a removed one) may
+            // still hold the SKU: say so instead of keeping the old SKU.
             const clash = await tx.productVariant.findFirst({
               where: { sku: desiredSku, NOT: { id: existing.id } },
               select: { id: true },
             });
-            if (!clash) {
-              data.sku = desiredSku;
+            if (clash) {
+              throw new ConflictException(
+                `SKU "${desiredSku}" is already used by another variant of this product`,
+              );
             }
+            data.sku = desiredSku;
           }
           await tx.productVariant.update({ where: { id: existing.id }, data });
           await tx.productVariantAttributeValue.deleteMany({

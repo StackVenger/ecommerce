@@ -26,7 +26,7 @@ import { RichTextEditor } from '@/components/admin/ui/rich-text-editor';
 import { toastProductErrors } from '@/lib/admin/product-form';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
-import { productSlug } from '@/lib/product-slug';
+import { productSlug, skuBaseFromName } from '@/lib/product-slug';
 import { cn } from '@/lib/utils';
 
 // ──────────────────────────────────────────────────────────
@@ -533,7 +533,11 @@ export default function AdminProductEditPage() {
         name: formData.name.trim(),
         description: formData.description.trim(),
         descriptionBn: formData.descriptionBn.trim() || undefined,
-        sku: formData.sku.trim().toUpperCase() || undefined,
+        // With variants, each variant has its own SKU; the product's is left as is.
+        sku:
+          formData.variants.length === 0
+            ? formData.sku.trim().toUpperCase() || undefined
+            : undefined,
         price: formData.price,
         compareAtPrice: formData.compareAtPrice ?? undefined,
         costPrice: formData.costPrice ?? undefined,
@@ -674,8 +678,10 @@ export default function AdminProductEditPage() {
         })
         .catch((err) => {
           console.error('Failed to replace variants:', err);
-          toast.error('Variant sync failed — other changes were saved');
-          throw err;
+          // The save handler shows this as the one error toast.
+          throw new Error(
+            `Variants were not saved: ${getApiErrorMessage(err, 'please retry')}. Other changes were saved.`,
+          );
         });
 
       // Refetch so new variant IDs, images, and any server-normalised fields
@@ -940,19 +946,36 @@ export default function AdminProductEditPage() {
               />
             </div>
 
-            <div className="sm:max-w-xs">
-              <label htmlFor="edit-sku" className="field-label">
-                SKU
-              </label>
-              <input
-                id="edit-sku"
-                type="text"
-                value={formData.sku}
-                onChange={(e) => updateField('sku', e.target.value)}
-                onBlur={(e) => updateField('sku', e.target.value.toUpperCase())}
-                className="field-input w-full uppercase"
-              />
-            </div>
+            {/* SKU: one per product, or one per variant when it has variants */}
+            {formData.variants.length > 0 ? (
+              <div>
+                <span className="field-label">SKU</span>
+                <p className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
+                  This product has variants, so each variant has its own SKU.{' '}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('variants')}
+                    className="font-semibold text-primary underline-offset-2 hover:underline"
+                  >
+                    Set them in the Variants tab
+                  </button>
+                </p>
+              </div>
+            ) : (
+              <div className="sm:max-w-xs">
+                <label htmlFor="edit-sku" className="field-label">
+                  SKU
+                </label>
+                <input
+                  id="edit-sku"
+                  type="text"
+                  value={formData.sku}
+                  onChange={(e) => updateField('sku', e.target.value)}
+                  onBlur={(e) => updateField('sku', e.target.value.toUpperCase())}
+                  className="field-input w-full uppercase"
+                />
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -986,7 +1009,7 @@ export default function AdminProductEditPage() {
             onOptionsChange={(options) => updateField('options', options)}
             onVariantsChange={(variants) => updateField('variants', variants)}
             basePrice={formData.price}
-            baseSku={formData.sku}
+            baseSku={skuBaseFromName(formData.name) || formData.sku}
             productImages={formData.images}
           />
         </>
