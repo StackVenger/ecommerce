@@ -11,7 +11,7 @@ import { Breadcrumbs, EmptyState, PageHeader } from '@/components/ui/bento';
 import { useAuth } from '@/hooks/use-auth';
 import { useCart } from '@/hooks/use-cart';
 import { getAddresses, type Address } from '@/lib/api/addresses';
-import { getSessionId } from '@/lib/api/cart';
+import { getSessionId, type CartItem } from '@/lib/api/cart';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import {
   placeOrder,
@@ -179,6 +179,12 @@ interface OrderSummaryProps {
   itemCount: number;
   /** Rate-card cost before free-shipping kicks in; used for the strike-through. */
   shippingBaseCost?: number | null;
+  /** Delivery time for the chosen address, from admin settings (e.g. "1-2 days"). */
+  deliveryDays?: string | null;
+  /** The cart lines, listed at the top of the summary. */
+  items: CartItem[];
+  /** Review step: the total is final. Before that it is just "Total". */
+  isFinal: boolean;
 }
 
 function OrderSummary({
@@ -188,6 +194,9 @@ function OrderSummary({
   shippingBaseCost,
   total,
   itemCount,
+  deliveryDays,
+  items,
+  isFinal,
 }: OrderSummaryProps) {
   const isFreeShipping = shippingCost === 0 && (shippingBaseCost ?? 0) > 0;
   return (
@@ -198,6 +207,37 @@ function OrderSummary({
           {itemCount} {itemCount === 1 ? 'Item' : 'Items'}
         </span>
       </div>
+
+      {/* What is being ordered */}
+      <ul className="mb-5 max-h-64 space-y-3 overflow-y-auto border-b border-gray-200 pb-5">
+        {items.map((item) => {
+          const options = item.variant ? Object.values(item.variant.options ?? {}).join(' · ') : '';
+          return (
+            <li key={item.id} className="flex gap-3">
+              <div className="relative h-14 w-14 shrink-0 overflow-hidden border border-gray-200 bg-card">
+                {item.product.images[0] && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.product.images[0].url}
+                    alt={item.product.name}
+                    className="h-full w-full object-cover"
+                  />
+                )}
+                <span className="absolute right-0 top-0 bg-gray-900 px-1.5 text-[11px] font-semibold text-white">
+                  {item.quantity}
+                </span>
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 text-[13px] text-gray-900">{item.product.name}</p>
+                {options && <p className="text-xs text-gray-500">{options}</p>}
+              </div>
+              <span className="shrink-0 text-[13px] font-semibold tabular-nums text-gray-900">
+                {formatPrice(item.lineTotal)}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
 
       <div className="space-y-3 text-sm">
         <div className="flex justify-between gap-3">
@@ -217,9 +257,16 @@ function OrderSummary({
         )}
 
         <div className="flex justify-between gap-3">
-          <span className="text-gray-600">Shipping</span>
+          <span className="text-gray-600">
+            Delivery
+            {deliveryDays && shippingCost !== null && (
+              <span className="block text-xs text-gray-500">{deliveryDays}</span>
+            )}
+          </span>
           {shippingCost === null ? (
-            <span className="text-[13px] text-gray-500">Calculated next</span>
+            <span className="text-right text-[13px] text-gray-500">
+              After you choose your district
+            </span>
           ) : isFreeShipping ? (
             <span className="flex items-baseline gap-2 font-semibold">
               <span className="price-original">{formatPrice(shippingBaseCost ?? 0)}</span>
@@ -241,7 +288,9 @@ function OrderSummary({
 
       <div className="border-t border-gray-200 pt-5">
         <div className="flex items-center justify-between gap-3">
-          <span className="font-heading text-base font-semibold text-gray-900">Final Total</span>
+          <span className="font-heading text-base font-semibold text-gray-900">
+            {shippingCost === null ? 'Total (before delivery)' : isFinal ? 'Final Total' : 'Total'}
+          </span>
           <span className="text-xl font-bold tabular-nums text-primary">{formatPrice(total)}</span>
         </div>
         <p className="mt-1 text-right text-xs text-gray-500">BDT ৳ (Bangladeshi Taka)</p>
@@ -1040,6 +1089,7 @@ export default function CheckoutPage() {
       discount,
       shippingCost: shipping,
       shippingBaseCost: chosen?.baseCost ?? null,
+      deliveryDays: chosen?.estimatedDays ?? null,
       total,
       itemCount,
     };
@@ -1529,7 +1579,9 @@ export default function CheckoutPage() {
                     : shippingError
                       ? shippingError
                       : shippingZone && checkoutData.shippingMethodId
-                        ? `Delivery charge (${shippingZone.label})`
+                        ? `Delivery charge (${shippingZone.label})${
+                            orderSummary.deliveryDays ? ` · ${orderSummary.deliveryDays}` : ''
+                          }`
                         : 'Choose your division and district to see the delivery charge'}
                 </span>
                 {!shippingLoading && checkoutData.shippingMethodId && (
@@ -1858,7 +1910,11 @@ export default function CheckoutPage() {
           <div className="min-w-0 lg:col-span-8">{renderStepContent()}</div>
 
           <div className="lg:col-span-4">
-            <OrderSummary {...orderSummary} />
+            <OrderSummary
+              {...orderSummary}
+              items={cart?.items ?? []}
+              isFinal={currentStep === 'review'}
+            />
           </div>
         </div>
       </div>
