@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
+import { BrandingSettings } from '@/components/admin/settings/branding-settings';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { getSettingsByGroup, updateSettings } from '@/lib/api/settings';
 
@@ -76,6 +77,8 @@ export default function GeneralSettingsPage() {
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <h2 className="text-lg font-heading font-semibold text-gray-900">General Settings</h2>
+
+      <BrandingSettings />
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div>
