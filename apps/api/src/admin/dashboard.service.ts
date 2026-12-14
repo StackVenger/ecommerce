@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { DashboardQueryDto } from './dto/dashboard-query.dto';
 import { PrismaService } from '../prisma/prisma.service';
+import { productIdsByStock } from '../products/stock-filter';
 
 interface ResolvedRange {
   start: Date;
@@ -87,6 +88,8 @@ export interface ActivityData {
   recentOrders: RecentOrder[];
   recentRegistrations: RecentRegistration[];
   lowStockAlerts: LowStockAlert[];
+  /** Every product that needs restocking (lowStockAlerts lists the first 20). */
+  lowStockCount: number;
 }
 
 // ──────────────────────────────────────────────────────────
@@ -254,7 +257,8 @@ export class DashboardService {
     return {
       recentOrders,
       recentRegistrations,
-      lowStockAlerts,
+      lowStockAlerts: lowStockAlerts.items,
+      lowStockCount: lowStockAlerts.total,
     };
   }
 
@@ -329,14 +333,15 @@ export class DashboardService {
   /**
    * Get products with stock at or below their low stock threshold.
    */
-  private async getLowStockAlerts(): Promise<LowStockAlert[]> {
+  private async getLowStockAlerts(): Promise<{ items: LowStockAlert[]; total: number }> {
+    // Same rule as the admin Stock column and the Low Stock filter: each
+    // product's (or variant's) own alert level, variants included.
+    const ids = await productIdsByStock(this.prisma, 'restock');
+    if (ids.length === 0) {
+      return { items: [], total: 0 };
+    }
     const products = await this.prisma.product.findMany({
-      where: {
-        status: 'ACTIVE',
-        quantity: { lte: 10 },
-      },
-      take: 20,
-      orderBy: { quantity: 'asc' },
+      where: { id: { in: ids }, status: 'ACTIVE' },
       select: {
         id: true,
         name: true,
@@ -350,17 +355,33 @@ export class DashboardService {
         inventory: {
           select: { lowStockThreshold: true },
         },
+        variants: {
+          where: { isActive: true },
+          select: { quantity: true, lowStockThreshold: true },
+        },
       },
     });
 
-    return products.map((product) => ({
-      id: product.id,
-      name: product.name,
-      sku: product.sku,
-      stock: product.quantity,
-      lowStockThreshold: product.inventory?.lowStockThreshold ?? 10,
-      image: product.images?.[0]?.url ?? null,
-    }));
+    const items = products
+      .map((product) => {
+        const hasVariants = product.variants.length > 0;
+        return {
+          id: product.id,
+          name: product.name,
+          sku: product.sku,
+          // Units across active variants for a product with variants.
+          stock: hasVariants
+            ? product.variants.reduce((sum, v) => sum + Math.max(0, v.quantity), 0)
+            : product.quantity,
+          lowStockThreshold: hasVariants
+            ? Math.max(...product.variants.map((v) => v.lowStockThreshold))
+            : (product.inventory?.lowStockThreshold ?? 10),
+          image: product.images?.[0]?.url ?? null,
+        };
+      })
+      .sort((x, y) => x.stock - y.stock)
+      .slice(0, 20);
+    return { items, total: products.length };
   }
 
   // ─── Chart Data Helpers ─────────────────────────────────────────────────────

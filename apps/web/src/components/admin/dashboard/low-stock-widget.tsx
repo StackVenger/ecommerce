@@ -74,7 +74,7 @@ export function LowStockWidget({ data, loading, className }: LowStockWidgetProps
         }
         action={
           <Link
-            href="/admin/products?filter=low-stock"
+            href="/admin/products?status=low-stock"
             className="btn-icon h-10 w-10 bg-orange-50 text-orange-500 hover:bg-orange-100"
             aria-label="View all low stock products"
           >
@@ -129,7 +129,7 @@ export function LowStockWidget({ data, loading, className }: LowStockWidgetProps
 
       {!isLoading && alerts.length > 0 && (
         <Link
-          href="/admin/products?filter=low-stock"
+          href="/admin/products?status=low-stock"
           className="btn btn-secondary btn-sm mt-6 w-full"
         >
           View all
