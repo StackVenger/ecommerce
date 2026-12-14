@@ -1,5 +1,7 @@
 import Link from 'next/link';
 
+import { whatsappUrl } from '@/lib/whatsapp';
+
 /** Fallback columns when no FOOTER NavigationMenu exists in the DB. */
 const DEFAULT_FOOTER_COLUMNS: FooterColumn[] = [
   {
@@ -172,6 +174,11 @@ export function Footer({
   }
   if (social?.tiktok_url) {
     socials.push({ label: 'TikTok', href: social.tiktok_url });
+  }
+  // WhatsApp chat on the store phone saved in Admin > Settings > General.
+  const whatsapp = whatsappUrl(social?.whatsapp_number);
+  if (whatsapp) {
+    socials.push({ label: 'WhatsApp', href: whatsapp });
   }
 
   return (
