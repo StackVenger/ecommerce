@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Fragment, useState, useEffect } from 'react';
 
+import { FreeShippingProgress } from '@/components/cart/store-policy';
 import { useCart } from '@/hooks/use-cart';
 import { getApiErrorMessage } from '@/lib/api/errors';
 
@@ -446,6 +447,9 @@ export function CartDrawer() {
 
             {/* Footer with subtotal and checkout */}
             <div className="space-y-4 border-t-2 border-dashed border-foreground/[0.06] px-6 pb-6 pt-5">
+              {/* How far from free delivery */}
+              <FreeShippingProgress goodsTotal={Math.max(0, cart.subtotal - cart.discount)} />
+
               {/* Coupon: apply here, or see / remove the applied one */}
               <DrawerCoupon />
 
@@ -475,7 +479,7 @@ export function CartDrawer() {
 
               {/* Shipping notice */}
               <p className="text-center text-xs font-medium text-gray-400">
-                Shipping and taxes calculated at checkout
+                Delivery charge is worked out from your district at checkout
               </p>
 
               {/* Checkout button */}

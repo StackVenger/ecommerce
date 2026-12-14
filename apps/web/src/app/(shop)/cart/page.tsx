@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 
-
+import { FreeShippingProgress, useStorePolicy } from '@/components/cart/store-policy';
 import { EmptyState, PageHeader, SkeletonBlock } from '@/components/ui/bento';
 import { useCart } from '@/hooks/use-cart';
 
@@ -310,10 +310,13 @@ function CouponInput() {
 
 function OrderSummary() {
   const { cart, isUpdating } = useCart();
+  const { freeShippingThreshold, taxEnabled, vatIncluded, vatPercent } = useStorePolicy();
 
   if (!cart) {
     return null;
   }
+  // Free delivery is judged on the goods total after any coupon (as checkout does).
+  const goodsTotal = Math.max(0, cart.subtotal - cart.discount);
 
   return (
     <div className="bento-card sticky top-24 p-6 sm:p-8">
@@ -346,14 +349,26 @@ function OrderSummary() {
 
         <div className="flex justify-between gap-3">
           <span className="font-bold text-gray-500">Shipping</span>
-          <span className="text-xs font-bold italic text-gray-400">Calculated at checkout</span>
+          {freeShippingThreshold !== null && goodsTotal >= freeShippingThreshold ? (
+            <span className="font-black uppercase tracking-tight text-emerald-600">Free</span>
+          ) : (
+            <span className="text-xs font-bold italic text-gray-400">By district, at checkout</span>
+          )}
         </div>
 
-        <div className="flex justify-between gap-3">
-          <span className="font-bold text-gray-500">Tax</span>
-          <span className="text-xs font-bold italic text-gray-400">Calculated at checkout</span>
-        </div>
+        {taxEnabled && (
+          <div className="flex justify-between gap-3">
+            <span className="font-bold text-gray-500">{vatIncluded ? 'VAT' : 'Tax'}</span>
+            <span className="text-xs font-bold italic text-gray-400">
+              {vatIncluded
+                ? `Included in prices${vatPercent ? ` (${vatPercent}%)` : ''}`
+                : 'Calculated at checkout'}
+            </span>
+          </div>
+        )}
       </div>
+
+      <FreeShippingProgress goodsTotal={goodsTotal} className="mt-4" />
 
       {/* Coupon */}
       <div className="mt-6">
