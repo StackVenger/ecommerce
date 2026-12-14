@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Breadcrumbs } from '@/components/ui/bento';
 import { getSiteConfig } from '@/lib/config/site-config';
 import { serverGetEntity } from '@/lib/server-api';
+import { whatsappDigits } from '@/lib/whatsapp';
 
 interface CmsPageProps {
   params: { slug: string };
@@ -130,7 +131,7 @@ function fillStoreDetails(
     email: g.support_email,
     address: g.address,
     whatsapp,
-    whatsapp_digits: whatsapp.replace(/\D/g, ''),
+    whatsapp_digits: whatsappDigits(whatsapp) ?? '',
     return_days: String(g.return_policy_days),
     home_city: settings.shipping.home_city,
     free_shipping_threshold: `৳${settings.shipping.free_shipping_threshold.toLocaleString('en-IN')}`,

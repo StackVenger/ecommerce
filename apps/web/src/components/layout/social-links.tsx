@@ -1,6 +1,7 @@
 import { Facebook, Instagram, MessageCircle, Music2, Twitter, Youtube } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
+import { whatsappUrl } from '@/lib/whatsapp';
 
 /** Social profile settings from /admin/settings (all optional). */
 export interface SocialSettings {
@@ -39,11 +40,9 @@ export function socialLinksFrom(social?: SocialSettings) {
   add('Instagram', social?.instagram_url, Instagram);
   add('YouTube', social?.youtube_url, Youtube);
   add('TikTok', social?.tiktok_url, Music2);
-  if (social?.whatsapp_number) {
-    const digits = social.whatsapp_number.replace(/[^\d]/g, '');
-    if (digits) {
-      links.push({ label: 'WhatsApp', href: `https://wa.me/${digits}`, icon: MessageCircle });
-    }
+  const whatsapp = whatsappUrl(social?.whatsapp_number);
+  if (whatsapp) {
+    links.push({ label: 'WhatsApp', href: whatsapp, icon: MessageCircle });
   }
   return links;
 }
