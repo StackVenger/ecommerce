@@ -848,8 +848,9 @@ export function VariantsForm({
               );
             })()}
 
+          {/* Scrolls sideways instead of squeezing columns (long SKUs). */}
           <div className="overflow-x-auto">
-            <table className="min-w-full">
+            <table className="w-max min-w-full">
               <thead className="border-b border-foreground/[0.04]">
                 <tr>
                   {colorOptionName && (
@@ -1020,7 +1021,11 @@ export function VariantsForm({
                         {baseSku && variant.sku.startsWith(`${baseSku}-`) ? (
                           // The base SKU is fixed here (change it in Basic
                           // Info); only the part after it is typed.
-                          <div className="field-input flex w-52 items-center gap-0 py-0 pr-1 focus-within:border-brand-500">
+                          // Wide enough for the whole base plus a typed ending.
+                          <div
+                            className="field-input flex min-w-[16rem] items-center gap-0 py-0 pr-1 focus-within:border-brand-500"
+                            style={{ width: `calc(${baseSku.length + 18}ch + 2.5rem)` }}
+                          >
                             <span className="shrink-0 font-mono text-xs text-gray-400">
                               {baseSku}-
                             </span>
@@ -1044,7 +1049,7 @@ export function VariantsForm({
                                     : variantSku(baseSku, Object.values(variant.options)),
                                 )
                               }
-                              className="min-w-0 flex-1 bg-transparent py-2.5 font-mono text-xs uppercase outline-none"
+                              className="min-w-[10ch] flex-1 bg-transparent py-2.5 font-mono text-xs uppercase outline-none"
                             />
                           </div>
                         ) : (
@@ -1064,7 +1069,10 @@ export function VariantsForm({
                               )
                             }
                             placeholder={baseSku ? `${baseSku}-…` : 'Generated on save'}
-                            className="field-input w-52 py-2.5 font-mono text-xs uppercase"
+                            className="field-input min-w-[16rem] py-2.5 font-mono text-xs uppercase"
+                            style={{
+                              width: `calc(${Math.max(variant.sku.length, baseSku.length + 2) + 6}ch + 2.5rem)`,
+                            }}
                           />
                         )}
                       </td>
