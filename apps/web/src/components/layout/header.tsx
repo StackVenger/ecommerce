@@ -642,7 +642,7 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
             </div>
 
             {/* Right: Cart + Auth */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-0.5">
               <AdminButton />
               <ThemeToggle className="rounded-2xl border-0 bg-transparent shadow-none hover:bg-card hover:shadow-sm" />
               <CartIcon />
