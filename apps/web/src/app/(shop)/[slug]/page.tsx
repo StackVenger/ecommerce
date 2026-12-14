@@ -52,6 +52,17 @@ export async function generateMetadata({ params }: CmsPageProps): Promise<Metada
 }
 
 /**
+ * Info pages are built on first visit and then served from cache (refreshed
+ * every 5 minutes, or at once when the admin edits a page: tag `pages`)
+ * instead of rendering on every request.
+ */
+export const revalidate = 300;
+
+export function generateStaticParams(): { slug: string }[] {
+  return [];
+}
+
+/**
  * Catch-all CMS page renderer for /about-us, /privacy-policy,
  * /terms-conditions, and any slug the admin creates in /admin/pages.
  *
