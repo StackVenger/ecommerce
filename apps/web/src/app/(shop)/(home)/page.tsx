@@ -41,12 +41,26 @@ async function maxDiscountPercent(): Promise<number> {
 /**
  * Storefront home. Banners, store name, tagline and the delivery / returns
  * figures come from the server-side site config; claims such as the top
- * discount are worked out from the catalogue. Products load client-side.
+ * discount are worked out from the catalogue. The product rows and
+ * categories are loaded here too, so the page arrives filled in.
  */
+/** A /products or /categories list from the API, or null when it couldn't be loaded. */
+async function listOf(path: string, tag: string): Promise<unknown[] | null> {
+  const body = await serverGetRaw<{ data?: unknown }>(path, { tags: [tag] });
+  if (!body) {
+    return null;
+  }
+  const d = body.data as unknown[] | { products?: unknown[] } | undefined;
+  return Array.isArray(d) ? d : (d?.products ?? []);
+}
+
 export default async function Page() {
-  const [{ banners, settings }, discount] = await Promise.all([
+  const [{ banners, settings }, discount, featured, newArrivals, categories] = await Promise.all([
     getSiteConfig(),
     maxDiscountPercent(),
+    listOf('/products?limit=8&sortBy=viewCount&sortOrder=desc&isFeatured=true', 'products'),
+    listOf('/products?limit=8&sortBy=createdAt&sortOrder=desc', 'products'),
+    listOf('/categories', 'categories'),
   ]);
   return (
     <HomePage
@@ -59,6 +73,9 @@ export default async function Page() {
       }
       returnDays={settings.general.return_policy_days}
       maxDiscountPercent={discount}
+      initialFeatured={featured}
+      initialNewArrivals={newArrivals}
+      initialCategories={categories}
     />
   );
 }

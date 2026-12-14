@@ -142,7 +142,7 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
     title: 'New Arrivals',
     subtitle: 'The latest additions to our collection',
     cta: 'Shop Now',
-    href: '/shop',
+    href: '/products',
     image: 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=1400&h=700&fit=crop&q=80',
   },
 ];
@@ -231,6 +231,14 @@ interface HomePageProps {
   returnDays: number;
   /** The biggest discount in the catalogue right now, in whole percent (0 = none). */
   maxDiscountPercent: number;
+  /**
+   * Product rows and categories loaded on the server (raw API items), so the
+   * page arrives filled in instead of as skeletons. null = the server
+   * couldn't load them; the browser then loads them itself.
+   */
+  initialFeatured?: unknown[] | null;
+  initialNewArrivals?: unknown[] | null;
+  initialCategories?: unknown[] | null;
 }
 
 export function HomePage({
@@ -241,6 +249,9 @@ export function HomePage({
   freeShippingThreshold,
   returnDays,
   maxDiscountPercent,
+  initialFeatured = null,
+  initialNewArrivals = null,
+  initialCategories = null,
 }: HomePageProps) {
   // Claims on the page come from settings and catalogue data, not fixed copy.
   const trustItems: { title: string; caption: string; icon: LucideIcon }[] = [
@@ -255,9 +266,17 @@ export function HomePage({
     { title: `${returnDays}-Day Returns`, caption: 'Unused, with tags and box', icon: RotateCcw },
     { title: '100% Authentic', caption: 'Genuine and quality checked', icon: Sparkles },
   ];
-  const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
-  const [newArrivals, setNewArrivals] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const fromServer =
+    initialFeatured !== null && initialNewArrivals !== null && initialCategories !== null;
+  const [featuredProducts, setFeaturedProducts] = useState<Product[]>(() =>
+    (initialFeatured ?? []).map(normalizeProduct),
+  );
+  const [newArrivals, setNewArrivals] = useState<Product[]>(() =>
+    (initialNewArrivals ?? []).map(normalizeProduct),
+  );
+  const [categories, setCategories] = useState<Category[]>(
+    () => (initialCategories ?? []) as Category[],
+  );
   // Admin HERO banners when configured, the built-in slides otherwise.
   const heroSlides = useMemo(() => {
     const fromAdmin = bannersToHeroSlides(heroBanners);
@@ -265,11 +284,14 @@ export function HomePage({
   }, [heroBanners]);
   const sidebarBanners = useMemo(() => bannersToPromos(sidebarBannerRows), [sidebarBannerRows]);
   const [heroIndex, setHeroIndex] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!fromServer);
   const { cart, addItem } = useCart();
   const { wishlist, toggleWishlist } = useWishlist();
 
   useEffect(() => {
+    if (fromServer) {
+      return; // already rendered from the server's data
+    }
     async function fetchData() {
       try {
         const [featuredRes, newRes, catRes] = await Promise.all([
