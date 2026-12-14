@@ -7,6 +7,7 @@ import { useState, useEffect } from 'react';
 
 import type { CartItem } from '@/lib/api/cart';
 
+import { FreeShippingProgress, useStorePolicy } from '@/components/cart/store-policy';
 import { Breadcrumbs, PageHeader, SkeletonBlock } from '@/components/ui/bento';
 import { useCart } from '@/hooks/use-cart';
 
@@ -302,10 +303,13 @@ function CouponInput() {
 
 function OrderSummary() {
   const { cart, isUpdating } = useCart();
+  const { freeShippingThreshold, taxEnabled, vatIncluded, vatPercent } = useStorePolicy();
 
   if (!cart) {
     return null;
   }
+  // Free delivery is judged on the goods total after any coupon (as checkout does).
+  const goodsTotal = Math.max(0, cart.subtotal - cart.discount);
 
   return (
     <div className="sticky top-24 border border-gray-200 bg-gray-50 p-6">
@@ -338,14 +342,26 @@ function OrderSummary() {
 
         <div className="flex justify-between gap-3">
           <span className="text-gray-600">Shipping</span>
-          <span className="text-[13px] text-gray-500">Calculated at checkout</span>
+          {freeShippingThreshold !== null && goodsTotal >= freeShippingThreshold ? (
+            <span className="font-semibold text-emerald-600">Free</span>
+          ) : (
+            <span className="text-[13px] text-gray-500">By district, at checkout</span>
+          )}
         </div>
 
-        <div className="flex justify-between gap-3">
-          <span className="text-gray-600">Tax</span>
-          <span className="text-[13px] text-gray-500">Calculated at checkout</span>
-        </div>
+        {taxEnabled && (
+          <div className="flex justify-between gap-3">
+            <span className="text-gray-600">{vatIncluded ? 'VAT' : 'Tax'}</span>
+            <span className="text-[13px] text-gray-500">
+              {vatIncluded
+                ? `Included in prices${vatPercent ? ` (${vatPercent}%)` : ''}`
+                : 'Calculated at checkout'}
+            </span>
+          </div>
+        )}
       </div>
+
+      <FreeShippingProgress goodsTotal={goodsTotal} className="mt-4" />
 
       {/* Coupon */}
       <div className="mt-6">

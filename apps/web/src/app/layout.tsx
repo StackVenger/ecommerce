@@ -197,7 +197,18 @@ export default async function RootLayout({
           globals.css (which read `--font-body`). */}
       <body className="min-h-screen bg-background antialiased">
         <NextTopLoader color="#f9706a" height={3} showSpinner={false} />
-        <Providers>{children}</Providers>
+        <Providers
+          storePolicy={{
+            freeShippingThreshold: settings.shipping.enable_free_shipping
+              ? settings.shipping.free_shipping_threshold
+              : null,
+            taxEnabled: settings.tax.enable_tax,
+            vatIncluded: settings.tax.vat_included_in_price,
+            vatPercent: settings.tax.vat_percentage,
+          }}
+        >
+          {children}
+        </Providers>
       </body>
     </html>
   );
