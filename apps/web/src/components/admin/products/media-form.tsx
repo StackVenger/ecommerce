@@ -13,6 +13,7 @@ import {
 import { useState, useRef, useCallback } from 'react';
 import { toast } from 'sonner';
 
+import { useConfirm } from '@/components/admin/ui/confirm-dialog';
 import { apiClient } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 
@@ -179,7 +180,22 @@ export function MediaForm({ images, onChange, primaryIndex = 0, onPrimaryChange 
 
   // ─── Remove Image ─────────────────────────────────────────────────
 
-  const removeImage = (index: number) => {
+  const { confirm, dialog: confirmDialog } = useConfirm();
+
+  // Asks first; the image leaves the product when it is saved.
+  const removeImage = async (index: number) => {
+    const ok = await confirm({
+      title: 'Delete image?',
+      description:
+        index === primaryIndex && images.length > 1
+          ? 'This is the main image; the next image becomes the main one. The image is removed from the product when you save it.'
+          : 'The image is removed from the product when you save it.',
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (!ok) {
+      return;
+    }
     const updated = images.filter((_, i) => i !== index);
     onChange(updated);
 
@@ -192,6 +208,7 @@ export function MediaForm({ images, onChange, primaryIndex = 0, onPrimaryChange 
 
   return (
     <div className="space-y-6">
+      {confirmDialog}
       <div className="bento-card p-6 sm:p-8">
         <div className="mb-6 flex items-center gap-2">
           <FileImage className="h-5 w-5 text-gray-400" />
@@ -318,10 +335,11 @@ export function MediaForm({ images, onChange, primaryIndex = 0, onPrimaryChange 
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        removeImage(index);
+                        void removeImage(index);
                       }}
                       className="rounded-xl bg-card/90 p-2 text-red-600 hover:bg-card transition-all"
-                      title="Remove"
+                      title="Delete image"
+                      aria-label="Delete image"
                     >
                       <X className="h-4 w-4" />
                     </button>
