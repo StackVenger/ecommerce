@@ -563,7 +563,7 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
     <>
       <header className="header-blur sticky top-0 z-30 w-full">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex h-16 items-center justify-between gap-3 sm:gap-4">
+          <div className="flex h-14 items-center justify-between gap-3 sm:gap-4">
             {/* Left: Logo (the menu is the bottom tab bar on phones and tablets) */}
             <div className="flex min-w-0 items-center gap-3">
               <Link
@@ -581,11 +581,11 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
                     className="h-9 w-auto max-w-[160px] object-contain sm:max-w-[180px]"
                   />
                 ) : (
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white shadow-brand-glow">
+                  <span className="flex items-center justify-center text-primary">
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
-                      width="20"
-                      height="20"
+                      width="24"
+                      height="24"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
