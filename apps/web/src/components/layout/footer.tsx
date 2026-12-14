@@ -182,7 +182,7 @@ export function Footer({
   }
 
   return (
-    <footer className="px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-10 sm:px-6 lg:px-8 lg:pb-6">
+    <footer className="px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-10 sm:px-6 lg:px-8 lg:pb-6">
       <div className="bento-dark mx-auto max-w-7xl p-8 sm:p-10 lg:p-12">
         <div className="bento-glow -right-16 -top-16 h-72 w-72 bg-primary/20" aria-hidden />
         <div className="bento-glow -bottom-16 -left-16 h-56 w-56 bg-blue-500/10" aria-hidden />
