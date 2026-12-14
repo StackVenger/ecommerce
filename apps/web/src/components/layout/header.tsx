@@ -23,7 +23,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { CartIcon } from '@/components/cart/cart-icon';
 import { SocialLinks, type SocialSettings } from '@/components/layout/social-links';
-import { ThemeSwitch, ThemeToggle } from '@/components/theme/theme-toggle';
+import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
 
@@ -168,146 +168,6 @@ function TopBarAccount() {
   );
 }
 
-/**
- * Small screens: the same account drop-down as the desktop top bar, opened by
- * a tap (there is no hover on a phone). Signed out, it offers Sign In / Create
- * Account.
- */
-function MobileAccountMenu() {
-  const { user, isAuthenticated, isLoading, logout } = useAuth();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const pathname = usePathname();
-
-  // Close on navigation, outside tap and Escape.
-  useEffect(() => setOpen(false), [pathname]);
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const onDown = (e: MouseEvent | TouchEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('touchstart', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('touchstart', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  if (isLoading) {
-    return <span className="h-3 w-20 animate-pulse bg-gray-100" />;
-  }
-
-  const label = isAuthenticated
-    ? user?.firstName
-      ? `Hi, ${user.firstName}`
-      : 'My Account'
-    : 'Account';
-
-  return (
-    <div className="relative" ref={ref}>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        aria-label="Account menu"
-        className="flex items-center gap-1.5 py-2 text-[13px] text-gray-600 hover:text-primary"
-      >
-        <User className="h-4 w-4" strokeWidth={1.75} />
-        <span className="max-w-[9rem] truncate">{label}</span>
-        <ChevronDown
-          className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-180')}
-          strokeWidth={1.75}
-        />
-      </button>
-
-      {open && (
-        <div
-          role="menu"
-          className="absolute right-0 top-full z-50 mt-1 w-48 border border-gray-200 bg-card py-2 shadow-bento-hover"
-        >
-          {isAuthenticated ? (
-            <>
-              {ACCOUNT_LINKS.map((l) => (
-                <Link
-                  key={l.href}
-                  href={l.href}
-                  role="menuitem"
-                  onClick={() => setOpen(false)}
-                  className="block px-4 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-50 hover:text-primary"
-                >
-                  {l.label}
-                </Link>
-              ))}
-              <hr className="my-1.5 border-gray-200" />
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  void logout();
-                }}
-                className="block w-full px-4 py-2.5 text-left text-sm text-rose-600 transition-colors hover:bg-rose-50"
-              >
-                Sign Out
-              </button>
-            </>
-          ) : (
-            <>
-              <Link
-                href="/login"
-                role="menuitem"
-                onClick={() => setOpen(false)}
-                className="block px-4 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-50 hover:text-primary"
-              >
-                Sign In
-              </Link>
-              <Link
-                href="/register"
-                role="menuitem"
-                onClick={() => setOpen(false)}
-                className="block px-4 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-50 hover:text-primary"
-              >
-                Create Account
-              </Link>
-            </>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Sign In / Sign Up for the mobile menu panel (signed out only). */
-function MobileAccount({ onNavigate }: { onNavigate: () => void }) {
-  const { isAuthenticated, isLoading } = useAuth();
-
-  // Signed in: My Account, My Orders, Wishlist and Sign Out are in the
-  // account drop-down on the right of the bar, so the menu doesn't repeat them.
-  if (isLoading || isAuthenticated) {
-    return null;
-  }
-
-  return (
-    <div className="grid grid-cols-2 gap-2 border-t border-gray-200 pt-4">
-      <Link href="/login" className="btn btn-secondary" onClick={onNavigate}>
-        Sign In
-      </Link>
-      <Link href="/register" className="btn btn-primary" onClick={onNavigate}>
-        Sign Up
-      </Link>
-    </div>
-  );
-}
-
 // ──────────────────────────────────────────────────────────
 // Navigation Links
 // ──────────────────────────────────────────────────────────
@@ -394,8 +254,12 @@ function iconForUrl(url: string): LucideIcon {
 
 /**
  * Bottom navigation for phones and tablets, like a mobile app: the first
- * four menu links as tabs, plus "More" for the rest of the menu, Track Order,
- * the colour theme, Sign In / Sign Up and social links.
+ * four menu links as tabs, then one more tab that depends on the visitor:
+ *  - signed out: "More", opening Sign In / Sign Up;
+ *  - signed in: a profile tab with the customer's first name, opening
+ *    My Account, My Orders, Wishlist and Sign Out.
+ * Menu links beyond the first four (if the admin adds more) are listed at
+ * the top of that sheet so they stay reachable.
  */
 function MobileTabBar({
   items,
@@ -403,15 +267,16 @@ function MobileTabBar({
   moreOpen,
   onToggleMore,
   onCloseMore,
-  social,
 }: {
   items: { id: string; label: string; url: string }[];
   isActive: (url: string) => boolean;
   moreOpen: boolean;
   onToggleMore: () => void;
   onCloseMore: () => void;
-  social?: SocialSettings;
 }) {
+  const { user, isAuthenticated, isLoading, logout } = useAuth();
+  const pathname = usePathname();
+  const signedIn = !isLoading && isAuthenticated;
   const tabs = items.slice(0, 4);
   const extra = items.slice(4);
   const tabClass = (active: boolean) =>
@@ -419,6 +284,10 @@ function MobileTabBar({
       'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 pt-2 pb-1.5 text-[11px] font-medium leading-none transition-colors',
       active ? 'text-primary' : 'text-gray-500 hover:text-gray-900',
     );
+  const sheetLink = 'block py-3 font-heading text-sm font-semibold';
+  const profileName = user?.firstName?.trim() || 'Account';
+  const onAccountPage = Boolean(pathname?.startsWith('/account'));
+  const lastActive = moreOpen || (signedIn && onAccountPage);
 
   return (
     <>
@@ -431,38 +300,77 @@ function MobileTabBar({
           />
           <div
             role="dialog"
-            aria-label="More"
+            aria-label={signedIn ? 'Account' : 'More'}
             className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 max-h-[70dvh] overflow-y-auto border-t border-gray-200 bg-card shadow-[0_-8px_24px_rgba(0,0,0,0.12)] lg:hidden"
           >
-            <div className="site-container space-y-5 px-4 py-5 sm:px-6">
-              <nav className="flex flex-col divide-y divide-gray-200" aria-label="More pages">
-                {extra.map((link) => (
-                  <Link
-                    key={link.id}
-                    href={link.url}
-                    onClick={onCloseMore}
-                    className={cn(
-                      'py-3 font-heading text-sm font-semibold',
-                      isActive(link.url) ? 'text-primary' : 'text-gray-900 hover:text-primary',
-                    )}
-                  >
-                    {link.label}
-                  </Link>
-                ))}
-                <Link
-                  href="/orders/track"
-                  onClick={onCloseMore}
-                  className="flex items-center gap-2 py-3 font-heading text-sm font-semibold text-gray-900 hover:text-primary"
+            <div className="site-container space-y-4 px-4 py-5 sm:px-6">
+              {extra.length > 0 && (
+                <nav className="flex flex-col divide-y divide-gray-200" aria-label="More pages">
+                  {extra.map((link) => (
+                    <Link
+                      key={link.id}
+                      href={link.url}
+                      onClick={onCloseMore}
+                      className={cn(
+                        sheetLink,
+                        isActive(link.url) ? 'text-primary' : 'text-gray-900 hover:text-primary',
+                      )}
+                    >
+                      {link.label}
+                    </Link>
+                  ))}
+                </nav>
+              )}
+
+              {signedIn ? (
+                <div className={cn(extra.length > 0 && 'border-t border-gray-200 pt-2')}>
+                  <p className="pb-2 text-xs text-gray-500">
+                    Signed in as{' '}
+                    <span className="font-semibold text-gray-900">
+                      {[user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email}
+                    </span>
+                  </p>
+                  <nav className="flex flex-col divide-y divide-gray-200" aria-label="Account">
+                    {ACCOUNT_LINKS.map((l) => (
+                      <Link
+                        key={l.href}
+                        href={l.href}
+                        onClick={onCloseMore}
+                        className={cn(
+                          sheetLink,
+                          pathname === l.href ? 'text-primary' : 'text-gray-900 hover:text-primary',
+                        )}
+                      >
+                        {l.label}
+                      </Link>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCloseMore();
+                        void logout();
+                      }}
+                      className={cn(sheetLink, 'w-full text-left text-rose-600')}
+                    >
+                      Sign Out
+                    </button>
+                  </nav>
+                </div>
+              ) : (
+                <div
+                  className={cn(
+                    'grid grid-cols-2 gap-2',
+                    extra.length > 0 && 'border-t border-gray-200 pt-4',
+                  )}
                 >
-                  <Truck className="h-4 w-4" strokeWidth={1.75} />
-                  Track Order
-                </Link>
-              </nav>
-              <div className="border-t border-gray-200 pt-4">
-                <ThemeSwitch />
-              </div>
-              <MobileAccount onNavigate={onCloseMore} />
-              <SocialLinks social={social} className="border-t border-gray-200 pt-4" />
+                  <Link href="/login" className="btn btn-secondary" onClick={onCloseMore}>
+                    Sign In
+                  </Link>
+                  <Link href="/register" className="btn btn-primary" onClick={onCloseMore}>
+                    Sign Up
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
         </>
@@ -493,15 +401,33 @@ function MobileTabBar({
             type="button"
             onClick={onToggleMore}
             aria-expanded={moreOpen}
-            aria-label={moreOpen ? 'Close more menu' : 'More'}
-            className={tabClass(moreOpen)}
+            aria-haspopup="dialog"
+            aria-label={
+              signedIn
+                ? moreOpen
+                  ? 'Close account menu'
+                  : `Account menu for ${profileName}`
+                : moreOpen
+                  ? 'Close more menu'
+                  : 'More'
+            }
+            className={tabClass(lastActive)}
           >
             {moreOpen ? (
               <X className="h-5 w-5 shrink-0" strokeWidth={2.25} />
+            ) : signedIn ? (
+              <span
+                className={cn(
+                  'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border',
+                  lastActive ? 'border-primary' : 'border-current',
+                )}
+              >
+                <User className="h-3.5 w-3.5" strokeWidth={2} />
+              </span>
             ) : (
               <Menu className="h-5 w-5 shrink-0" strokeWidth={1.75} />
             )}
-            <span>More</span>
+            <span className="max-w-full truncate px-1">{signedIn ? profileName : 'More'}</span>
           </button>
         </div>
       </nav>
@@ -617,8 +543,8 @@ export function Header({ siteName = 'Store', logoUrl, menu, social }: HeaderProp
             </div>
 
             <div className="flex items-center gap-2">
-              <ThemeToggle className="hidden border-white/40 bg-transparent text-white shadow-none hover:bg-white/15 sm:inline-flex" />
               <AdminButton />
+              <ThemeToggle className="border-white/40 bg-transparent text-white shadow-none hover:bg-white/15" />
               <CartIcon />
             </div>
           </div>
@@ -648,12 +574,21 @@ export function Header({ siteName = 'Store', logoUrl, menu, social }: HeaderProp
             ))}
           </nav>
 
-          {/* Phones: search and account (the menu is the bottom tab bar) */}
+          {/* Phones: search and Track Order (menu and account are in the bottom tab bar) */}
           <div className="flex h-14 items-center gap-3 md:hidden">
             <div className="min-w-0 flex-1">
               <SearchBar />
             </div>
-            <MobileAccountMenu />
+            <Link
+              href="/orders/track"
+              className={cn(
+                'flex shrink-0 items-center gap-1.5 py-2 text-[13px] transition-colors',
+                isActiveLink('/orders/track') ? 'text-primary' : 'text-gray-600 hover:text-primary',
+              )}
+            >
+              <Truck className="h-4 w-4" strokeWidth={1.75} />
+              Track Order
+            </Link>
           </div>
         </div>
       </div>
@@ -665,7 +600,6 @@ export function Header({ siteName = 'Store', logoUrl, menu, social }: HeaderProp
         moreOpen={mobileMenuOpen}
         onToggleMore={() => setMobileMenuOpen((v) => !v)}
         onCloseMore={() => setMobileMenuOpen(false)}
-        social={social}
       />
     </header>
   );
