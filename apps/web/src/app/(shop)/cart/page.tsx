@@ -7,7 +7,7 @@ import { useState, useEffect } from 'react';
 
 import type { CartItem } from '@/lib/api/cart';
 
-import { Breadcrumbs, LoadingState, PageHeader } from '@/components/ui/bento';
+import { Breadcrumbs, PageHeader, SkeletonBlock } from '@/components/ui/bento';
 import { useCart } from '@/hooks/use-cart';
 
 // ──────────────────────────────────────────────────────────
@@ -415,6 +415,48 @@ function EmptyCartPage() {
 
 const CART_CRUMBS = [{ label: 'Home', href: '/' }, { label: 'Shopping Cart' }];
 
+/**
+ * Shown until the cart loads in the browser (the cart is kept per browser,
+ * so the server can't draw it): the shape of the cart, not a bare
+ * "Loading" line, and a plain message when JavaScript is off.
+ */
+function CartSkeleton() {
+  return (
+    <div className="grid gap-6 lg:grid-cols-12 lg:gap-8" aria-busy="true" aria-live="polite">
+      <span className="sr-only">Loading your cart</span>
+      <div className="space-y-3 lg:col-span-8">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex gap-4 border border-gray-200 bg-card p-4">
+            <SkeletonBlock className="h-20 w-20 shrink-0" />
+            <div className="flex-1 space-y-2 py-1">
+              <SkeletonBlock className="h-4 w-3/4" />
+              <SkeletonBlock className="h-4 w-1/3" />
+              <SkeletonBlock className="mt-3 h-8 w-28" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="lg:col-span-4">
+        <div className="space-y-3 border border-gray-200 bg-card p-5">
+          <SkeletonBlock className="h-5 w-1/2" />
+          <SkeletonBlock className="h-4 w-full" />
+          <SkeletonBlock className="h-4 w-full" />
+          <SkeletonBlock className="mt-4 h-11 w-full" />
+        </div>
+      </div>
+      <noscript>
+        <p className="border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 lg:col-span-12">
+          Your cart needs JavaScript to show. Please turn JavaScript on in your browser, or{' '}
+          <a href="/products" className="font-semibold underline">
+            browse our products
+          </a>
+          .
+        </p>
+      </noscript>
+    </div>
+  );
+}
+
 export default function CartPage() {
   const { cart, isLoading, clearCart, isUpdating } = useCart();
 
@@ -424,7 +466,7 @@ export default function CartPage() {
         <Breadcrumbs items={CART_CRUMBS} />
         <div className="site-container px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
           <PageHeader title="Shopping Cart" />
-          <LoadingState label="Loading your cart…" className="py-20" />
+          <CartSkeleton />
         </div>
       </>
     );
