@@ -18,6 +18,8 @@ import {
   AlertTriangle,
   CheckCircle2,
   ListChecks,
+  EyeOff,
+  ExternalLink,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -91,20 +93,29 @@ interface PaginationMeta {
 // Status Badge
 // ──────────────────────────────────────────────────────────
 
-function StatusBadge({ status }: { status: string }) {
-  const config: Record<string, { bg: string; label: string }> = {
-    ACTIVE: { bg: 'bg-emerald-50 text-emerald-600', label: 'Active' },
-    DRAFT: { bg: 'bg-gray-100 text-gray-600', label: 'Draft' },
-    ARCHIVED: { bg: 'bg-amber-50 text-amber-600', label: 'Archived' },
-    OUT_OF_STOCK: { bg: 'bg-rose-50 text-rose-600', label: 'Out of Stock' },
-  };
-  const { bg, label } = config[status] ?? { bg: 'bg-gray-100 text-gray-600', label: 'Draft' };
+/** Shown on the store: Active, and Out of stock (visible, can't be bought). */
+function isVisibleOnStore(status: string): boolean {
+  return status === 'ACTIVE' || status === 'OUT_OF_STOCK';
+}
 
+/** Whether customers can see the product, in plain words. */
+function StatusBadge({ status }: { status: string }) {
+  const visible = isVisibleOnStore(status);
+  const detail =
+    status === 'OUT_OF_STOCK' ? 'Out of stock' : status === 'ARCHIVED' ? 'Archived' : null;
   return (
-    <span className={cn('pill gap-1', bg)}>
-      {status === 'ACTIVE' ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
-      {label}
-    </span>
+    <div className="flex flex-col items-start gap-0.5">
+      <span
+        className={cn(
+          'pill gap-1',
+          visible ? 'bg-emerald-50 text-emerald-600' : 'bg-gray-100 text-gray-600',
+        )}
+      >
+        {visible ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+        {visible ? 'Visible' : 'Hidden'}
+      </span>
+      {detail && <span className="text-[11px] text-gray-500">{detail}</span>}
+    </div>
   );
 }
 
@@ -244,6 +255,34 @@ export default function AdminProductsPage() {
     } catch (err) {
       console.error('Bulk delete failed:', err);
       toast.error(getApiErrorMessage(err, 'Failed to delete products'));
+    }
+  };
+
+  // ─── Hide / show on the store ─────────────────────────────────────
+
+  /** Hidden = Draft (not shown to customers, can't be ordered); shown = Active. */
+  const setVisibility = async (ids: string[], visible: boolean) => {
+    const status = visible ? 'ACTIVE' : 'DRAFT';
+    try {
+      await apiClient.post('/products/bulk/status', { productIds: ids, status });
+      setProducts((prev) => prev.map((p) => (ids.includes(p.id) ? { ...p, status } : p)));
+      toast.success(
+        ids.length === 1
+          ? visible
+            ? 'Product is now visible on the store'
+            : 'Product is now hidden from the store'
+          : `${ids.length} products ${visible ? 'shown on' : 'hidden from'} the store`,
+      );
+      return true;
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not change the product’s visibility'));
+      return false;
+    }
+  };
+
+  const handleBulkVisibility = async (visible: boolean) => {
+    if (await setVisibility(Array.from(selectedIds), visible)) {
+      setSelectedIds(new Set());
     }
   };
 
@@ -425,10 +464,10 @@ export default function AdminProductsPage() {
               aria-label="Filter by status"
               className="field-input w-auto py-2.5 font-bold"
             >
-              <option value="all">All Status</option>
-              <option value="active">Active</option>
-              <option value="draft">Draft</option>
-              <option value="archived">Archived</option>
+              <option value="all">All products</option>
+              <option value="active">Visible on store</option>
+              <option value="draft">Hidden from store</option>
+              <option value="archived">Archived (hidden)</option>
               <option value="low-stock">Low Stock</option>
               <option value="out-of-stock">Out of Stock</option>
             </select>
@@ -438,6 +477,20 @@ export default function AdminProductsPage() {
           {selectedIds.size > 0 && (
             <div className="flex items-center gap-2">
               <span className="pill pill-brand">{selectedIds.size} selected</span>
+              <button
+                onClick={() => void handleBulkVisibility(false)}
+                className="btn btn-secondary btn-sm"
+              >
+                <EyeOff className="h-3.5 w-3.5" />
+                Hide
+              </button>
+              <button
+                onClick={() => void handleBulkVisibility(true)}
+                className="btn btn-secondary btn-sm"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                Show
+              </button>
               <button onClick={handleBulkDelete} className="btn btn-danger-soft btn-sm">
                 <Trash2 className="h-3.5 w-3.5" />
                 Delete
@@ -600,8 +653,27 @@ export default function AdminProductsPage() {
                             title="View on store"
                             aria-label={`View ${product.name} on store`}
                           >
-                            <Eye className="h-4 w-4" />
+                            <ExternalLink className="h-4 w-4" />
                           </Link>
+                          {isVisibleOnStore(product.status) ? (
+                            <button
+                              onClick={() => void setVisibility([product.id], false)}
+                              className="rounded-xl p-2 text-gray-400 transition-all hover:bg-card hover:text-gray-900 hover:shadow-bento-hover"
+                              title="Hide from store"
+                              aria-label={`Hide ${product.name} from the store`}
+                            >
+                              <EyeOff className="h-4 w-4" />
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => void setVisibility([product.id], true)}
+                              className="rounded-xl p-2 text-emerald-600 transition-all hover:bg-emerald-50"
+                              title="Show on store"
+                              aria-label={`Show ${product.name} on the store`}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </button>
+                          )}
                           <Link
                             href={`/admin/products/${product.id}/edit`}
                             className="rounded-xl p-2 text-gray-400 transition-all hover:bg-card hover:text-gray-900 hover:shadow-md"

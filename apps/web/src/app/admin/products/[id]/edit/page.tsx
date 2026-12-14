@@ -817,10 +817,10 @@ export default function AdminProductEditPage() {
             onChange={(e) => updateField('status', e.target.value)}
             className="field-input font-medium w-auto py-2.5"
           >
-            <option value="DRAFT">Draft</option>
-            <option value="ACTIVE">Active</option>
-            <option value="ARCHIVED">Archived</option>
-            <option value="OUT_OF_STOCK">Out of Stock</option>
+            <option value="ACTIVE">Visible on store</option>
+            <option value="DRAFT">Hidden from store</option>
+            <option value="OUT_OF_STOCK">Visible, marked out of stock</option>
+            <option value="ARCHIVED">Archived (hidden)</option>
           </select>
         </label>
         <span
@@ -836,12 +836,12 @@ export default function AdminProductEditPage() {
           )}
         >
           {formData.status === 'ACTIVE'
-            ? 'This product is visible on the store.'
+            ? 'Customers can see and order this product.'
             : formData.status === 'ARCHIVED'
               ? 'This product is archived and hidden.'
               : formData.status === 'OUT_OF_STOCK'
                 ? 'This product is out of stock.'
-                : 'This product is hidden from customers.'}
+                : 'Hidden: customers can’t see or order it. Choose “Visible on store” and save to show it again.'}
         </span>
       </div>
 
