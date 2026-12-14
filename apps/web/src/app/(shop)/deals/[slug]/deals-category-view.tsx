@@ -2,7 +2,6 @@
 
 import { ChevronRight, Tag } from 'lucide-react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { ProductCard, ProductCardSkeleton, ProductGrid } from '@/components/products/product-card';
@@ -62,10 +61,18 @@ function normalizeProduct(raw: any): Product {
   };
 }
 
-export default function DealsCategoryPage() {
-  const { slug } = useParams<{ slug: string }>();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+/** Deals in one category; the server page passes the list (null = load it here). */
+export default function DealsCategoryView({
+  slug,
+  initialRaw,
+}: {
+  slug: string;
+  initialRaw: unknown[] | null;
+}) {
+  const [products, setProducts] = useState<Product[]>(() =>
+    (initialRaw ?? []).map(normalizeProduct).filter((p) => p.compareAtPrice !== null),
+  );
+  const [loading, setLoading] = useState(initialRaw === null);
 
   const title = slug
     .split('-')
@@ -73,15 +80,19 @@ export default function DealsCategoryPage() {
     .join(' ');
 
   useEffect(() => {
+    if (initialRaw !== null) {
+      return;
+    }
     apiClient
-      .get(`/products?limit=30&categorySlug=${slug}`)
+      .get(`/products?limit=30&categorySlug=${encodeURIComponent(slug)}`)
       .then(({ data }) => {
         const rawList = data.data?.products ?? data.data ?? [];
         const normalized = rawList.map(normalizeProduct);
-        setProducts(normalized.filter((p) => p.compareAtPrice !== null));
+        setProducts(normalized.filter((p: Product) => p.compareAtPrice !== null));
       })
       .catch(() => {})
       .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 
   const formatPrice = (price: number) => `৳${price.toLocaleString('en-BD')}`;
