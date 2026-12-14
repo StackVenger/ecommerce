@@ -116,6 +116,23 @@ interface HeroSlide {
   image: string;
 }
 
+/** One promo tile under the hero (a top-level category). */
+export interface PromoTile {
+  name: string;
+  slug: string;
+  image: string;
+  /** Biggest real discount in the category, whole percent (0 = none). */
+  discount: number;
+}
+
+/** "Men's Watches" → "MEN'S": the short tile label. */
+function tileLabel(name: string): string {
+  return name
+    .replace(/\s+watch(es)?$/i, '')
+    .trim()
+    .toUpperCase();
+}
+
 interface PromoBanner {
   id: string;
   title: string;
@@ -219,6 +236,8 @@ interface HomePageProps {
   tagline: string;
   /** The biggest discount in the catalogue right now, in whole percent (0 = none). */
   maxDiscountPercent: number;
+  /** Category tiles under the hero (up to four). */
+  promoTiles?: PromoTile[];
   /**
    * Product rows and categories loaded on the server (raw API items), so the
    * page arrives filled in instead of as skeletons. null = the server
@@ -235,6 +254,7 @@ export function HomePage({
   siteName,
   tagline,
   maxDiscountPercent,
+  promoTiles = [],
   initialFeatured = null,
   initialNewArrivals = null,
   initialCategories = null,
@@ -360,69 +380,40 @@ export function HomePage({
     <div className="min-h-screen bg-background pb-16">
       {/* The page's one H1; slide titles are H2s. */}
       <h1 className="sr-only">{tagline ? `${siteName} — ${tagline}` : siteName}</h1>
-      {/* ─── Hero slider ─────────────────────────────────────────────── */}
+      {/* ─── Hero: image-first banner carousel ──────────────────────── */}
       <section
-        className="relative h-[420px] overflow-hidden bg-gray-50 sm:h-[480px] lg:h-[560px]"
+        className="relative aspect-[2/1] max-h-[560px] w-full overflow-hidden bg-gray-100 sm:aspect-[5/2] lg:aspect-[3/1]"
         aria-roledescription="carousel"
         aria-label="Featured promotions"
       >
         {heroSlides.map((slide, i) => (
-          <div
+          <Link
             key={slide.id}
-            className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
+            href={slide.href}
+            tabIndex={i === heroIndex ? undefined : -1}
+            aria-hidden={i !== heroIndex}
+            className={`absolute inset-0 block transition-opacity duration-700 ease-in-out ${
               i === heroIndex ? 'z-10 opacity-100' : 'z-0 opacity-0'
             }`}
-            aria-hidden={i !== heroIndex}
           >
             <img
               src={slide.image}
               alt={slide.title}
-              className={`absolute inset-0 h-full w-full object-cover transition-transform duration-[6000ms] ease-out ${
-                i === heroIndex ? 'scale-105' : 'scale-100'
-              }`}
+              className="absolute inset-0 h-full w-full object-cover"
+              fetchPriority={i === 0 ? 'high' : 'auto'}
             />
-            {/* Light wash from the left keeps the dark copy legible on any photo. */}
-            <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/75 to-white/0 dark:from-black/85 dark:via-black/55 dark:to-black/0 sm:via-white/60 sm:dark:via-black/45" />
-
-            <div className="site-container relative flex h-full items-center px-4 sm:px-6 lg:px-8">
-              <div className="max-w-xl">
-                {tagline && (
-                  <p
-                    className={`eyebrow mb-3 text-primary transition-all delay-100 duration-700 ${
-                      i === heroIndex ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
-                    }`}
-                  >
-                    {tagline}
-                  </p>
-                )}
-                <h2
-                  className={`font-heading text-3xl font-semibold leading-tight text-gray-900 transition-all delay-200 duration-700 sm:text-4xl lg:text-[3.125rem] ${
-                    i === heroIndex ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
-                  }`}
-                >
+            {/* Compact caption: the picture is the banner */}
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent px-4 pb-8 pt-12 sm:px-8 sm:pb-10">
+              <div className="site-container flex flex-wrap items-end justify-between gap-3">
+                <h2 className="max-w-[75%] font-heading text-lg font-semibold leading-tight text-white drop-shadow sm:text-2xl lg:text-3xl">
                   {slide.title}
                 </h2>
-                {slide.subtitle && (
-                  <p
-                    className={`mt-4 text-base text-gray-700 transition-all delay-300 duration-700 sm:text-lg ${
-                      i === heroIndex ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
-                    }`}
-                  >
-                    {slide.subtitle}
-                  </p>
-                )}
-                <Link
-                  href={slide.href}
-                  tabIndex={i === heroIndex ? undefined : -1}
-                  className={`btn btn-primary btn-lg mt-7 transition-all delay-[400ms] duration-700 ${
-                    i === heroIndex ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
-                  }`}
-                >
-                  {slide.cta}
-                </Link>
+                <span className="inline-flex items-center bg-primary px-3 py-1.5 text-xs font-semibold text-white sm:px-4 sm:py-2 sm:text-sm">
+                  {slide.cta || 'Shop now'}
+                </span>
               </div>
             </div>
-          </div>
+          </Link>
         ))}
 
         {heroSlides.length > 1 && (
@@ -431,20 +422,19 @@ export function HomePage({
               type="button"
               onClick={() => setHeroIndex((i) => (i - 1 + heroSlides.length) % heroSlides.length)}
               aria-label="Previous slide"
-              className="absolute left-3 top-1/2 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center bg-card/80 text-gray-900 transition-colors hover:bg-primary hover:text-white md:flex"
+              className="absolute left-3 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-primary md:flex"
             >
-              <ChevronLeft className="h-5 w-5" strokeWidth={1.75} />
+              <ChevronLeft className="h-5 w-5" strokeWidth={2} />
             </button>
             <button
               type="button"
               onClick={() => setHeroIndex((i) => (i + 1) % heroSlides.length)}
               aria-label="Next slide"
-              className="absolute right-3 top-1/2 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center bg-card/80 text-gray-900 transition-colors hover:bg-primary hover:text-white md:flex"
+              className="absolute right-3 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-primary md:flex"
             >
-              <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
+              <ChevronRight className="h-5 w-5" strokeWidth={2} />
             </button>
-
-            <div className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 gap-2">
+            <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
               {heroSlides.map((slide, i) => (
                 <button
                   key={slide.id}
@@ -452,8 +442,8 @@ export function HomePage({
                   onClick={() => setHeroIndex(i)}
                   aria-label={`Go to slide ${i + 1}`}
                   aria-current={i === heroIndex}
-                  className={`h-2.5 w-2.5 rounded-full transition-colors duration-300 ${
-                    i === heroIndex ? 'bg-primary' : 'bg-gray-300 hover:bg-gray-400'
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    i === heroIndex ? 'w-6 bg-white' : 'w-1.5 bg-white/60 hover:bg-white'
                   }`}
                 />
               ))}
@@ -466,6 +456,43 @@ export function HomePage({
             : ''}
         </span>
       </section>
+
+      {/* ─── Category promo tiles (2×2 on phones, 4 across on desktop) ─ */}
+      {promoTiles.length > 0 && (
+        <section className="site-container px-3 pt-3 sm:px-6 sm:pt-5 lg:px-8">
+          <ul className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+            {promoTiles.map((tile) => (
+              <li key={tile.slug}>
+                <Link
+                  href={`/categories/${tile.slug}`}
+                  className="group relative block aspect-[7/4] overflow-hidden bg-gray-900"
+                >
+                  <img
+                    src={tile.image}
+                    alt=""
+                    loading="lazy"
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-black/10" />
+                  <div className="relative flex h-full flex-col justify-center gap-1 p-3 sm:p-5">
+                    {tile.discount > 0 && (
+                      <span className="w-fit bg-primary px-1.5 py-0.5 text-[10px] font-bold uppercase leading-tight text-white sm:text-xs">
+                        {`Up to ${tile.discount}% off`}
+                      </span>
+                    )}
+                    <span className="font-heading text-base font-bold uppercase leading-none tracking-wide text-white sm:text-2xl">
+                      {`Buy ${tileLabel(tile.name)}`}
+                    </span>
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-white/80 sm:text-xs">
+                      Authentic watches
+                    </span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* ─── Promo panels ────────────────────────────────────────────── */}
       <section className="site-container px-4 pt-12 sm:px-6 lg:px-8">
