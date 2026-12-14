@@ -68,10 +68,6 @@ export default async function Page() {
       sidebarBanners={banners.sidebar}
       siteName={settings.general.site_name}
       tagline={settings.general.site_tagline}
-      freeShippingThreshold={
-        settings.shipping.enable_free_shipping ? settings.shipping.free_shipping_threshold : null
-      }
-      returnDays={settings.general.return_policy_days}
       maxDiscountPercent={discount}
       initialFeatured={featured}
       initialNewArrivals={newArrivals}

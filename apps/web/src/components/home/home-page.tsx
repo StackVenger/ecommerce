@@ -1,15 +1,6 @@
 'use client';
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  Truck,
-  ShieldCheck,
-  RotateCcw,
-  Sparkles,
-  Zap,
-  type LucideIcon,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Sparkles, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -226,9 +217,6 @@ interface HomePageProps {
   /** Store name and tagline: the page's single H1 and the hero eyebrow. */
   siteName: string;
   tagline: string;
-  /** Free standard delivery from this order total; null when free delivery is off. */
-  freeShippingThreshold: number | null;
-  returnDays: number;
   /** The biggest discount in the catalogue right now, in whole percent (0 = none). */
   maxDiscountPercent: number;
   /**
@@ -246,26 +234,11 @@ export function HomePage({
   sidebarBanners: sidebarBannerRows,
   siteName,
   tagline,
-  freeShippingThreshold,
-  returnDays,
   maxDiscountPercent,
   initialFeatured = null,
   initialNewArrivals = null,
   initialCategories = null,
 }: HomePageProps) {
-  // Claims on the page come from settings and catalogue data, not fixed copy.
-  const trustItems: { title: string; caption: string; icon: LucideIcon }[] = [
-    freeShippingThreshold !== null
-      ? {
-          title: 'Free Delivery',
-          caption: `On orders of ৳${freeShippingThreshold.toLocaleString('en-IN')} or more`,
-          icon: Truck,
-        }
-      : { title: 'Nationwide Delivery', caption: 'Anywhere in Bangladesh', icon: Truck },
-    { title: 'Cash on Delivery', caption: 'Pay when your order arrives', icon: ShieldCheck },
-    { title: `${returnDays}-Day Returns`, caption: 'Unused, with tags and box', icon: RotateCcw },
-    { title: '100% Authentic', caption: 'Genuine and quality checked', icon: Sparkles },
-  ];
   const fromServer =
     initialFeatured !== null && initialNewArrivals !== null && initialCategories !== null;
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>(() =>
@@ -492,24 +465,6 @@ export function HomePage({
             ? `Slide ${heroIndex + 1} of ${heroSlides.length}: ${activeSlide.title}`
             : ''}
         </span>
-      </section>
-
-      {/* ─── Feature strip ───────────────────────────────────────────── */}
-      <section className="site-container px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 gap-x-4 gap-y-6 border-b border-gray-200 py-7 sm:py-8 lg:grid-cols-4">
-          {trustItems.map((item) => (
-            <div key={item.title} className="flex items-center gap-3 sm:gap-4">
-              <item.icon
-                className="h-9 w-9 shrink-0 text-primary sm:h-10 sm:w-10"
-                strokeWidth={1.25}
-              />
-              <div className="min-w-0">
-                <p className="font-heading text-sm font-semibold text-primary">{item.title}</p>
-                <p className="text-[13px] text-gray-600">{item.caption}</p>
-              </div>
-            </div>
-          ))}
-        </div>
       </section>
 
       {/* ─── Promo panels ────────────────────────────────────────────── */}

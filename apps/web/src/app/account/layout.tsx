@@ -31,6 +31,12 @@ export default async function AccountLayout({ children }: { children: React.Reac
         payments={config.settings.payment}
         menu={config.menus.footer}
         social={config.settings.social}
+        trust={{
+          freeShippingThreshold: config.settings.shipping.enable_free_shipping
+            ? config.settings.shipping.free_shipping_threshold
+            : null,
+          returnDays: g.return_policy_days,
+        }}
       />
     </div>
   );

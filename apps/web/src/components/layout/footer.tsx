@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { SocialLinks } from '@/components/layout/social-links';
+import { TrustStrip, type TrustStripProps } from '@/components/layout/trust-strip';
 
 /** Fallback columns when no FOOTER NavigationMenu exists in the DB. */
 const DEFAULT_FOOTER_COLUMNS: FooterColumn[] = [
@@ -93,6 +94,8 @@ function menuToColumns(menu: unknown): FooterColumn[] {
 
 export interface FooterProps {
   siteName?: string;
+  /** Store promises strip at the top of the footer (from admin settings). */
+  trust?: TrustStripProps;
   tagline?: string;
   taglineBn?: string;
   phone?: string;
@@ -158,6 +161,7 @@ export function Footer({
   payments,
   social,
   menu,
+  trust,
 }: FooterProps = {}) {
   const methods = paymentMethods(payments);
   const columns = (() => {
@@ -168,6 +172,7 @@ export function Footer({
   return (
     <footer className="border-t border-gray-200 bg-card">
       <div className="site-container px-4 sm:px-6 lg:px-8">
+        {trust && <TrustStrip {...trust} />}
         <div className="grid grid-cols-1 gap-10 py-12 sm:py-14 lg:grid-cols-12">
           {/* Brand */}
           <div className="lg:col-span-4">
