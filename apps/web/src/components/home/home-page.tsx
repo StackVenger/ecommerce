@@ -116,23 +116,6 @@ interface HeroSlide {
   image: string;
 }
 
-/** One promo tile under the hero (a top-level category). */
-export interface PromoTile {
-  name: string;
-  slug: string;
-  image: string;
-  /** Biggest real discount in the category, whole percent (0 = none). */
-  discount: number;
-}
-
-/** "Men's Watches" → "MEN'S": the short tile label. */
-function tileLabel(name: string): string {
-  return name
-    .replace(/\s+watch(es)?$/i, '')
-    .trim()
-    .toUpperCase();
-}
-
 interface PromoBanner {
   id: string;
   title: string;
@@ -236,8 +219,6 @@ interface HomePageProps {
   tagline: string;
   /** The biggest discount in the catalogue right now, in whole percent (0 = none). */
   maxDiscountPercent: number;
-  /** Category tiles under the hero (up to four). */
-  promoTiles?: PromoTile[];
   /**
    * Product rows and categories loaded on the server (raw API items), so the
    * page arrives filled in instead of as skeletons. null = the server
@@ -254,7 +235,6 @@ export function HomePage({
   siteName,
   tagline,
   maxDiscountPercent,
-  promoTiles = [],
   initialFeatured = null,
   initialNewArrivals = null,
   initialCategories = null,
@@ -457,132 +437,110 @@ export function HomePage({
         </span>
       </section>
 
-      {/* ─── Category promo tiles (2×2 on phones, 4 across on desktop) ─ */}
-      {promoTiles.length > 0 && (
-        <section className="site-container px-3 pt-3 sm:px-6 sm:pt-5 lg:px-8">
-          <ul className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
-            {promoTiles.map((tile) => (
-              <li key={tile.slug}>
-                <Link
-                  href={`/categories/${tile.slug}`}
-                  className="group relative block aspect-[7/4] overflow-hidden bg-gray-900"
-                >
-                  <img
-                    src={tile.image}
-                    alt=""
-                    loading="lazy"
-                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-black/10" />
-                  <div className="relative flex h-full flex-col justify-center gap-1 p-3 sm:p-5">
-                    {tile.discount > 0 && (
-                      <span className="w-fit bg-primary px-1.5 py-0.5 text-[10px] font-bold uppercase leading-tight text-white sm:text-xs">
-                        {`Up to ${tile.discount}% off`}
-                      </span>
-                    )}
-                    <span className="font-heading text-base font-bold uppercase leading-none tracking-wide text-white sm:text-2xl">
-                      {`Buy ${tileLabel(tile.name)}`}
+      {/* ─── Promo boxes: Deals, Brands and the SIDEBAR banners, as a
+          compact 2×2 grid under the hero (4 across on desktop) ───────── */}
+      <section className="site-container px-3 pt-3 sm:px-6 sm:pt-5 lg:px-8">
+        <ul className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+          <li>
+            <Link
+              href="/deals"
+              className="group relative block aspect-[7/4] overflow-hidden bg-ink text-white"
+            >
+              <Zap
+                className="absolute -right-4 -top-4 h-24 w-24 text-white/[0.07] transition-transform duration-700 group-hover:scale-110 sm:h-32 sm:w-32"
+                strokeWidth={1}
+                aria-hidden
+              />
+              <div className="relative flex h-full flex-col justify-center p-3 sm:p-5">
+                <p className="text-[10px] uppercase tracking-wider text-primary sm:text-xs">
+                  Offers
+                </p>
+                <h3 className="font-heading text-base font-semibold leading-tight sm:text-2xl">
+                  Deals
+                </h3>
+                <p className="mt-0.5 hidden text-xs text-white/80 sm:block">
+                  {maxDiscountPercent > 0
+                    ? `Save up to ${maxDiscountPercent}% on selected items`
+                    : 'Handpicked offers, updated regularly'}
+                </p>
+                <span className="mt-1.5 w-fit border-b border-white pb-0.5 font-heading text-[10px] font-semibold uppercase tracking-wide transition-colors group-hover:border-primary group-hover:text-primary sm:mt-3 sm:text-xs">
+                  View Deals
+                </span>
+              </div>
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/brands"
+              className="group relative block aspect-[7/4] overflow-hidden bg-gray-100"
+            >
+              <Sparkles
+                className="absolute -right-4 -top-4 h-24 w-24 text-gray-900/[0.06] transition-transform duration-700 group-hover:scale-110 sm:h-32 sm:w-32"
+                strokeWidth={1}
+                aria-hidden
+              />
+              <div className="relative flex h-full flex-col justify-center p-3 sm:p-5">
+                <p className="text-[10px] uppercase tracking-wider text-primary sm:text-xs">
+                  Collection
+                </p>
+                <h3 className="font-heading text-base font-semibold leading-tight text-gray-900 sm:text-2xl">
+                  Shop by Brand
+                </h3>
+                <p className="mt-0.5 hidden text-xs text-gray-600 sm:block">
+                  Every brand we carry, in one place
+                </p>
+                <span className="mt-1.5 w-fit border-b border-gray-900 pb-0.5 font-heading text-[10px] font-semibold uppercase tracking-wide text-gray-900 transition-colors group-hover:border-primary group-hover:text-primary sm:mt-3 sm:text-xs">
+                  Browse Brands
+                </span>
+              </div>
+            </Link>
+          </li>
+          {sidebarBanners.slice(0, 6).map((b) => {
+            const card = (
+              <>
+                <img
+                  src={b.image}
+                  alt=""
+                  loading="lazy"
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/35 to-transparent" />
+                <div className="relative flex h-full flex-col justify-center p-3 sm:p-5 text-white">
+                  <h3 className="font-heading text-base font-semibold leading-tight sm:text-2xl">
+                    {b.title}
+                  </h3>
+                  {b.subtitle && (
+                    <p className="mt-0.5 hidden text-xs text-white/85 sm:line-clamp-2">
+                      {b.subtitle}
+                    </p>
+                  )}
+                  {b.link && (
+                    <span className="mt-1.5 w-fit border-b border-white pb-0.5 font-heading text-[10px] font-semibold uppercase tracking-wide sm:mt-3 sm:text-xs">
+                      Shop Now
                     </span>
-                    <span className="text-[10px] font-medium uppercase tracking-wider text-white/80 sm:text-xs">
-                      Authentic watches
-                    </span>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* ─── Promo panels ────────────────────────────────────────────── */}
-      <section className="site-container px-4 pt-12 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <Link
-            href="/deals"
-            className="group relative flex min-h-[200px] flex-col justify-center overflow-hidden bg-ink p-8 text-white sm:min-h-[220px] sm:p-10"
-          >
-            <Zap
-              className="absolute -right-6 -top-6 h-48 w-48 text-white/[0.06] transition-transform duration-700 group-hover:scale-110"
-              strokeWidth={1}
-              aria-hidden
-            />
-            <p className="text-sm uppercase tracking-wide text-primary">Offers</p>
-            <h3 className="mt-2 font-heading text-2xl font-semibold sm:text-3xl">Deals</h3>
-            <p className="mt-2 text-sm text-white/80">
-              {maxDiscountPercent > 0
-                ? `Save up to ${maxDiscountPercent}% on selected items`
-                : 'Handpicked offers, updated regularly'}
-            </p>
-            <span className="mt-5 w-fit border-b-2 border-white pb-0.5 font-heading text-sm font-semibold uppercase tracking-wide transition-colors group-hover:border-primary group-hover:text-primary">
-              View Deals
-            </span>
-          </Link>
-
-          <Link
-            href="/brands"
-            className="group relative flex min-h-[200px] flex-col justify-center overflow-hidden bg-gray-100 p-8 sm:min-h-[220px] sm:items-end sm:p-10 sm:text-right"
-          >
-            <Sparkles
-              className="absolute -left-6 -top-6 h-48 w-48 text-gray-900/[0.05] transition-transform duration-700 group-hover:scale-110"
-              strokeWidth={1}
-              aria-hidden
-            />
-            <p className="text-sm uppercase tracking-wide text-primary">Collection</p>
-            <h3 className="mt-2 font-heading text-2xl font-semibold text-gray-900 sm:text-3xl">
-              Shop by Brand
-            </h3>
-            <p className="mt-2 text-sm text-gray-600">Every brand we carry, in one place</p>
-            <span className="mt-5 w-fit border-b-2 border-gray-900 pb-0.5 font-heading text-sm font-semibold uppercase tracking-wide text-gray-900 transition-colors group-hover:border-primary group-hover:text-primary">
-              Browse Brands
-            </span>
-          </Link>
-        </div>
-      </section>
-
-      {/* ─── Sidebar promo banners (SIDEBAR position) ────────────────── */}
-      {sidebarBanners.length > 0 && (
-        <section className="site-container px-4 pt-3 sm:px-6 lg:px-8">
-          <div
-            className={`grid gap-3 ${
-              sidebarBanners.length === 1
-                ? 'grid-cols-1'
-                : sidebarBanners.length === 2
-                  ? 'grid-cols-1 md:grid-cols-2'
-                  : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
-            }`}
-          >
-            {sidebarBanners.slice(0, 6).map((b) => {
-              const card = (
-                <div className="group relative overflow-hidden bg-gray-50">
-                  <img
-                    src={b.image}
-                    alt={b.title}
-                    className="h-48 w-full object-cover transition-transform duration-700 group-hover:scale-105 sm:h-56"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/25 to-transparent" />
-                  <div className="absolute inset-y-0 left-7 right-7 flex flex-col justify-center text-white">
-                    <h3 className="font-heading text-2xl font-semibold">{b.title}</h3>
-                    {b.subtitle && <p className="mt-1 text-sm text-white/85">{b.subtitle}</p>}
-                    {b.link && (
-                      <span className="mt-4 w-fit border-b-2 border-white pb-0.5 font-heading text-sm font-semibold uppercase tracking-wide">
-                        Shop Now
-                      </span>
-                    )}
-                  </div>
+                  )}
                 </div>
-              );
-              return b.link ? (
-                <Link key={b.id} href={b.link}>
-                  {card}
-                </Link>
-              ) : (
-                <div key={b.id}>{card}</div>
-              );
-            })}
-          </div>
-        </section>
-      )}
+              </>
+            );
+            return (
+              <li key={b.id}>
+                {b.link ? (
+                  <Link
+                    href={b.link}
+                    className="group relative block aspect-[7/4] overflow-hidden bg-gray-900"
+                  >
+                    {card}
+                  </Link>
+                ) : (
+                  <div className="group relative block aspect-[7/4] overflow-hidden bg-gray-900">
+                    {card}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
 
       {/* ─── Shop by Category ────────────────────────────────────────── */}
       {topCategories.length > 0 && (
