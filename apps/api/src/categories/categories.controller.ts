@@ -7,6 +7,7 @@ import {
   Body,
   Param,
   UseGuards,
+  UseInterceptors,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -18,9 +19,12 @@ import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { RefreshStorefrontInterceptor } from '../products/refresh-storefront.interceptor';
 
 @Controller('categories')
 @UseGuards(JwtAuthGuard, RolesGuard)
+// Category and brand changes show on the store at once (menus, listings).
+@UseInterceptors(RefreshStorefrontInterceptor)
 export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}
 
