@@ -2,8 +2,7 @@
 
 import { Search } from 'lucide-react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ProductCard, ProductCardSkeleton, ProductGrid } from '@/components/products/product-card';
 import { Breadcrumbs, EmptyState } from '@/components/ui/bento';
@@ -84,16 +83,44 @@ const SORT_OPTIONS = [
   { value: 'averageRating:desc', label: 'Highest Rated' },
 ];
 
-export default function SearchPage() {
-  const searchParams = useSearchParams();
-  const q = searchParams.get('q') ?? '';
+function toPagination(meta: any): Pagination | null {
+  if (!meta) {
+    return null;
+  }
+  return {
+    total: meta.total ?? 0,
+    page: meta.page ?? 1,
+    limit: meta.limit ?? 24,
+    pages: meta.totalPages ?? meta.pages ?? 1,
+  };
+}
+
+/**
+ * Search results. The server page passes the query and the first page of
+ * results (so the heading and products are in the HTML); sorting and paging
+ * load in the browser. A new search remounts this view (key = query).
+ */
+export default function SearchView({
+  q,
+  initialRaw,
+  initialMeta,
+}: {
+  q: string;
+  /** First page of results (raw API items), or null if the server couldn't load it. */
+  initialRaw: unknown[] | null;
+  initialMeta: unknown;
+}) {
   const { cart, addItem, isUpdating } = useCart();
 
-  const [products, setProducts] = useState<Product[]>([]);
-  const [pagination, setPagination] = useState<Pagination | null>(null);
+  const [products, setProducts] = useState<Product[]>(() =>
+    (initialRaw ?? []).map(normalizeProduct),
+  );
+  const [pagination, setPagination] = useState<Pagination | null>(() => toPagination(initialMeta));
   const [page, setPage] = useState(1);
   const [sortBy, setSortBy] = useState('createdAt:desc');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(q) && initialRaw === null);
+  // The server already loaded the first page for this query.
+  const skipFirstFetch = useRef(initialRaw !== null);
   const { wishlist, toggleWishlist } = useWishlist();
 
   const fetchResults = useCallback(async () => {
@@ -106,7 +133,7 @@ export default function SearchPage() {
       params.set('search', q);
       params.set('page', String(page));
       params.set('limit', '24');
-      const [sortField, sortOrder] = sortBy.split(':');
+      const [sortField = 'createdAt', sortOrder = 'desc'] = sortBy.split(':');
       params.set('sortBy', sortField);
       params.set('sortOrder', sortOrder);
 
@@ -116,12 +143,7 @@ export default function SearchPage() {
 
       const meta = data.meta ?? data.data?.pagination ?? data.pagination;
       if (meta) {
-        setPagination({
-          total: meta.total ?? 0,
-          page: meta.page ?? 1,
-          limit: meta.limit ?? 24,
-          pages: meta.totalPages ?? meta.pages ?? 1,
-        });
+        setPagination(toPagination(meta));
       }
     } catch {
       setProducts([]);
@@ -131,11 +153,11 @@ export default function SearchPage() {
   }, [q, page, sortBy]);
 
   useEffect(() => {
-    setPage(1);
-  }, [q]);
-
-  useEffect(() => {
-    fetchResults();
+    if (skipFirstFetch.current) {
+      skipFirstFetch.current = false;
+      return;
+    }
+    void fetchResults();
   }, [fetchResults]);
 
   const formatPrice = (price: number) => `৳${price.toLocaleString('en-BD')}`;
@@ -164,6 +186,7 @@ export default function SearchPage() {
       <div className="min-h-screen bg-background">
         <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Search' }]} />
         <div className="site-container px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+          <h1 className="sr-only">Search products</h1>
           <EmptyState
             icon={Search}
             title="Search Products"
