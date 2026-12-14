@@ -56,7 +56,7 @@ function SearchBar({ variant = 'default' }: { variant?: 'default' | 'onBrand' })
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search our store"
         className={cn(
-          'h-11 w-full rounded-lg pl-4 pr-12 text-sm outline-none transition-colors',
+          'h-10 w-full rounded-lg pl-4 pr-11 text-sm outline-none transition-colors',
           onBrand
             ? 'border border-white/10 bg-white/20 text-white placeholder:text-white/80 focus:bg-white/30'
             : 'border border-gray-300 bg-card text-gray-900 placeholder:text-gray-400 focus:border-primary',
@@ -67,7 +67,7 @@ function SearchBar({ variant = 'default' }: { variant?: 'default' | 'onBrand' })
         type="submit"
         aria-label="Submit search"
         className={cn(
-          'absolute right-0 top-0 flex h-11 w-11 items-center justify-center transition-opacity hover:opacity-80',
+          'absolute right-0 top-0 flex h-10 w-10 items-center justify-center transition-opacity hover:opacity-80',
           onBrand ? 'text-white' : 'text-gray-500',
         )}
       >
@@ -100,7 +100,7 @@ function AdminButton() {
   return (
     <Link
       href="/admin"
-      className="inline-flex h-11 items-center gap-2 border border-white/40 px-3 text-sm font-semibold text-white transition-colors hover:bg-white/15"
+      className="inline-flex h-10 items-center gap-2 border border-white/40 px-3 text-sm font-semibold text-white transition-colors hover:bg-white/15"
       aria-label="Open admin panel"
     >
       <LayoutDashboard className="h-5 w-5" strokeWidth={1.75} />
@@ -109,58 +109,111 @@ function AdminButton() {
   );
 }
 
-/** "Hi, name ⌄" dropdown (signed in) or Sign In / Create Account links, in the coral bar on large screens. */
-function TopBarAccount() {
+/**
+ * Profile button for the coral bar on large screens, like the phone's
+ * Profile tab: the profile icon (plus the first name when signed in) opening
+ * a menu — Sign In / Sign Up when signed out; My Account, My Orders,
+ * Wishlist and Sign Out when signed in. Opens on hover and on click.
+ */
+function ProfileMenu() {
   const { user, isAuthenticated, isLoading, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
 
   if (isLoading) {
-    return <span className="h-3 w-24 animate-pulse bg-white/30" />;
+    return <span className="h-10 w-10 animate-pulse bg-white/20" />;
   }
 
-  if (!isAuthenticated) {
-    return (
-      <div className="flex items-center gap-3 text-sm text-white/90">
-        <Link href="/login" className="transition-colors hover:text-white">
-          Sign In
-        </Link>
-        <span className="h-3 w-px bg-white/50" aria-hidden />
-        <Link href="/register" className="transition-colors hover:text-white">
-          Create Account
-        </Link>
-      </div>
-    );
-  }
+  const name = isAuthenticated ? user?.firstName?.trim() : '';
+  const item =
+    'block px-4 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-50 hover:text-primary';
 
   return (
-    <div className="group relative">
+    <div className="group relative" ref={ref}>
       <button
         type="button"
-        className="flex items-center gap-1 py-2 text-sm text-white/90 transition-colors hover:text-white"
-        aria-label="Account menu"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label={isAuthenticated ? `Account menu for ${name || 'you'}` : 'Profile'}
+        className={cn(
+          'inline-flex h-10 items-center justify-center gap-2 border border-white/40 text-white transition-colors hover:bg-white/15',
+          name ? 'px-3' : 'w-10',
+        )}
       >
-        {user?.firstName ? `Hi, ${user.firstName}` : 'My Account'}
-        <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} />
+        <span className="flex h-5 w-5 items-center justify-center rounded-full border-[1.5px] border-current">
+          <User className="h-3.5 w-3.5" strokeWidth={2} />
+        </span>
+        {name && <span className="max-w-[8rem] truncate text-sm">{name}</span>}
+        {name && <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} />}
       </button>
 
-      <div className="invisible absolute right-0 top-full z-50 w-48 translate-y-1 opacity-0 transition-all duration-200 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
-        <div className="border border-gray-200 bg-card py-2 shadow-bento-hover">
-          {ACCOUNT_LINKS.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              className="block px-4 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-50 hover:text-primary"
-            >
-              {l.label}
-            </Link>
-          ))}
-          <hr className="my-1.5 border-gray-200" />
-          <button
-            type="button"
-            onClick={() => logout()}
-            className="block w-full px-4 py-2 text-left text-sm text-rose-600 transition-colors hover:bg-rose-50"
-          >
-            Sign Out
-          </button>
+      <div
+        className={cn(
+          'absolute right-0 top-full z-50 w-52 pt-1.5 transition-all duration-200',
+          open
+            ? 'visible translate-y-0 opacity-100'
+            : 'invisible translate-y-1 opacity-0 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100',
+        )}
+      >
+        <div role="menu" className="border border-gray-200 bg-card py-2 shadow-bento-hover">
+          {isAuthenticated ? (
+            <>
+              <p className="px-4 pb-2 pt-1 text-xs text-gray-500">
+                Signed in as{' '}
+                <span className="font-semibold text-gray-900">
+                  {[user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email}
+                </span>
+              </p>
+              <hr className="mb-1.5 border-gray-200" />
+              {ACCOUNT_LINKS.map((l) => (
+                <Link key={l.href} href={l.href} role="menuitem" className={item}>
+                  {l.label}
+                </Link>
+              ))}
+              <hr className="my-1.5 border-gray-200" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  void logout();
+                }}
+                className="block w-full px-4 py-2 text-left text-sm text-rose-600 transition-colors hover:bg-rose-50"
+              >
+                Sign Out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link href="/login" role="menuitem" className={item}>
+                Sign In
+              </Link>
+              <Link href="/register" role="menuitem" className={item}>
+                Sign Up
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -280,7 +333,7 @@ function MobileTabBar({
   const extra = items.slice(4);
   const tabClass = (active: boolean) =>
     cn(
-      'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 pt-2 pb-1.5 text-[11px] font-medium leading-none transition-colors',
+      'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 pt-1.5 pb-1 text-[11px] font-medium leading-none transition-colors',
       active ? 'text-primary' : 'text-gray-500 hover:text-gray-900',
     );
   const sheetLink = 'block py-3 font-heading text-sm font-semibold';
@@ -300,7 +353,7 @@ function MobileTabBar({
           <div
             role="dialog"
             aria-label={signedIn ? 'Account' : 'Profile'}
-            className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 max-h-[70dvh] overflow-y-auto border-t border-gray-200 bg-card shadow-[0_-8px_24px_rgba(0,0,0,0.12)] lg:hidden"
+            className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 max-h-[70dvh] overflow-y-auto border-t border-gray-200 bg-card shadow-[0_-8px_24px_rgba(0,0,0,0.12)] lg:hidden"
           >
             <div className="site-container space-y-4 px-4 py-5 sm:px-6">
               {extra.length > 0 && (
@@ -379,7 +432,7 @@ function MobileTabBar({
         aria-label="Main navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(0,0,0,0.06)] lg:hidden"
       >
-        <div className="mx-auto flex h-16 max-w-xl items-stretch">
+        <div className="mx-auto flex h-14 max-w-xl items-stretch">
           {tabs.map((link) => {
             const Icon = iconForUrl(link.url);
             const active = isActive(link.url) && !moreOpen;
@@ -479,25 +532,25 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
       <div className="bg-primary text-white">
         {/* Brand bar */}
         <div className="site-container px-4 sm:px-6 lg:px-8">
-          <div className="flex h-16 items-center justify-between gap-4 md:h-[4.5rem] lg:gap-10">
+          <div className="flex h-14 items-center justify-between gap-4 md:h-16 lg:gap-10">
             <Link
               href="/"
               className="flex min-w-0 shrink-0 items-center gap-2.5 font-heading text-lg font-semibold text-white"
               aria-label={siteName}
             >
               {showLogo ? (
-                <span className="flex h-11 items-center bg-white px-2">
+                <span className="flex h-10 items-center bg-white px-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={logoUrl}
                     alt={siteName}
                     ref={logoRef}
                     onError={() => setLogoFailed(true)}
-                    className="h-9 w-auto max-w-[140px] object-contain sm:max-w-[170px]"
+                    className="h-8 w-auto max-w-[140px] object-contain sm:max-w-[170px]"
                   />
                 </span>
               ) : (
-                <span className="flex h-10 w-10 items-center justify-center border-2 border-white">
+                <span className="flex h-9 w-9 items-center justify-center border-2 border-white">
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     width="20"
@@ -539,8 +592,8 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
               <CartIcon />
               {/* Large screens: account menu or Sign In / Create Account
                   (phones and tablets have it in the bottom tab bar) */}
-              <div className="hidden items-center pl-2 lg:flex">
-                <TopBarAccount />
+              <div className="hidden lg:block">
+                <ProfileMenu />
               </div>
             </div>
           </div>
@@ -551,10 +604,7 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
       <div className="border-b border-gray-200 bg-card">
         <div className="site-container px-4 sm:px-6 lg:px-8">
           {/* Desktop */}
-          <nav
-            className="hidden h-[3.25rem] items-center gap-10 lg:flex"
-            aria-label="Main navigation"
-          >
+          <nav className="hidden h-11 items-center gap-10 lg:flex" aria-label="Main navigation">
             {navItems.map((link) => (
               <Link
                 key={link.id}
@@ -571,7 +621,7 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
           </nav>
 
           {/* Phones: search and Track Order (menu and account are in the bottom tab bar) */}
-          <div className="flex h-14 items-center gap-3 md:hidden">
+          <div className="flex h-12 items-center gap-3 md:hidden">
             <div className="min-w-0 flex-1">
               <SearchBar />
             </div>

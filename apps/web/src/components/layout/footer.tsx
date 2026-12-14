@@ -170,7 +170,7 @@ export function Footer({
   })();
 
   return (
-    <footer className="border-t border-gray-200 bg-card pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <footer className="border-t border-gray-200 bg-card pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0">
       <div className="site-container px-4 sm:px-6 lg:px-8">
         {trust && <TrustStrip {...trust} />}
         <div className="grid grid-cols-1 gap-10 py-12 sm:py-14 lg:grid-cols-12">
