@@ -26,10 +26,17 @@ interface Category {
   children?: Category[];
 }
 
+/**
+ * Products under a category. The API's productCount already includes every
+ * subcategory, so it is used as is (adding the children again counted each
+ * product twice). Only an old-style _count (own products only) is rolled up.
+ */
 function getCatProductCount(cat: Category): number {
-  const own = cat.productCount ?? cat._count?.products ?? 0;
-  const childTotal = (cat.children ?? []).reduce((sum, c) => sum + getCatProductCount(c), 0);
-  return own + childTotal;
+  if (typeof cat.productCount === 'number') {
+    return cat.productCount;
+  }
+  const own = cat._count?.products ?? 0;
+  return own + (cat.children ?? []).reduce((sum, c) => sum + getCatProductCount(c), 0);
 }
 
 // Category background images from Unsplash
