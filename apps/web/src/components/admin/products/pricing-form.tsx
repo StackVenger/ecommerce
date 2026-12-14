@@ -2,6 +2,7 @@
 
 import { DollarSign, Package, AlertTriangle, Info } from 'lucide-react';
 
+import { StockPill, levelFor } from '@/components/admin/products/stock-status';
 import { AmountInput, CountInput } from '@/components/admin/ui/number-input';
 import { cn } from '@/lib/utils';
 
@@ -40,6 +41,28 @@ interface CurrencyInputProps {
   error?: string;
   helperText?: string;
   placeholder?: string;
+}
+
+function StockStatusNote({ quantity, threshold }: { quantity: number; threshold: number }) {
+  const level = levelFor(quantity, threshold);
+  const text =
+    level === 'out'
+      ? 'Customers can’t order this product until you add stock.'
+      : level === 'low'
+        ? `Only ${quantity} left — at or below the alert level of ${threshold}. Time to restock.`
+        : `${quantity} in stock. You’ll be alerted when it drops to ${threshold} or fewer.`;
+  return (
+    <div
+      className={cn(
+        'mt-4 flex flex-wrap items-center gap-3 px-4 py-3 text-sm',
+        level === 'out' ? 'bg-rose-50' : level === 'low' ? 'bg-amber-50' : 'bg-emerald-50',
+      )}
+      role="status"
+    >
+      <StockPill level={level} className="bg-white/70" />
+      <span className="text-gray-700">{text}</span>
+    </div>
+  );
 }
 
 function CurrencyInput({
@@ -254,15 +277,9 @@ export function PricingForm({
           </div>
         </div>
 
-        {/* Stock Warning */}
-        {!hasVariants && data.quantity > 0 && data.quantity <= data.lowStockThreshold && (
-          <div className="mt-4 flex items-center gap-2 rounded-lg bg-orange-50 px-4 py-3">
-            <AlertTriangle className="h-4 w-4 text-orange-600" />
-            <p className="text-sm text-orange-700">
-              Current stock ({data.quantity}) is at or below the low stock threshold (
-              {data.lowStockThreshold}).
-            </p>
-          </div>
+        {/* Stock status, in the same words as the products table */}
+        {!hasVariants && (
+          <StockStatusNote quantity={data.quantity} threshold={data.lowStockThreshold} />
         )}
       </div>
     </div>

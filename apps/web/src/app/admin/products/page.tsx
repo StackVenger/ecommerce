@@ -24,6 +24,12 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 
+import {
+  StockDetails,
+  StockPill,
+  needsRestock,
+  summarizeStock,
+} from '@/components/admin/products/stock-status';
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
 import { BentoCard, PageHeader, SectionHeader, StatCard } from '@/components/ui/bento';
 import { formatBDT } from '@/lib/api/admin';
@@ -106,68 +112,23 @@ function StatusBadge({ status }: { status: string }) {
 // Stock Badge
 // ──────────────────────────────────────────────────────────
 
+/** The product's stock, summarised the same way as on the edit page. */
+function productStock(product: Product) {
+  return summarizeStock({
+    quantity: product.quantity,
+    threshold: product.inventory?.lowStockThreshold ?? 10,
+    variants: product.variants,
+  });
+}
+
 function StockBadge({ product }: { product: Product }) {
-  const activeVariants = product.variants ?? [];
-  const hasActiveVariants = activeVariants.length > 0;
-
-  if (hasActiveVariants) {
-    const totalStock = activeVariants.reduce((sum, v) => sum + v.quantity, 0);
-    const lowVariants = activeVariants.filter(
-      (v) => v.quantity > 0 && v.quantity <= v.lowStockThreshold,
-    );
-    const outVariants = activeVariants.filter((v) => v.quantity <= 0);
-
-    const allOut = activeVariants.every((v) => v.quantity <= 0);
-    const anyLow = lowVariants.length > 0;
-
-    let color = 'bg-emerald-50 text-emerald-600';
-    let text = `${totalStock} in stock`;
-
-    if (allOut) {
-      color = 'bg-rose-50 text-rose-600';
-      text = 'Out of stock';
-    } else if (anyLow) {
-      color = 'bg-amber-50 text-amber-600';
-      text = `Low stock — ${totalStock} left`;
-    }
-
-    // Build subtext
-    const subParts: string[] = [];
-    if (lowVariants.length > 0) {
-      subParts.push(`${lowVariants.length} of ${activeVariants.length} variants low`);
-    }
-    if (outVariants.length > 0) {
-      subParts.push(`${outVariants.length} out`);
-    }
-
-    return (
-      <div className="flex flex-col gap-1">
-        <div>
-          <span className={cn('pill', color)}>{text}</span>
-        </div>
-        {subParts.length > 0 && (
-          <span className="text-[11px] font-bold text-gray-500">{subParts.join(', ')}</span>
-        )}
-      </div>
-    );
-  } else {
-    // Non-variant products: use product.quantity and inventory.lowStockThreshold ?? 10
-    const stock = product.quantity;
-    const threshold = product.inventory?.lowStockThreshold ?? 10;
-
-    let color = 'bg-emerald-50 text-emerald-600';
-    let text = `${stock} in stock`;
-
-    if (stock <= 0) {
-      color = 'bg-rose-50 text-rose-600';
-      text = 'Out of stock';
-    } else if (stock <= threshold) {
-      color = 'bg-amber-50 text-amber-600';
-      text = `Low stock — ${stock} left`;
-    }
-
-    return <span className={cn('pill', color)}>{text}</span>;
-  }
+  const summary = productStock(product);
+  return (
+    <div>
+      <StockPill level={summary.level} />
+      <StockDetails summary={summary} />
+    </div>
+  );
 }
 
 // ──────────────────────────────────────────────────────────
@@ -335,8 +296,10 @@ export default function AdminProductsPage() {
 
   // Page-level inventory snapshot for the stat hub (current page only).
   const activeOnPage = products.filter((p) => p.status === 'ACTIVE').length;
-  const lowStockOnPage = products.filter((p) => p.quantity > 0 && p.quantity <= 10).length;
-  const outOfStockOnPage = products.filter((p) => p.quantity <= 0).length;
+  // Same rule as the Stock column (variants and each product's alert level).
+  const stockOnPage = products.map(productStock);
+  const lowStockOnPage = stockOnPage.filter(needsRestock).length;
+  const outOfStockOnPage = stockOnPage.filter((st) => st.level === 'out').length;
   const rangeStart = meta.total === 0 ? 0 : (meta.page - 1) * meta.limit + 1;
   const rangeEnd = Math.min(meta.page * meta.limit, meta.total);
 
@@ -391,7 +354,7 @@ export default function AdminProductsPage() {
         />
         <StatCard
           className="lg:col-span-2"
-          label="Low stock"
+          label="Needs restock"
           value={lowStockOnPage}
           icon={AlertTriangle}
           tone="orange"
