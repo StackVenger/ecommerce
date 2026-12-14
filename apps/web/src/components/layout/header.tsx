@@ -100,7 +100,7 @@ function AdminButton() {
   return (
     <Link
       href="/admin"
-      className="inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-white transition-colors hover:bg-white/15"
+      className="inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/15"
       aria-label="Open admin panel"
     >
       <LayoutDashboard className="h-5 w-5" strokeWidth={1.75} />
@@ -141,7 +141,7 @@ function ProfileMenu() {
   }, [open]);
 
   if (isLoading) {
-    return <span className="h-10 w-10 animate-pulse bg-white/20" />;
+    return <span className="h-9 w-9 animate-pulse bg-white/20" />;
   }
 
   const name = isAuthenticated ? user?.firstName?.trim() : '';
@@ -157,8 +157,8 @@ function ProfileMenu() {
         aria-haspopup="menu"
         aria-label={isAuthenticated ? `Account menu for ${name || 'you'}` : 'Profile'}
         className={cn(
-          'inline-flex h-10 items-center justify-center gap-2 rounded-lg text-white transition-colors hover:bg-white/15',
-          name ? 'px-3' : 'w-10',
+          'inline-flex h-9 items-center justify-center gap-2 rounded-lg text-white transition-colors hover:bg-white/15',
+          name ? 'px-2.5' : 'w-9',
         )}
       >
         <span className="flex h-5 w-5 items-center justify-center rounded-full border-[1.5px] border-current">
@@ -550,11 +550,11 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
                   />
                 </span>
               ) : (
-                <span className="flex h-9 w-9 items-center justify-center border-2 border-white">
+                <span className="flex items-center justify-center">
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
-                    width="20"
-                    height="20"
+                    width="24"
+                    height="24"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -588,7 +588,7 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
 
             <div className="flex items-center gap-0.5">
               <AdminButton />
-              <ThemeToggle className="border-0 bg-transparent text-white shadow-none hover:bg-white/15" />
+              <ThemeToggle className="h-9 w-9 border-0 bg-transparent text-white shadow-none hover:bg-white/15" />
               <CartIcon />
               {/* Large screens: account menu or Sign In / Create Account
                   (phones and tablets have it in the bottom tab bar) */}
