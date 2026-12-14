@@ -532,7 +532,7 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
       <div className="bg-primary text-white">
         {/* Brand bar */}
         <div className="site-container px-4 sm:px-6 lg:px-8">
-          <div className="flex h-14 items-center justify-between gap-4 md:h-16 lg:gap-10">
+          <div className="flex h-12 items-center justify-between gap-4 md:h-14 lg:gap-10">
             <Link
               href="/"
               className="flex min-w-0 shrink-0 items-center gap-2.5 font-heading text-lg font-semibold text-white"
@@ -604,7 +604,7 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
       <div className="border-b border-gray-200 bg-card">
         <div className="site-container px-4 sm:px-6 lg:px-8">
           {/* Desktop */}
-          <nav className="hidden h-11 items-center gap-10 lg:flex" aria-label="Main navigation">
+          <nav className="hidden h-10 items-center gap-10 lg:flex" aria-label="Main navigation">
             {navItems.map((link) => (
               <Link
                 key={link.id}
