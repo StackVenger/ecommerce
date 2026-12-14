@@ -17,7 +17,7 @@ export function CartIcon() {
   return (
     <button
       type="button"
-      className="btn-icon relative border border-foreground/[0.05] bg-card text-gray-800 shadow-sm hover:bg-gray-50"
+      className="btn-icon relative rounded-2xl text-gray-800 hover:bg-card hover:shadow-sm"
       onClick={toggleCart}
       aria-label={`Shopping cart${itemCount > 0 ? `, ${itemCount} items` : ''}`}
     >

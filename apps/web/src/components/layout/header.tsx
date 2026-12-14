@@ -90,7 +90,7 @@ function AdminButton() {
   return (
     <Link
       href="/admin"
-      className="inline-flex h-10 items-center gap-2 rounded-2xl border border-foreground/[0.05] bg-card px-3 text-sm font-black text-gray-800 shadow-sm transition-colors hover:bg-gray-50"
+      className="inline-flex h-10 items-center gap-2 rounded-2xl px-3 text-sm font-black text-gray-800 transition-all hover:bg-card hover:shadow-sm"
       aria-label="Open admin panel"
     >
       <LayoutDashboard className="h-5 w-5" strokeWidth={2.25} />
@@ -179,7 +179,7 @@ function AuthLinks() {
           aria-expanded={open}
           aria-haspopup="menu"
           aria-label="Profile"
-          className="btn-icon border border-foreground/[0.05] bg-card text-gray-800 shadow-sm hover:bg-gray-50"
+          className="btn-icon rounded-2xl text-gray-800 hover:bg-card hover:shadow-sm"
         >
           <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-current">
             <User className="h-3.5 w-3.5" strokeWidth={2.5} />
@@ -644,7 +644,7 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
             {/* Right: Cart + Auth */}
             <div className="flex items-center gap-2">
               <AdminButton />
-              <ThemeToggle />
+              <ThemeToggle className="rounded-2xl border-0 bg-transparent shadow-none hover:bg-card hover:shadow-sm" />
               <CartIcon />
               <AuthLinks />
             </div>
