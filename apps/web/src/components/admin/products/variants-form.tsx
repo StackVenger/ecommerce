@@ -17,6 +17,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 
+import {
+  StockDetails,
+  StockPill,
+  levelFor,
+  summarizeStock,
+} from '@/components/admin/products/stock-status';
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
 import { AmountInput, CountInput } from '@/components/admin/ui/number-input';
 import { apiClient } from '@/lib/api/client';
@@ -814,6 +820,26 @@ export function VariantsForm({
             </button>
           </div>
 
+          {/* Stock across variants, in the same words as the products table */}
+          {variants.length > 0 &&
+            (() => {
+              const summary = summarizeStock({
+                quantity: 0,
+                threshold: 0,
+                variants: variants.map((v) => ({
+                  quantity: v.stock,
+                  lowStockThreshold: v.lowStockThreshold,
+                  isActive: v.isActive,
+                })),
+              });
+              return (
+                <div className="flex flex-wrap items-center gap-3 border-b border-gray-200 bg-gray-50 px-4 py-3">
+                  <StockPill level={summary.level} />
+                  <StockDetails summary={summary} />
+                </div>
+              );
+            })()}
+
           <div className="overflow-x-auto">
             <table className="min-w-full">
               <thead className="border-b border-gray-200 bg-gray-50">
@@ -968,6 +994,10 @@ export function VariantsForm({
                           value={variant.stock}
                           onValueChange={(v) => updateVariant(index, 'stock', v)}
                           className="field-input w-20 py-2.5"
+                        />
+                        <StockPill
+                          level={levelFor(variant.stock, variant.lowStockThreshold)}
+                          className="mt-1 px-1.5 text-[11px]"
                         />
                       </td>
                       <td className="px-4 py-2">
