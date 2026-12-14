@@ -112,7 +112,8 @@ export class InvoiceService {
       items: order.items.map((item: any) => ({
         name: item.product?.name || item.productName || 'Unknown Product',
         nameBn: item.product?.nameBn || item.productNameBn || '',
-        sku: item.product?.sku || item.sku || '',
+        // The SKU recorded on the order line (the variant's, for a variant).
+        sku: item.sku || item.product?.sku || '',
         variant: item.variantName || '',
         quantity: item.quantity,
         unitPrice: Number(item.unitPrice),
