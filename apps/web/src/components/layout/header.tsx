@@ -1,12 +1,25 @@
 'use client';
 
-import { LayoutDashboard } from 'lucide-react';
+import {
+  BadgeCheck,
+  Compass,
+  Home,
+  LayoutDashboard,
+  LayoutGrid,
+  Percent,
+  ShoppingBag,
+  Sparkles,
+  Truck,
+  User,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { CartIcon } from '@/components/cart/cart-icon';
-import { ThemeModeSwitcher, ThemeToggle } from '@/components/theme/theme-toggle';
+import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
 
@@ -90,12 +103,11 @@ function AdminButton() {
 // ──────────────────────────────────────────────────────────
 
 /**
- * Account menu. In the header it is the avatar drop-down on every screen size
- * (hover on desktop, tap on phones); signed out, Sign In / Sign Up show from
- * the small-tablet size up. In the phone menu panel only the signed-out
- * buttons appear, since the header already has the signed-in menu.
+ * Account menu for large screens: the avatar drop-down (hover or tap), or
+ * Sign In / Sign Up when signed out. Phones and tablets have these in the
+ * bottom tab bar instead.
  */
-function AuthLinks({ placement = 'header' }: { placement?: 'header' | 'panel' }) {
+function AuthLinks() {
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -124,18 +136,12 @@ function AuthLinks({ placement = 'header' }: { placement?: 'header' | 'panel' })
   }, [open]);
 
   if (isLoading) {
-    return placement === 'panel' ? null : (
-      <div className="h-11 w-11 animate-pulse rounded-2xl bg-gray-200" />
-    );
-  }
-
-  if (placement === 'panel' && isAuthenticated) {
-    return null;
+    return <div className="hidden h-11 w-11 animate-pulse rounded-2xl bg-gray-200 lg:block" />;
   }
 
   if (!isAuthenticated) {
     return (
-      <div className={cn('items-center gap-2', placement === 'header' ? 'hidden sm:flex' : 'flex')}>
+      <div className="hidden items-center gap-2 lg:flex">
         <Link href="/login" className="btn btn-ghost">
           Sign In
         </Link>
@@ -147,7 +153,7 @@ function AuthLinks({ placement = 'header' }: { placement?: 'header' | 'panel' })
   }
 
   return (
-    <div className="relative group" ref={ref}>
+    <div className="group relative hidden lg:block" ref={ref}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -220,60 +226,6 @@ function AuthLinks({ placement = 'header' }: { placement?: 'header' | 'panel' })
 }
 
 // ──────────────────────────────────────────────────────────
-// Mobile Menu Toggle
-// ──────────────────────────────────────────────────────────
-
-interface MobileMenuButtonProps {
-  isOpen: boolean;
-  onToggle: () => void;
-}
-
-function MobileMenuButton({ isOpen, onToggle }: MobileMenuButtonProps) {
-  return (
-    <button
-      type="button"
-      className="btn-icon border border-foreground/[0.05] bg-card text-gray-700 shadow-sm hover:bg-gray-50 lg:hidden"
-      onClick={onToggle}
-      aria-label={isOpen ? 'Close menu' : 'Open menu'}
-      aria-expanded={isOpen}
-    >
-      {isOpen ? (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <line x1="18" y1="6" x2="6" y2="18" />
-          <line x1="6" y1="6" x2="18" y2="18" />
-        </svg>
-      ) : (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <line x1="3" y1="6" x2="21" y2="6" />
-          <line x1="3" y1="12" x2="21" y2="12" />
-          <line x1="3" y1="18" x2="21" y2="18" />
-        </svg>
-      )}
-    </button>
-  );
-}
-
-// ──────────────────────────────────────────────────────────
 // Navigation Links
 // ──────────────────────────────────────────────────────────
 
@@ -312,6 +264,230 @@ function flattenMenu(menu: unknown): HeaderMenuItem[] {
     .map((it) => ({ id: it.id, label: it.label, url: it.url }));
 }
 
+/** Icon for a menu link, by where it goes. */
+function iconForUrl(url: string): LucideIcon {
+  const path = url.split('?')[0] ?? url;
+  if (path === '/') {
+    return Home;
+  }
+  if (path.startsWith('/categor')) {
+    return LayoutGrid;
+  }
+  if (path.startsWith('/products') || path.startsWith('/shop')) {
+    return ShoppingBag;
+  }
+  if (path.startsWith('/deals') || path.startsWith('/sale')) {
+    return Percent;
+  }
+  if (path.startsWith('/brands')) {
+    return BadgeCheck;
+  }
+  if (path.startsWith('/collections')) {
+    return Sparkles;
+  }
+  if (path.startsWith('/orders/track')) {
+    return Truck;
+  }
+  return Compass;
+}
+
+const ACCOUNT_LINKS = [
+  { href: '/account', label: 'My Account' },
+  { href: '/account/orders', label: 'My Orders' },
+  { href: '/account/wishlist', label: 'Wishlist' },
+];
+
+/**
+ * Bottom navigation for phones and tablets, like a mobile app: the first
+ * four menu links as tabs, then one more tab that depends on the visitor:
+ *  - signed out: a "Profile" tab, opening Sign In / Sign Up;
+ *  - signed in: a profile tab with the customer's first name, opening
+ *    My Account, My Orders, Wishlist and Sign Out.
+ * Menu links beyond the first four (if the admin adds more) are listed at
+ * the top of that sheet so they stay reachable.
+ */
+function MobileTabBar({
+  items,
+  isActive,
+  moreOpen,
+  onToggleMore,
+  onCloseMore,
+}: {
+  items: { id: string; label: string; url: string }[];
+  isActive: (url: string) => boolean;
+  moreOpen: boolean;
+  onToggleMore: () => void;
+  onCloseMore: () => void;
+}) {
+  const { user, isAuthenticated, isLoading, logout } = useAuth();
+  const pathname = usePathname();
+  const signedIn = !isLoading && isAuthenticated;
+  const tabs = items.slice(0, 4);
+  const extra = items.slice(4);
+  const tabClass = (active: boolean) =>
+    cn(
+      'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 pt-2 pb-1.5 text-[11px] font-bold leading-none transition-colors',
+      active ? 'text-primary' : 'text-gray-500 hover:text-gray-900',
+    );
+  const sheetLink = 'block rounded-2xl px-3 py-3 text-sm font-bold transition-colors';
+  const profileName = user?.firstName?.trim() || 'Profile';
+  const onAccountPage = Boolean(pathname?.startsWith('/account'));
+  const lastActive = moreOpen || (signedIn && onAccountPage);
+
+  return (
+    <>
+      {moreOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-40 bg-black/30 lg:hidden"
+            onClick={onCloseMore}
+            aria-hidden
+          />
+          <div
+            role="dialog"
+            aria-label={signedIn ? 'Account' : 'Profile'}
+            className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 max-h-[70dvh] overflow-y-auto rounded-t-[2rem] border-t border-foreground/[0.05] bg-card shadow-[0_-8px_24px_rgba(0,0,0,0.12)] lg:hidden"
+          >
+            <div className="mx-auto max-w-7xl space-y-3 px-4 py-5 sm:px-6">
+              {extra.length > 0 && (
+                <nav className="flex flex-col gap-1" aria-label="More pages">
+                  {extra.map((link) => (
+                    <Link
+                      key={link.id}
+                      href={link.url}
+                      onClick={onCloseMore}
+                      className={cn(
+                        sheetLink,
+                        isActive(link.url)
+                          ? 'bg-gray-50 text-gray-900'
+                          : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
+                      )}
+                    >
+                      {link.label}
+                    </Link>
+                  ))}
+                </nav>
+              )}
+
+              {signedIn ? (
+                <div className={cn(extra.length > 0 && 'border-t border-foreground/[0.05] pt-3')}>
+                  <div className="flex items-center gap-3 px-3 pb-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-ink text-sm font-black text-white">
+                      {profileName.charAt(0).toUpperCase()}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-xs font-medium text-gray-500">Signed in as</span>
+                      <span className="block truncate text-sm font-black text-gray-900">
+                        {[user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email}
+                      </span>
+                    </span>
+                  </div>
+                  <nav className="flex flex-col gap-1" aria-label="Account">
+                    {ACCOUNT_LINKS.map((l) => (
+                      <Link
+                        key={l.href}
+                        href={l.href}
+                        onClick={onCloseMore}
+                        className={cn(
+                          sheetLink,
+                          pathname === l.href
+                            ? 'bg-gray-50 text-gray-900'
+                            : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900',
+                        )}
+                      >
+                        {l.label}
+                      </Link>
+                    ))}
+                    <hr className="mx-3 my-1 border-foreground/[0.05]" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCloseMore();
+                        void logout();
+                      }}
+                      className={cn(sheetLink, 'w-full text-left text-rose-600 hover:bg-rose-50')}
+                    >
+                      Sign Out
+                    </button>
+                  </nav>
+                </div>
+              ) : (
+                <div
+                  className={cn(
+                    'grid grid-cols-2 gap-2',
+                    extra.length > 0 && 'border-t border-foreground/[0.05] pt-4',
+                  )}
+                >
+                  <Link href="/login" className="btn btn-secondary" onClick={onCloseMore}>
+                    Sign In
+                  </Link>
+                  <Link href="/register" className="btn btn-primary" onClick={onCloseMore}>
+                    Sign Up
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      <nav
+        aria-label="Main navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-foreground/[0.05] bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(0,0,0,0.06)] lg:hidden"
+      >
+        <div className="mx-auto flex h-16 max-w-xl items-stretch">
+          {tabs.map((link) => {
+            const Icon = iconForUrl(link.url);
+            const active = isActive(link.url) && !moreOpen;
+            return (
+              <Link
+                key={link.id}
+                href={link.url}
+                aria-current={active ? 'page' : undefined}
+                className={tabClass(active)}
+                onClick={onCloseMore}
+              >
+                <Icon className="h-5 w-5 shrink-0" strokeWidth={active ? 2.5 : 2} />
+                <span className="max-w-full truncate px-1">{link.label}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={onToggleMore}
+            aria-expanded={moreOpen}
+            aria-haspopup="dialog"
+            aria-label={
+              signedIn
+                ? moreOpen
+                  ? 'Close account menu'
+                  : `Account menu for ${profileName}`
+                : moreOpen
+                  ? 'Close profile menu'
+                  : 'Profile'
+            }
+            className={tabClass(lastActive)}
+          >
+            {moreOpen ? (
+              <X className="h-5 w-5 shrink-0" strokeWidth={2.5} />
+            ) : (
+              <span
+                className={cn(
+                  'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px]',
+                  lastActive ? 'border-primary' : 'border-current',
+                )}
+              >
+                <User className="h-3.5 w-3.5" strokeWidth={2.25} />
+              </span>
+            )}
+            <span className="max-w-full truncate px-1">{signedIn ? profileName : 'Profile'}</span>
+          </button>
+        </div>
+      </nav>
+    </>
+  );
+}
+
 // ──────────────────────────────────────────────────────────
 // Header Component
 // ──────────────────────────────────────────────────────────
@@ -344,7 +520,6 @@ interface HeaderProps {
  */
 export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { isAuthenticated } = useAuth();
   // Fall back to the brand mark when the admin logo fails to load (e.g. a
   // deleted CDN asset) instead of showing a broken-image glyph.
   const [logoFailed, setLogoFailed] = useState(false);
@@ -362,6 +537,11 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
   const isActiveLink = (url: string) =>
     url === '/' ? pathname === '/' : Boolean(pathname?.startsWith(url));
 
+  // Close the bottom sheet on navigation.
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
   const navItems = (() => {
     const fromMenu = flattenMenu(menu);
     return fromMenu.length > 0
@@ -370,130 +550,111 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
   })();
 
   return (
-    <header className="header-blur sticky top-0 z-30 w-full">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-20 items-center justify-between gap-3 sm:gap-4">
-          {/* Left: Logo + mobile menu */}
-          <div className="flex items-center gap-3">
-            <MobileMenuButton
-              isOpen={mobileMenuOpen}
-              onToggle={() => setMobileMenuOpen(!mobileMenuOpen)}
-            />
-
-            <Link
-              href="/"
-              className="flex items-center gap-3 text-lg font-black tracking-tight text-gray-900"
-              aria-label={siteName}
-            >
-              {showLogo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={logoUrl}
-                  alt={siteName}
-                  ref={logoRef}
-                  onError={() => setLogoFailed(true)}
-                  className="h-9 w-auto max-w-[160px] object-contain sm:max-w-[180px]"
-                />
-              ) : (
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white shadow-brand-glow">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" />
-                    <line x1="3" y1="6" x2="21" y2="6" />
-                    <path d="M16 10a4 4 0 01-8 0" />
-                  </svg>
-                </span>
-              )}
-              {!showLogo && <span className="hidden sm:inline">{siteName}</span>}
-            </Link>
-          </div>
-
-          {/* Center: Desktop navigation */}
-          <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
-            {navItems.map((link) => (
+    <>
+      <header className="header-blur sticky top-0 z-30 w-full">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex h-20 items-center justify-between gap-3 sm:gap-4">
+            {/* Left: Logo (the menu is the bottom tab bar on phones and tablets) */}
+            <div className="flex min-w-0 items-center gap-3">
               <Link
-                key={link.id}
-                href={link.url}
-                aria-current={isActiveLink(link.url) ? 'page' : undefined}
-                className={cn(
-                  'rounded-[14px] px-4 py-2.5 text-sm font-bold transition-all',
-                  isActiveLink(link.url)
-                    ? 'bg-card text-gray-900 shadow-sm'
-                    : 'text-gray-500 hover:bg-card/60 hover:text-gray-900',
-                )}
+                href="/"
+                className="flex items-center gap-3 text-base font-black tracking-tight text-gray-900"
+                aria-label={siteName}
               >
-                {link.label}
+                {showLogo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={logoUrl}
+                    alt={siteName}
+                    ref={logoRef}
+                    onError={() => setLogoFailed(true)}
+                    className="h-9 w-auto max-w-[160px] object-contain sm:max-w-[180px]"
+                  />
+                ) : (
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white shadow-brand-glow">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" />
+                      <line x1="3" y1="6" x2="21" y2="6" />
+                      <path d="M16 10a4 4 0 01-8 0" />
+                    </svg>
+                  </span>
+                )}
+                {!showLogo && <span className="hidden sm:inline">{siteName}</span>}
               </Link>
-            ))}
-          </nav>
+            </div>
 
-          {/* Center: Search bar */}
-          <div className="hidden md:flex flex-1 justify-center px-4">
-            <SearchBar />
-          </div>
-
-          {/* Right: Cart + Auth */}
-          <div className="flex items-center gap-2">
-            <ThemeToggle className="hidden sm:inline-flex" />
-            <AdminButton />
-            <CartIcon />
-            <AuthLinks />
-          </div>
-        </div>
-      </div>
-
-      {/* Mobile menu */}
-      {mobileMenuOpen && (
-        <div className="px-4 pb-4 lg:hidden">
-          <div className="mx-auto max-w-7xl space-y-4 rounded-[2rem] border border-foreground/[0.04] bg-card p-4 shadow-bento-hover">
-            {/* Mobile search */}
-            <SearchBar />
-
-            {/* Mobile navigation links */}
-            <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
+            {/* Center: Desktop navigation */}
+            <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
               {navItems.map((link) => (
                 <Link
                   key={link.id}
                   href={link.url}
                   aria-current={isActiveLink(link.url) ? 'page' : undefined}
                   className={cn(
-                    'rounded-2xl px-4 py-3 text-sm font-bold transition-colors',
+                    'rounded-[14px] px-4 py-2.5 text-sm font-bold transition-all',
                     isActiveLink(link.url)
-                      ? 'bg-gray-50 text-gray-900'
-                      : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
+                      ? 'bg-card text-gray-900 shadow-sm'
+                      : 'text-gray-500 hover:bg-card/60 hover:text-gray-900',
                   )}
-                  onClick={() => setMobileMenuOpen(false)}
                 >
                   {link.label}
                 </Link>
               ))}
             </nav>
 
-            {/* Colour theme */}
-            <div className="space-y-2 border-t border-foreground/[0.05] pt-4 sm:hidden">
-              <p className="eyebrow px-1">Theme</p>
-              <ThemeModeSwitcher />
+            {/* Center: Search bar */}
+            <div className="hidden md:flex flex-1 justify-center px-4">
+              <SearchBar />
             </div>
 
-            {/* Mobile auth links (signed out; signed in uses the header menu) */}
-            {!isAuthenticated && (
-              <div className="border-t border-foreground/[0.05] pt-4 sm:hidden">
-                <AuthLinks placement="panel" />
-              </div>
-            )}
+            {/* Right: Cart + Auth */}
+            <div className="flex items-center gap-2">
+              <AdminButton />
+              <ThemeToggle />
+              <CartIcon />
+              <AuthLinks />
+            </div>
           </div>
         </div>
-      )}
-    </header>
+
+        {/* Phones: search and Track Order (menu and account are in the bottom tab bar) */}
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 pb-3 sm:px-6 md:hidden">
+          <div className="min-w-0 flex-1">
+            <SearchBar />
+          </div>
+          <Link
+            href="/orders/track"
+            className={cn(
+              'flex shrink-0 items-center gap-1.5 rounded-2xl px-2 py-2 text-[13px] font-bold transition-colors',
+              isActiveLink('/orders/track') ? 'text-primary' : 'text-gray-600 hover:text-gray-900',
+            )}
+          >
+            <Truck className="h-4 w-4" strokeWidth={2.25} />
+            Track Order
+          </Link>
+        </div>
+      </header>
+
+      {/* Phones & tablets: app-style bottom tab bar. Outside the header: its
+          backdrop blur would otherwise pin fixed children to the header. */}
+      <MobileTabBar
+        items={navItems}
+        isActive={isActiveLink}
+        moreOpen={mobileMenuOpen}
+        onToggleMore={() => setMobileMenuOpen((v) => !v)}
+        onCloseMore={() => setMobileMenuOpen(false)}
+      />
+    </>
   );
 }
