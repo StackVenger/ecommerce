@@ -29,7 +29,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
       purpose: 'any',
     })),
     shortcuts: [
-      { name: 'Shop', url: '/shop', icons: [{ src: '/icons/icon-96x96.png', sizes: '96x96' }] },
+      { name: 'Shop', url: '/products', icons: [{ src: '/icons/icon-96x96.png', sizes: '96x96' }] },
       {
         name: 'My orders',
         url: '/account/orders',

@@ -115,7 +115,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const staticPages: MetadataRoute.Sitemap = [
     { url: SITE_URL, lastModified: newest, changeFrequency: 'daily', priority: 1.0 },
-    { url: `${SITE_URL}/shop`, lastModified: newest, changeFrequency: 'daily', priority: 0.9 },
+    { url: `${SITE_URL}/products`, lastModified: newest, changeFrequency: 'daily', priority: 0.9 },
     { url: `${SITE_URL}/categories`, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${SITE_URL}/brands`, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${SITE_URL}/deals`, lastModified: newest, changeFrequency: 'daily', priority: 0.7 },

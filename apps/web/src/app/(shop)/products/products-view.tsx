@@ -261,9 +261,6 @@ export default function ProductsView({ initial }: { initial: ProductsInitial }) 
       window.history.replaceState(window.history.state, '', next);
     }
   }, [page, sortBy, selectedCategory, minPrice, maxPrice, selectedBrand]);
-  useEffect(() => {
-    fetchProducts();
-  }, [fetchProducts]);
 
   const clearFilters = () => {
     setSelectedCategory('');
@@ -355,13 +352,14 @@ export default function ProductsView({ initial }: { initial: ProductsInitial }) 
           </li>
           {categories.map((cat) => {
             const hasChildren = cat.children && cat.children.length > 0;
-            const catCount = cat.productCount ?? cat._count?.products ?? 0;
-            const totalCount = hasChildren
-              ? (cat.children ?? []).reduce(
-                  (sum, ch) => sum + (ch.productCount ?? ch._count?.products ?? 0),
-                  catCount,
-                )
-              : catCount;
+            // productCount from the API already includes the subcategories.
+            const totalCount =
+              typeof cat.productCount === 'number'
+                ? cat.productCount
+                : (cat.children ?? []).reduce(
+                    (sum, ch) => sum + (ch.productCount ?? ch._count?.products ?? 0),
+                    cat._count?.products ?? 0,
+                  );
 
             // Skip categories with no products at all
             if (totalCount === 0 && !hasChildren) {

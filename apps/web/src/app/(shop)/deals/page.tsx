@@ -138,7 +138,7 @@ export default function DealsPage() {
             title="No deals available right now."
             description="Check back soon for exciting offers!"
             action={
-              <Link href="/shop" className="btn btn-primary">
+              <Link href="/products" className="btn btn-primary">
                 Browse all products
               </Link>
             }

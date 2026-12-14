@@ -51,7 +51,7 @@ export default async function BrandsPage() {
             {brands.map((brand) => (
               <li key={brand.id}>
                 <Link
-                  href={`/shop?brand=${encodeURIComponent(brand.slug)}`}
+                  href={`/products?brand=${encodeURIComponent(brand.slug)}`}
                   className="group flex h-full flex-col items-center justify-center gap-3 border border-gray-200 bg-card p-5 text-center transition-shadow hover:shadow-bento-hover"
                 >
                   <div className="flex h-16 w-full items-center justify-center">

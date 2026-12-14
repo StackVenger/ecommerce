@@ -587,7 +587,7 @@ export default function ProductView({
                   <dt className="text-gray-500">Brand:</dt>
                   <dd>
                     <Link
-                      href={`/shop?brand=${encodeURIComponent(product.brand.slug)}`}
+                      href={`/products?brand=${encodeURIComponent(product.brand.slug)}`}
                       className="font-semibold text-primary hover:underline"
                     >
                       {product.brand.name}
