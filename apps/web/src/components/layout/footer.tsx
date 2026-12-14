@@ -180,9 +180,24 @@ export function Footer({
               href="/"
               className="inline-flex items-center gap-2.5 font-heading text-2xl font-semibold text-gray-900"
             >
-              <span className="flex h-10 w-10 items-center justify-center border-2 border-gray-900 text-base">
-                {siteName.charAt(0).toUpperCase()}
-              </span>
+              {/* Plain bag mark, like the header logo */}
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="26"
+                height="26"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="shrink-0 text-primary"
+                aria-hidden="true"
+              >
+                <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" />
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <path d="M16 10a4 4 0 01-8 0" />
+              </svg>
               {siteName}
             </Link>
             {tagline && <p className="mt-5 text-sm text-gray-600">{tagline}</p>}
