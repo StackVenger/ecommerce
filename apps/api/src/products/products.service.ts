@@ -4,10 +4,12 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 import { customerListingOrder, customerListingWhere } from './customer-listing';
+import { productSlug } from './product-slug';
 import { stockUpdateFor } from './stock';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -144,17 +146,38 @@ export class ProductsService {
 
   // ─── Utility Methods ────────────────────────────────────────────────────────
 
+  /**
+   * URL slug for a product name: "vivo f23" → "vivo-f23-price-in-bangladesh".
+   * A name with no Latin letters or digits gets "product-<random>-…".
+   */
   generateSlug(name: string): string {
-    const baseSlug = name
-      .toLowerCase()
-      .trim()
-      .replace(/[^\w\s-]/g, '')
-      .replace(/[\s_]+/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-+|-+$/g, '');
+    return (
+      productSlug(name) || productSlug(`product ${Math.random().toString(36).substring(2, 8)}`)
+    );
+  }
 
-    const suffix = Math.random().toString(36).substring(2, 8);
-    return `${baseSlug}-${suffix}`;
+  /**
+   * Product names are unique (letter case and spacing aside), and so are the
+   * URLs made from them. Throws a 409 naming the product that already has
+   * this name or URL.
+   */
+  private async assertUniqueName(name: string, slug: string, excludeId?: string): Promise<void> {
+    const notSelf = excludeId ? { NOT: { id: excludeId } } : {};
+    const sameName = await this.prisma.product.findFirst({
+      where: { name: { equals: name, mode: 'insensitive' }, ...notSelf },
+      select: { id: true, name: true },
+    });
+    const sameSlug =
+      sameName ??
+      (await this.prisma.product.findUnique({
+        where: { slug },
+        select: { id: true, name: true },
+      }));
+    if (sameSlug && sameSlug.id !== excludeId) {
+      throw new ConflictException(
+        `A product named "${sameSlug.name}" already exists. Product names must be unique.`,
+      );
+    }
   }
 
   generateSku(name: string): string {
@@ -184,26 +207,6 @@ export class ProductsService {
     const random = Math.random().toString(36).substring(2, 5).toUpperCase();
 
     return attrPart ? `${base}-${attrPart}-${random}` : `${base}-VAR-${random}`;
-  }
-
-  private async ensureUniqueSlug(slug: string, excludeId?: string): Promise<string> {
-    let currentSlug = slug;
-    let counter = 0;
-
-    // eslint-disable-next-line no-constant-condition -- loop exits via return once a unique slug is found
-    while (true) {
-      const existing = await this.prisma.product.findUnique({
-        where: { slug: currentSlug },
-        select: { id: true },
-      });
-
-      if (!existing || existing.id === excludeId) {
-        return currentSlug;
-      }
-
-      counter++;
-      currentSlug = `${slug}-${counter}`;
-    }
   }
 
   private async ensureUniqueSku(sku: string): Promise<string> {
@@ -263,8 +266,9 @@ export class ProductsService {
       );
     }
 
-    const rawSlug = this.generateSlug(dto.name);
-    const slug = await this.ensureUniqueSlug(rawSlug);
+    dto.name = dto.name.trim();
+    const slug = this.generateSlug(dto.name);
+    await this.assertUniqueName(dto.name, slug);
 
     const rawSku = this.generateSku(dto.name);
     const sku = await this.ensureUniqueSku(rawSku);
@@ -813,18 +817,19 @@ export class ProductsService {
 
     const updateData: Prisma.ProductUpdateInput = {};
 
-    // Explicit slug wins over auto-regeneration from a name change.
-    const explicitSlug = dto.slug?.trim().toLowerCase();
-    if (explicitSlug) {
-      updateData.slug = await this.ensureUniqueSlug(explicitSlug, id);
-    }
-
+    // The URL slug always follows the name and cannot be set directly
+    // (dto.slug is ignored). Renaming moves the URL; the old one is kept as
+    // an alias below so existing links redirect.
     if (dto.name !== undefined) {
-      updateData.name = dto.name;
+      const name = dto.name.trim();
+      updateData.name = name;
 
-      if (!explicitSlug && dto.name !== existing.name) {
-        const rawSlug = this.generateSlug(dto.name);
-        updateData.slug = await this.ensureUniqueSlug(rawSlug, id);
+      if (name !== existing.name) {
+        const slug = this.generateSlug(name);
+        await this.assertUniqueName(name, slug, id);
+        if (slug !== existing.slug) {
+          updateData.slug = slug;
+        }
       }
     }
 
