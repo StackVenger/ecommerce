@@ -77,6 +77,9 @@ const nextConfig = {
       ['/return-policy', '/refund-policy'],
       ['/track-order', '/orders/track'],
       ['/track', '/orders/track'],
+      // One product listing: /shop was a second copy of /products. The query
+      // (?brand=, ?category=, …) is kept, and /products understands it.
+      ['/shop', '/products'],
     ].map(([source, destination]) => ({ source, destination, permanent: true }));
   },
 

@@ -1805,7 +1805,7 @@ export default function CheckoutPage() {
           title="Your cart is empty"
           description="Add some items to your cart before checkout."
           action={
-            <a href="/shop" className="btn btn-primary btn-lg">
+            <a href="/products" className="btn btn-primary btn-lg">
               Continue Shopping
             </a>
           }

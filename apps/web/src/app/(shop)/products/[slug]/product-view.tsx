@@ -541,7 +541,7 @@ export default function ProductView({
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 {product.brand && (
                   <Link
-                    href={`/shop?brand=${encodeURIComponent(product.brand.slug)}`}
+                    href={`/products?brand=${encodeURIComponent(product.brand.slug)}`}
                     className="pill pill-brand transition-colors hover:bg-brand-100"
                   >
                     {product.brand.name}

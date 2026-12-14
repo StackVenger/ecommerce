@@ -1,11 +1,8 @@
 import type { Metadata } from 'next';
 
-/**
- * /products lists the same catalogue as /shop (it also takes filters), so it
- * points search engines at /shop. Product pages set their own canonical.
- */
+/** /products is the one product listing (/shop redirects here). */
 export const metadata: Metadata = {
-  alternates: { canonical: '/shop' },
+  alternates: { canonical: '/products' },
 };
 
 export default function ProductsLayout({ children }: { children: React.ReactNode }) {

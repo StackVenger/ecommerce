@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   ProductCard,
@@ -25,6 +25,14 @@ import { BentoGlow, EmptyState, PageHeader } from '@/components/ui/bento';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { apiClient } from '@/lib/api/client';
+
+import {
+  apiQuery,
+  brandsFrom,
+  listFromResponse,
+  urlQuery,
+  type ProductFilters,
+} from './product-query';
 
 // Normalized shape used by the UI
 interface Product {
@@ -112,7 +120,7 @@ function normalizePagination(meta: any): Pagination | null {
   };
 }
 
-interface CategoryOption {
+export interface CategoryOption {
   id: string;
   name: string;
   slug: string;
@@ -129,64 +137,74 @@ const SORT_OPTIONS = [
   { value: 'viewCount:desc', label: 'Most Popular' },
 ];
 
-export default function ProductsPage() {
+/** What the server page loaded for the first render. */
+export interface ProductsInitial {
+  filters: ProductFilters;
+  /** First page of products (raw API items), or null if the server couldn't load it. */
+  rawProducts: unknown[] | null;
+  meta: unknown;
+  categories: CategoryOption[];
+  brands: { name: string; slug: string }[];
+  rawFeatured: unknown[];
+}
+
+export default function ProductsView({ initial }: { initial: ProductsInitial }) {
   const { cart, addItem, isUpdating } = useCart();
 
-  const [products, setProducts] = useState<Product[]>([]);
-  const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
-  const [pagination, setPagination] = useState<Pagination | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [sortBy, setSortBy] = useState('createdAt:desc');
+  const [products, setProducts] = useState<Product[]>(() =>
+    (initial.rawProducts ?? []).map(normalizeProduct),
+  );
+  const [featuredProducts, setFeaturedProducts] = useState<Product[]>(() =>
+    initial.rawFeatured.map(normalizeProduct),
+  );
+  const [pagination, setPagination] = useState<Pagination | null>(() =>
+    normalizePagination(initial.meta),
+  );
+  const [loading, setLoading] = useState(initial.rawProducts === null);
+  const [page, setPage] = useState(initial.filters.page);
+  const [sortBy, setSortBy] = useState(initial.filters.sortBy);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
-  // Filters
-  const [categories, setCategories] = useState<CategoryOption[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState('');
-  const [minPrice, setMinPrice] = useState('');
-  const [maxPrice, setMaxPrice] = useState('');
-  const [selectedBrand, setSelectedBrand] = useState('');
-  const [brands, setBrands] = useState<{ name: string; slug: string }[]>([]);
+  // Filters (start from the address bar, via the server page)
+  const [categories, setCategories] = useState<CategoryOption[]>(initial.categories);
+  const [selectedCategory, setSelectedCategory] = useState(initial.filters.category);
+  const [minPrice, setMinPrice] = useState(initial.filters.minPrice);
+  const [maxPrice, setMaxPrice] = useState(initial.filters.maxPrice);
+  const [selectedBrand, setSelectedBrand] = useState(initial.filters.brand);
+  const [brands, setBrands] = useState<{ name: string; slug: string }[]>(initial.brands);
+  // The server already rendered the first page: don't load it again.
+  const skipFirstFetch = useRef(initial.rawProducts !== null);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   const { wishlist, toggleWishlist } = useWishlist();
 
-  // Fetch categories and brands for filters
+  // Categories and brands came from the server; load them here only if it couldn't.
   useEffect(() => {
-    apiClient
-      .get('/categories?tree=true')
-      .then(({ data }) => {
-        setCategories(data.data ?? data ?? []);
-      })
-      .catch(() => {});
-
-    // Fetch a large set to extract all unique brands
-    apiClient
-      .get('/products?limit=100&sortBy=name&sortOrder=asc')
-      .then(({ data }) => {
-        const rawList = data.data?.products ?? data.data ?? [];
-        const brandMap = new Map<string, { name: string; slug: string }>();
-        rawList.forEach((p: any) => {
-          if (p.brand?.slug && p.brand?.name) {
-            brandMap.set(p.brand.slug, { name: p.brand.name, slug: p.brand.slug });
-          }
-        });
-        if (brandMap.size > 0) {
-          setBrands(Array.from(brandMap.values()).sort((a, b) => a.name.localeCompare(b.name)));
-        }
-      })
-      .catch(() => {});
+    if (initial.categories.length === 0) {
+      apiClient
+        .get('/categories?tree=true')
+        .then(({ data }) => setCategories(data.data ?? data ?? []))
+        .catch(() => {});
+    }
+    if (initial.brands.length === 0) {
+      apiClient
+        .get('/products?limit=100&sortBy=name&sortOrder=asc')
+        .then(({ data }) => setBrands(brandsFrom(listFromResponse(data).items)))
+        .catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Fetch featured products (only on first load)
+  // Featured row came from the server; load it here only if it couldn't.
   useEffect(() => {
+    if (initial.rawFeatured.length > 0) {
+      return;
+    }
     apiClient
       .get('/products?limit=4&sortBy=viewCount&sortOrder=desc&isFeatured=true')
-      .then(({ data }) => {
-        const raw = data.data?.products ?? data.data ?? [];
-        setFeaturedProducts(raw.map(normalizeProduct));
-      })
+      .then(({ data }) => setFeaturedProducts(listFromResponse(data).items.map(normalizeProduct)))
       .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const hasActiveFilters = selectedCategory || minPrice || maxPrice || selectedBrand;
@@ -197,52 +215,56 @@ export default function ProductsPage() {
   const fetchProducts = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      params.set('page', String(page));
-      params.set('limit', '24');
-      const [sortField, sortOrder] = sortBy.split(':');
-      params.set('sortBy', sortField);
-      params.set('sortOrder', sortOrder);
-      if (selectedCategory) {
-        params.set('categorySlug', selectedCategory);
-      }
-      if (minPrice) {
-        params.set('priceMin', minPrice);
-      }
-      if (maxPrice) {
-        params.set('priceMax', maxPrice);
-      }
-      if (selectedBrand) {
-        params.set('brandSlug', selectedBrand);
-      }
-      const { data } = await apiClient.get(`/products?${params}`);
-      const rawList = data.data?.products ?? data.data ?? [];
-      const productList = rawList.map(normalizeProduct);
-      setProducts(productList);
-      setPagination(normalizePagination(data.meta ?? data.data?.pagination ?? data.pagination));
-
-      // Extract unique brands from raw data (which has brand.slug)
+      const query = apiQuery({
+        page,
+        sortBy,
+        category: selectedCategory,
+        brand: selectedBrand,
+        minPrice,
+        maxPrice,
+      });
+      const { data } = await apiClient.get(`/products?${query}`);
+      const { items, meta } = listFromResponse(data);
+      setProducts(items.map(normalizeProduct));
+      setPagination(normalizePagination(meta));
       if (brands.length === 0) {
-        const brandMap = new Map<string, { name: string; slug: string }>();
-        rawList.forEach((p: any) => {
-          if (p.brand?.slug && p.brand?.name) {
-            brandMap.set(p.brand.slug, { name: p.brand.name, slug: p.brand.slug });
-          }
-        });
-        if (brandMap.size > 0) {
-          setBrands(Array.from(brandMap.values()).sort((a, b) => a.name.localeCompare(b.name)));
+        const found = brandsFrom(items);
+        if (found.length > 0) {
+          setBrands(found);
         }
       }
     } catch {
-      // handle error
+      // keep what is shown
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, sortBy, selectedCategory, minPrice, maxPrice, selectedBrand]);
 
   useEffect(() => {
-    fetchProducts();
+    if (skipFirstFetch.current) {
+      skipFirstFetch.current = false;
+      return;
+    }
+    void fetchProducts();
   }, [fetchProducts]);
+
+  // Keep the address bar in step with the filters so a view can be shared
+  // or reloaded (no navigation: the list is already loaded here).
+  useEffect(() => {
+    const query = urlQuery({
+      page,
+      sortBy,
+      category: selectedCategory,
+      brand: selectedBrand,
+      minPrice,
+      maxPrice,
+    });
+    const next = query ? `/products?${query}` : '/products';
+    if (`${window.location.pathname}${window.location.search}` !== next) {
+      window.history.replaceState(window.history.state, '', next);
+    }
+  }, [page, sortBy, selectedCategory, minPrice, maxPrice, selectedBrand]);
 
   const clearFilters = () => {
     setSelectedCategory('');
@@ -334,13 +356,14 @@ export default function ProductsPage() {
           </li>
           {categories.map((cat) => {
             const hasChildren = cat.children && cat.children.length > 0;
-            const catCount = cat.productCount ?? cat._count?.products ?? 0;
-            const totalCount = hasChildren
-              ? (cat.children ?? []).reduce(
-                  (sum, ch) => sum + (ch.productCount ?? ch._count?.products ?? 0),
-                  catCount,
-                )
-              : catCount;
+            // productCount from the API already includes the subcategories.
+            const totalCount =
+              typeof cat.productCount === 'number'
+                ? cat.productCount
+                : (cat.children ?? []).reduce(
+                    (sum, ch) => sum + (ch.productCount ?? ch._count?.products ?? 0),
+                    cat._count?.products ?? 0,
+                  );
 
             // Skip categories with no products at all
             if (totalCount === 0 && !hasChildren) {

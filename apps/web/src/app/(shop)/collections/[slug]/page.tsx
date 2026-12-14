@@ -126,7 +126,7 @@ export default function CollectionPage() {
           icon={Layers}
           title="This collection is coming soon."
           action={
-            <Link href="/shop" className="btn btn-primary">
+            <Link href="/products" className="btn btn-primary">
               Browse all products
             </Link>
           }
