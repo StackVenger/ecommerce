@@ -374,17 +374,16 @@ export class ProductsService {
       where.status = 'ACTIVE';
     }
 
-    // Inventory-condition filters. lowStock uses a fixed threshold of 10
-    // (the default Inventory.lowStockThreshold) — matching the per-product
-    // threshold would require a raw SQL join, which isn't worth the
-    // complexity for an admin filter UI.
+    // Conditions are collected here and ANDed, so filters never overwrite
+    // each other (search used to replace the low-stock OR).
+    const and: Prisma.ProductWhereInput[] = [];
+
+    // Stock filters use the same rule as the admin Stock column, with each
+    // product's and each variant's own alert level (not a fixed 10).
     if (outOfStock) {
-      where.quantity = { lte: 0 };
+      and.push({ id: { in: await this.productIdsByStock('out') } });
     } else if (lowStock) {
-      where.OR = [
-        { variants: { some: { isActive: true, quantity: { gt: 0, lte: 10 } } } },
-        { variants: { none: { isActive: true } }, quantity: { gt: 0, lte: 10 } },
-      ];
+      and.push({ id: { in: await this.productIdsByStock('restock') } });
     }
 
     if (categoryId) {
@@ -429,13 +428,15 @@ export class ProductsService {
     }
 
     if (search) {
-      where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
-        { shortDescription: { contains: search, mode: 'insensitive' } },
-        { tags: { has: search.toLowerCase() } },
-        { sku: { contains: search, mode: 'insensitive' } },
-      ];
+      and.push({
+        OR: [
+          { name: { contains: search, mode: 'insensitive' } },
+          { description: { contains: search, mode: 'insensitive' } },
+          { shortDescription: { contains: search, mode: 'insensitive' } },
+          { tags: { has: search.toLowerCase() } },
+          { sku: { contains: search, mode: 'insensitive' } },
+        ],
+      });
     }
 
     if (tag) {
@@ -444,6 +445,10 @@ export class ProductsService {
 
     if (isFeatured !== undefined) {
       where.isFeatured = isFeatured;
+    }
+
+    if (and.length > 0) {
+      where.AND = and;
     }
 
     const orderBy: Prisma.ProductOrderByWithRelationInput = {
@@ -2018,6 +2023,50 @@ export class ProductsService {
       categoryName: category.name,
       productIds: dto.productIds,
     };
+  }
+
+  /**
+   * Product ids by stock condition — the same rule as the admin Stock column
+   * (apps/web components/admin/products/stock-status.tsx):
+   *
+   * - out:     no active variants and quantity <= 0, or every active
+   *            variant has quantity <= 0
+   * - restock: no active variants and 0 < quantity <= the product's alert
+   *            level (Inventory.lowStockThreshold, 10 if none); or some
+   *            active variant still in stock and some active variant at or
+   *            below its own alert level (sold out included)
+   */
+  private async productIdsByStock(kind: 'out' | 'restock'): Promise<string[]> {
+    const rows =
+      kind === 'out'
+        ? await this.prisma.$queryRaw<{ id: string }[]>`
+            SELECT p.id FROM products p
+            WHERE (
+              NOT EXISTS (SELECT 1 FROM product_variants v
+                          WHERE v."productId" = p.id AND v."isActive")
+              AND p.quantity <= 0
+            ) OR (
+              EXISTS (SELECT 1 FROM product_variants v
+                      WHERE v."productId" = p.id AND v."isActive")
+              AND NOT EXISTS (SELECT 1 FROM product_variants v
+                              WHERE v."productId" = p.id AND v."isActive" AND v.quantity > 0)
+            )`
+        : await this.prisma.$queryRaw<{ id: string }[]>`
+            SELECT p.id FROM products p
+            LEFT JOIN inventories i ON i."productId" = p.id
+            WHERE (
+              NOT EXISTS (SELECT 1 FROM product_variants v
+                          WHERE v."productId" = p.id AND v."isActive")
+              AND p.quantity > 0
+              AND p.quantity <= COALESCE(i."lowStockThreshold", 10)
+            ) OR (
+              EXISTS (SELECT 1 FROM product_variants v
+                      WHERE v."productId" = p.id AND v."isActive" AND v.quantity > 0)
+              AND EXISTS (SELECT 1 FROM product_variants v
+                          WHERE v."productId" = p.id AND v."isActive"
+                            AND v.quantity <= v."lowStockThreshold")
+            )`;
+    return rows.map((r) => r.id);
   }
 }
 
