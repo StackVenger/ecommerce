@@ -586,7 +586,7 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
               </Link>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-0.5">
               <AdminButton />
               <ThemeToggle className="border-0 bg-transparent text-white shadow-none hover:bg-white/15" />
               <CartIcon />
