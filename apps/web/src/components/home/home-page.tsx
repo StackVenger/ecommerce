@@ -544,7 +544,7 @@ export function HomePage({
 
       {/* ─── Shop by Category ────────────────────────────────────────── */}
       {topCategories.length > 0 && (
-        <section className="site-container px-4 pt-14 sm:px-6 lg:px-8">
+        <section className="site-container px-4 pt-10 sm:px-6 sm:pt-12 lg:px-8">
           <ShopSectionHeading
             title="Shop by Categories"
             action={
@@ -604,7 +604,7 @@ export function HomePage({
       )}
 
       {/* ─── Featured Products ───────────────────────────────────────── */}
-      <section className="site-container px-4 pt-14 sm:px-6 lg:px-8">
+      <section className="site-container px-4 pt-10 sm:px-6 sm:pt-12 lg:px-8">
         <ShopSectionHeading
           title="Featured Products"
           action={
@@ -627,7 +627,7 @@ export function HomePage({
       </section>
 
       {/* ─── New Arrivals ────────────────────────────────────────────── */}
-      <section className="site-container px-4 pt-14 sm:px-6 lg:px-8">
+      <section className="site-container px-4 pt-10 sm:px-6 sm:pt-12 lg:px-8">
         <ShopSectionHeading
           title="New Arrivals"
           action={
