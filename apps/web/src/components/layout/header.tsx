@@ -100,7 +100,7 @@ function AdminButton() {
   return (
     <Link
       href="/admin"
-      className="inline-flex h-10 items-center gap-2 border border-white/40 px-3 text-sm font-semibold text-white transition-colors hover:bg-white/15"
+      className="inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-white transition-colors hover:bg-white/15"
       aria-label="Open admin panel"
     >
       <LayoutDashboard className="h-5 w-5" strokeWidth={1.75} />
@@ -157,7 +157,7 @@ function ProfileMenu() {
         aria-haspopup="menu"
         aria-label={isAuthenticated ? `Account menu for ${name || 'you'}` : 'Profile'}
         className={cn(
-          'inline-flex h-10 items-center justify-center gap-2 border border-white/40 text-white transition-colors hover:bg-white/15',
+          'inline-flex h-10 items-center justify-center gap-2 rounded-lg text-white transition-colors hover:bg-white/15',
           name ? 'px-3' : 'w-10',
         )}
       >
@@ -588,7 +588,7 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
 
             <div className="flex items-center gap-2">
               <AdminButton />
-              <ThemeToggle className="border-white/40 bg-transparent text-white shadow-none hover:bg-white/15" />
+              <ThemeToggle className="border-0 bg-transparent text-white shadow-none hover:bg-white/15" />
               <CartIcon />
               {/* Large screens: account menu or Sign In / Create Account
                   (phones and tablets have it in the bottom tab bar) */}
