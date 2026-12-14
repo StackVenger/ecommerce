@@ -7,6 +7,7 @@ import { Fragment, useState, useEffect } from 'react';
 import type { CartItem } from '@/lib/api/cart';
 
 import { useCart } from '@/hooks/use-cart';
+import { getApiErrorMessage } from '@/lib/api/errors';
 
 /**
  * Format price in BDT (Bangladeshi Taka).
@@ -217,6 +218,108 @@ function CartItemRow({ item }: CartItemRowProps) {
 // Empty Cart State
 // ──────────────────────────────────────────────────────────
 
+/**
+ * Coupon box in the drawer footer: a small "Have a coupon code?" link that
+ * opens an input, or, once applied, the coupon with a Remove button. Uses
+ * the same cart actions as the cart and checkout pages, so the discount
+ * carries through to checkout.
+ */
+function DrawerCoupon() {
+  const { cart, applyCoupon, removeCoupon, isUpdating } = useCart();
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  if (!cart) {
+    return null;
+  }
+
+  if (cart.couponCode) {
+    return (
+      <div className="flex items-center justify-between gap-3 border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm">
+        <span className="min-w-0 truncate font-medium text-emerald-700">
+          Coupon <strong>{cart.couponCode}</strong> applied
+          {cart.discount > 0 && <> · -{formatPrice(cart.discount)}</>}
+        </span>
+        <button
+          type="button"
+          onClick={() => void removeCoupon().catch(() => undefined)}
+          disabled={isUpdating}
+          className="shrink-0 text-xs font-semibold text-rose-600 hover:underline disabled:opacity-50"
+        >
+          Remove
+        </button>
+      </div>
+    );
+  }
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="text-sm font-medium text-primary hover:underline"
+      >
+        Have a coupon code?
+      </button>
+    );
+  }
+
+  const apply = async () => {
+    const value = code.trim();
+    if (!value) {
+      return;
+    }
+    setError(null);
+    try {
+      await applyCoupon(value);
+      setCode('');
+      setOpen(false);
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Invalid or expired coupon code'));
+    }
+  };
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void apply();
+      }}
+    >
+      <div className="flex gap-2">
+        <input
+          type="text"
+          value={code}
+          onChange={(e) => {
+            setCode(e.target.value.toUpperCase().replace(/\s/g, ''));
+            setError(null);
+          }}
+          placeholder="Coupon code"
+          aria-label="Coupon code"
+          aria-invalid={Boolean(error)}
+          autoComplete="off"
+          // eslint-disable-next-line jsx-a11y/no-autofocus
+          autoFocus
+          className="field-input h-10 min-w-0 flex-1 uppercase"
+        />
+        <button
+          type="submit"
+          disabled={!code.trim() || isUpdating}
+          className="btn btn-primary h-10 px-4"
+        >
+          {isUpdating ? 'Applying…' : 'Apply'}
+        </button>
+      </div>
+      {error && (
+        <p className="field-error mt-1.5" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
 function EmptyCartState() {
   const { closeCart } = useCart();
 
@@ -337,17 +440,8 @@ export function CartDrawer() {
 
             {/* Footer with subtotal and checkout */}
             <div className="space-y-4 border-t border-gray-200 bg-gray-50 px-6 pb-6 pt-5">
-              {/* Coupon badge */}
-              {cart.couponCode && (
-                <div className="flex items-center justify-between border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm">
-                  <span className="font-medium text-emerald-700">
-                    Coupon <strong>{cart.couponCode}</strong> applied
-                  </span>
-                  <span className="font-semibold text-emerald-700">
-                    -{formatPrice(cart.discount)}
-                  </span>
-                </div>
-              )}
+              {/* Coupon: apply here, or see / remove the applied one */}
+              <DrawerCoupon />
 
               {/* Subtotal */}
               <div className="space-y-2">
