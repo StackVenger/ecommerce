@@ -39,8 +39,15 @@ interface SuggestResult {
   categoryName: string | null;
 }
 
-/** Only products customers can buy are searchable. */
-const SEARCHABLE: Prisma.ProductWhereInput = { status: 'ACTIVE' };
+/**
+ * Products on sale and sold-out ones are searchable (so customers can still
+ * find something they saw before); sold-out ones come last, see IN_STOCK_FIRST.
+ * Drafts and archived products never are.
+ */
+const SEARCHABLE: Prisma.ProductWhereInput = { status: { in: ['ACTIVE', 'OUT_OF_STOCK'] } };
+
+/** ProductStatus sorts ACTIVE before OUT_OF_STOCK. */
+const IN_STOCK_FIRST: Prisma.ProductOrderByWithRelationInput = { status: 'asc' };
 
 const MAX_LIMIT = 100;
 
@@ -102,6 +109,10 @@ export function toDisplayPrices(price: unknown, compareAtPrice: unknown) {
 }
 
 function orderFor(sortBy: SearchParams['sortBy']): Prisma.ProductOrderByWithRelationInput[] {
+  return [IN_STOCK_FIRST, ...sortOrderFor(sortBy)];
+}
+
+function sortOrderFor(sortBy: SearchParams['sortBy']): Prisma.ProductOrderByWithRelationInput[] {
   switch (sortBy) {
     case 'price_asc':
       return [{ price: 'asc' }];
@@ -191,7 +202,7 @@ export class SearchService {
           { brand: { name: { contains: text, mode: 'insensitive' } } },
         ],
       },
-      orderBy: [{ viewCount: 'desc' }, { name: 'asc' }],
+      orderBy: [IN_STOCK_FIRST, { viewCount: 'desc' }, { name: 'asc' }],
       take: take * 3,
       select: {
         id: true,
