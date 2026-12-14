@@ -90,7 +90,7 @@ function AdminButton() {
   return (
     <Link
       href="/admin"
-      className="inline-flex h-10 items-center gap-2 rounded-2xl px-3 text-sm font-black text-gray-800 transition-all hover:bg-card hover:shadow-sm"
+      className="inline-flex h-9 items-center gap-2 rounded-xl px-2.5 text-sm font-black text-gray-800 transition-all hover:bg-card hover:shadow-sm"
       aria-label="Open admin panel"
     >
       <LayoutDashboard className="h-5 w-5" strokeWidth={2.25} />
@@ -149,7 +149,7 @@ function AuthLinks() {
   }, [open]);
 
   if (isLoading) {
-    return <div className="hidden h-10 w-10 animate-pulse rounded-2xl bg-gray-200 lg:block" />;
+    return <div className="hidden h-9 w-9 animate-pulse rounded-xl bg-gray-200 lg:block" />;
   }
 
   const item =
@@ -166,7 +166,7 @@ function AuthLinks() {
           className="flex items-center gap-2.5 rounded-2xl p-1 pr-2 text-gray-700 transition-all hover:bg-card hover:text-gray-900 hover:shadow-sm"
           aria-label={`Account menu for ${user?.firstName || 'you'}`}
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-ink text-sm font-black text-white">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-ink text-sm font-black text-white">
             {user?.firstName?.charAt(0)?.toUpperCase() || 'U'}
           </div>
           <span className="max-w-[8rem] truncate text-sm font-black">{user?.firstName}</span>
@@ -179,7 +179,7 @@ function AuthLinks() {
           aria-expanded={open}
           aria-haspopup="menu"
           aria-label="Profile"
-          className="btn-icon rounded-2xl text-gray-800 hover:bg-card hover:shadow-sm"
+          className="btn-icon h-9 w-9 rounded-xl text-gray-800 hover:bg-card hover:shadow-sm"
         >
           <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-current">
             <User className="h-3.5 w-3.5" strokeWidth={2.5} />
@@ -644,7 +644,7 @@ export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) 
             {/* Right: Cart + Auth */}
             <div className="flex items-center gap-0.5">
               <AdminButton />
-              <ThemeToggle className="rounded-2xl border-0 bg-transparent shadow-none hover:bg-card hover:shadow-sm" />
+              <ThemeToggle className="h-9 w-9 rounded-xl border-0 bg-transparent shadow-none hover:bg-card hover:shadow-sm" />
               <CartIcon />
               <AuthLinks />
             </div>
