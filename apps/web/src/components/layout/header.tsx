@@ -21,7 +21,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { CartIcon } from '@/components/cart/cart-icon';
-import { SocialLinks, type SocialSettings } from '@/components/layout/social-links';
+import { type SocialSettings } from '@/components/layout/social-links';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
@@ -109,7 +109,7 @@ function AdminButton() {
   );
 }
 
-/** "My Account ⌄" dropdown (signed in) or Sign in / Register links, for the coral top bar. */
+/** "Hi, name ⌄" dropdown (signed in) or Sign In / Create Account links, in the coral bar on large screens. */
 function TopBarAccount() {
   const { user, isAuthenticated, isLoading, logout } = useAuth();
 
@@ -119,7 +119,7 @@ function TopBarAccount() {
 
   if (!isAuthenticated) {
     return (
-      <div className="flex items-center gap-3 text-[13px] font-light text-white/90">
+      <div className="flex items-center gap-3 text-sm text-white/90">
         <Link href="/login" className="transition-colors hover:text-white">
           Sign In
         </Link>
@@ -135,7 +135,7 @@ function TopBarAccount() {
     <div className="group relative">
       <button
         type="button"
-        className="flex items-center gap-1 py-2 text-[13px] font-light text-white/90 transition-colors hover:text-white"
+        className="flex items-center gap-1 py-2 text-sm text-white/90 transition-colors hover:text-white"
         aria-label="Account menu"
       >
         {user?.firstName ? `Hi, ${user.firstName}` : 'My Account'}
@@ -220,7 +220,7 @@ interface HeaderProps {
    * so the site still has a navbar on a fresh install.
    */
   menu?: unknown;
-  /** Admin social links, shown as "Follow us" in the top bar. */
+  /** Admin social links. No longer shown in the header (they are in the footer); kept so callers needn't change. */
   social?: SocialSettings;
 }
 
@@ -433,15 +433,16 @@ function MobileTabBar({
 }
 
 /**
- * Main site header, three tiers:
- *  1. Coral utility bar — "Follow us" social links, account links.
- *  2. Coral brand bar — logo, search, cart.
- *  3. White navigation row (desktop) / "Menu" toggle bar (mobile).
+ * Main site header:
+ *  1. Coral bar — logo, search with Track Order beside it, theme toggle,
+ *     admin, cart and (large screens) the account menu.
+ *  2. White navigation row (large screens) / search and Track Order (phones).
+ * Phones and tablets also get the bottom tab bar.
  *
- * `siteName`, `logoUrl`, `menu` and `social` come from the server-side
+ * `siteName`, `logoUrl` and `menu` come from the server-side
  * site config so the storefront reflects admin-edited branding.
  */
-export function Header({ siteName = 'Store', logoUrl, menu, social }: HeaderProps = {}) {
+export function Header({ siteName = 'Store', logoUrl, menu }: HeaderProps = {}) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // Fall back to the brand mark when the admin logo fails to load (e.g. a
   // deleted CDN asset) instead of showing a broken-image glyph.
@@ -476,23 +477,6 @@ export function Header({ siteName = 'Store', logoUrl, menu, social }: HeaderProp
     <header className="sticky top-0 z-30 w-full shadow-[0_2px_8px_rgba(0,0,0,0.06)]">
       {/* ─── Coral brand block ─────────────────────────────── */}
       <div className="bg-primary text-white">
-        {/* Utility bar */}
-        <div className="site-container hidden px-4 sm:px-6 md:block lg:px-8">
-          <div className="flex h-10 items-center justify-between border-b border-white/20 text-[13px]">
-            <SocialLinks social={social} variant="onBrand" label="Follow Us:" />
-            <div className="ml-auto flex items-center gap-4">
-              <Link
-                href="/orders/track"
-                className="font-light text-white/90 transition-colors hover:text-white"
-              >
-                Track Order
-              </Link>
-              <span className="h-3 w-px bg-white/50" aria-hidden />
-              <TopBarAccount />
-            </div>
-          </div>
-        </div>
-
         {/* Brand bar */}
         <div className="site-container px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between gap-4 md:h-[4.5rem] lg:gap-10">
@@ -535,14 +519,29 @@ export function Header({ siteName = 'Store', logoUrl, menu, social }: HeaderProp
               {!showLogo && <span className="truncate">{siteName}</span>}
             </Link>
 
-            <div className="hidden max-w-[22rem] flex-1 md:block lg:max-w-md">
-              <SearchBar variant="onBrand" />
+            {/* Search with Track Order beside it, like the phone layout */}
+            <div className="hidden max-w-[28rem] flex-1 items-center gap-4 md:flex lg:max-w-xl">
+              <div className="min-w-0 flex-1">
+                <SearchBar variant="onBrand" />
+              </div>
+              <Link
+                href="/orders/track"
+                className="flex shrink-0 items-center gap-1.5 text-sm text-white/90 transition-colors hover:text-white"
+              >
+                <Truck className="h-4 w-4" strokeWidth={1.75} />
+                Track Order
+              </Link>
             </div>
 
             <div className="flex items-center gap-2">
               <AdminButton />
               <ThemeToggle className="border-white/40 bg-transparent text-white shadow-none hover:bg-white/15" />
               <CartIcon />
+              {/* Large screens: account menu or Sign In / Create Account
+                  (phones and tablets have it in the bottom tab bar) */}
+              <div className="hidden items-center pl-2 lg:flex">
+                <TopBarAccount />
+              </div>
             </div>
           </div>
         </div>
