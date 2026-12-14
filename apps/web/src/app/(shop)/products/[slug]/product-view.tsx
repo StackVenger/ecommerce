@@ -4,13 +4,14 @@ import {
   Check,
   Heart,
   Minus,
+  PackageSearch,
   Plus,
+  RotateCcw,
+  Shield,
   ShoppingCart,
   Star,
   Truck,
-  RotateCcw,
-  Shield,
-  PackageSearch,
+  Zap,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -290,21 +291,22 @@ export default function ProductView({
     setSelectedImage(0);
   };
 
-  const handleAddToCart = async () => {
+  /** Add to the cart; true when it is in the cart afterwards. */
+  const handleAddToCart = async (): Promise<boolean> => {
     if (!product) {
-      return;
+      return false;
     }
     if (variantsActive) {
       if (!selectedVariant) {
         toast.error('Please select all options before adding to cart.');
-        return;
+        return false;
       }
       if (selectedVariant.quantity <= 0) {
         setCartError('The selected combination is out of stock.');
-        return;
+        return false;
       }
     } else if (product.quantity <= 0) {
-      return;
+      return false;
     }
     setAddingToCart(true);
     setCartError(null);
@@ -317,11 +319,20 @@ export default function ProductView({
         },
         { openDrawer: false },
       );
+      return true;
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || 'Failed to add to cart';
       setCartError(msg);
+      return false;
     } finally {
       setAddingToCart(false);
+    }
+  };
+
+  /** Buy Now: put it in the cart (unless it already is) and go straight to checkout. */
+  const handleBuyNow = async () => {
+    if (isAlreadyInCart || (await handleAddToCart())) {
+      router.push('/checkout');
     }
   };
 
@@ -764,7 +775,7 @@ export default function ProductView({
               {/* Add to Cart */}
               <button
                 type="button"
-                onClick={handleAddToCart}
+                onClick={() => void handleAddToCart()}
                 disabled={!inStock || addingToCart || isUpdating || isAlreadyInCart}
                 className={`btn btn-lg min-w-0 flex-1 ${
                   !inStock
@@ -788,6 +799,19 @@ export default function ProductView({
                       : 'Add to Cart'}
               </button>
             </div>
+
+            {/* Buy Now: straight to checkout */}
+            {inStock && (
+              <button
+                type="button"
+                onClick={() => void handleBuyNow()}
+                disabled={addingToCart || isUpdating}
+                className="btn btn-lg btn-dark mt-3 w-full disabled:opacity-60"
+              >
+                <Zap className="h-5 w-5" />
+                Buy Now
+              </button>
+            )}
 
             {/* Cart error */}
             {cartError && <p className="field-error mt-3">{cartError}</p>}
