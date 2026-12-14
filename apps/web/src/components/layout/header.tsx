@@ -3,7 +3,6 @@
 import {
   ChevronDown,
   LayoutDashboard,
-  Menu,
   Search,
   User,
   X,
@@ -255,7 +254,7 @@ function iconForUrl(url: string): LucideIcon {
 /**
  * Bottom navigation for phones and tablets, like a mobile app: the first
  * four menu links as tabs, then one more tab that depends on the visitor:
- *  - signed out: "More", opening Sign In / Sign Up;
+ *  - signed out: a "Profile" tab, opening Sign In / Sign Up;
  *  - signed in: a profile tab with the customer's first name, opening
  *    My Account, My Orders, Wishlist and Sign Out.
  * Menu links beyond the first four (if the admin adds more) are listed at
@@ -285,7 +284,7 @@ function MobileTabBar({
       active ? 'text-primary' : 'text-gray-500 hover:text-gray-900',
     );
   const sheetLink = 'block py-3 font-heading text-sm font-semibold';
-  const profileName = user?.firstName?.trim() || 'Account';
+  const profileName = user?.firstName?.trim() || 'Profile';
   const onAccountPage = Boolean(pathname?.startsWith('/account'));
   const lastActive = moreOpen || (signedIn && onAccountPage);
 
@@ -300,7 +299,7 @@ function MobileTabBar({
           />
           <div
             role="dialog"
-            aria-label={signedIn ? 'Account' : 'More'}
+            aria-label={signedIn ? 'Account' : 'Profile'}
             className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 max-h-[70dvh] overflow-y-auto border-t border-gray-200 bg-card shadow-[0_-8px_24px_rgba(0,0,0,0.12)] lg:hidden"
           >
             <div className="site-container space-y-4 px-4 py-5 sm:px-6">
@@ -408,14 +407,14 @@ function MobileTabBar({
                   ? 'Close account menu'
                   : `Account menu for ${profileName}`
                 : moreOpen
-                  ? 'Close more menu'
-                  : 'More'
+                  ? 'Close profile menu'
+                  : 'Profile'
             }
             className={tabClass(lastActive)}
           >
             {moreOpen ? (
               <X className="h-5 w-5 shrink-0" strokeWidth={2.25} />
-            ) : signedIn ? (
+            ) : (
               <span
                 className={cn(
                   'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border',
@@ -424,10 +423,8 @@ function MobileTabBar({
               >
                 <User className="h-3.5 w-3.5" strokeWidth={2} />
               </span>
-            ) : (
-              <Menu className="h-5 w-5 shrink-0" strokeWidth={1.75} />
             )}
-            <span className="max-w-full truncate px-1">{signedIn ? profileName : 'More'}</span>
+            <span className="max-w-full truncate px-1">{signedIn ? profileName : 'Profile'}</span>
           </button>
         </div>
       </nav>
@@ -501,7 +498,7 @@ export function Header({ siteName = 'Store', logoUrl, menu, social }: HeaderProp
           <div className="flex h-16 items-center justify-between gap-4 md:h-[4.5rem] lg:gap-10">
             <Link
               href="/"
-              className="flex min-w-0 shrink-0 items-center gap-2.5 font-heading text-xl font-semibold text-white"
+              className="flex min-w-0 shrink-0 items-center gap-2.5 font-heading text-lg font-semibold text-white"
               aria-label={siteName}
             >
               {showLogo ? (
