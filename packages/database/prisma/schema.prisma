@@ -764,6 +764,9 @@ model Banner {
   imagePosition       String?
   /// Focus point on phones; empty = same as imagePosition.
   mobileImagePosition String?
+  /// Zoom (1 = none, up to 3) around the focus point; desktop and phone.
+  imageZoom           Float?
+  mobileImageZoom     Float?
   link                String?
   position            BannerPosition @default(HERO)
   isActive            Boolean        @default(true)

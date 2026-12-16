@@ -119,6 +119,11 @@ interface HeroSlide {
   imagePosition?: string;
   /** Same, for phones (below the `sm` breakpoint). */
   mobileImagePosition?: string;
+  /** Zoom around the focus point (1 = none). */
+  imageZoom?: number;
+  mobileImageZoom?: number;
+  /** Picture for phones, when the admin uploaded one. */
+  mobileImage?: string;
 }
 
 interface PromoBanner {
@@ -142,6 +147,11 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
     image: 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=1400&h=700&fit=crop&q=80',
   },
 ];
+
+/** A stored zoom (1 to 3), or undefined when missing or out of range. */
+function zoomLevel(value: number | null | undefined): number | undefined {
+  return typeof value === 'number' && value >= 1 && value <= 3 ? value : undefined;
+}
 
 /** A stored focus point ("x% y%"), or undefined when missing or malformed. */
 function focusPoint(value: string | null | undefined): string | undefined {
@@ -167,6 +177,9 @@ function bannersToHeroSlides(raw: unknown): HeroSlide[] {
     ctaText?: string | null;
     imagePosition?: string | null;
     mobileImagePosition?: string | null;
+    imageZoom?: number | null;
+    mobileImageZoom?: number | null;
+    mobileImage?: string | null;
   }>;
   return rows
     .filter((r) => r?.image && r.title)
@@ -179,6 +192,9 @@ function bannersToHeroSlides(raw: unknown): HeroSlide[] {
       image: r.image,
       imagePosition: focusPoint(r.imagePosition),
       mobileImagePosition: focusPoint(r.mobileImagePosition) ?? focusPoint(r.imagePosition),
+      imageZoom: zoomLevel(r.imageZoom),
+      mobileImageZoom: zoomLevel(r.mobileImageZoom) ?? zoomLevel(r.imageZoom),
+      mobileImage: r.mobileImage || undefined,
     }));
 }
 
@@ -400,19 +416,26 @@ export function HomePage({
                     i === heroIndex ? 'z-10 opacity-100' : 'z-0 opacity-0'
                   }`}
                 >
-                  <img
-                    src={slide.image}
-                    alt={slide.title}
-                    // Phones and larger screens each crop around their own focus point.
-                    style={
-                      {
-                        '--focus-phone': slide.mobileImagePosition ?? '50% 50%',
-                        '--focus-wide': slide.imagePosition ?? '50% 50%',
-                      } as React.CSSProperties
-                    }
-                    className="absolute inset-0 h-full w-full object-cover [object-position:var(--focus-phone)] sm:[object-position:var(--focus-wide)]"
-                    fetchPriority={i === 0 ? 'high' : 'auto'}
-                  />
+                  <picture>
+                    {slide.mobileImage && (
+                      <source media="(max-width: 639px)" srcSet={slide.mobileImage} />
+                    )}
+                    <img
+                      src={slide.image}
+                      alt={slide.title}
+                      // Phones and larger screens each crop around their own focus point.
+                      style={
+                        {
+                          '--focus-phone': slide.mobileImagePosition ?? '50% 50%',
+                          '--focus-wide': slide.imagePosition ?? '50% 50%',
+                          '--zoom-phone': slide.mobileImageZoom ?? 1,
+                          '--zoom-wide': slide.imageZoom ?? 1,
+                        } as React.CSSProperties
+                      }
+                      className="absolute inset-0 h-full w-full object-cover [object-position:var(--focus-phone)] [scale:var(--zoom-phone)] [transform-origin:var(--focus-phone)] sm:[object-position:var(--focus-wide)] sm:[scale:var(--zoom-wide)] sm:[transform-origin:var(--focus-wide)]"
+                      fetchPriority={i === 0 ? 'high' : 'auto'}
+                    />
+                  </picture>
                   {/* Caption: large title with the button under it, bottom-left */}
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-4 pb-7 pt-10 sm:px-8 sm:pb-12 sm:pt-16 lg:pb-14">
                     <div className="site-container flex flex-col items-start gap-3 sm:gap-5">
