@@ -2,6 +2,8 @@
 
 import {
   Check,
+  ChevronLeft,
+  ChevronRight,
   Heart,
   Minus,
   PackageSearch,
@@ -96,6 +98,8 @@ export default function ProductView({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedImage, setSelectedImage] = useState(0);
+  // Where a swipe on the main image started (touch screens).
+  const swipeStartX = useRef<number | null>(null);
   const [quantity, setQuantity] = useState(1);
   const tabsRef = useRef<HTMLDivElement>(null);
   /** Open the Reviews tab and scroll to it (rating link, #reviews in the URL). */
@@ -489,7 +493,26 @@ export default function ProductView({
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
           {/* ── Image Gallery ── */}
           <div className="min-w-0 self-start lg:sticky lg:top-24 lg:col-span-6">
-            <div className="relative aspect-square overflow-hidden bg-gray-50">
+            <div
+              className="group/slider relative aspect-square overflow-hidden bg-gray-50"
+              onTouchStart={(e) => {
+                swipeStartX.current = e.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(e) => {
+                const start = swipeStartX.current;
+                const end = e.changedTouches[0]?.clientX;
+                swipeStartX.current = null;
+                if (start === null || end === undefined || galleryImages.length < 2) {
+                  return;
+                }
+                const moved = end - start;
+                if (Math.abs(moved) < 40) {
+                  return;
+                }
+                const step = moved < 0 ? 1 : -1;
+                setSelectedImage((i) => (i + step + galleryImages.length) % galleryImages.length);
+              }}
+            >
               {primaryImage ? (
                 <img
                   src={primaryImage}
@@ -503,6 +526,33 @@ export default function ProductView({
               )}
 
               {discount > 0 && <span className="sale-tag absolute left-3 top-3">-{discount}%</span>}
+
+              {/* Slider: previous / next image */}
+              {galleryImages.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedImage((i) => (i - 1 + galleryImages.length) % galleryImages.length)
+                    }
+                    aria-label="Previous image"
+                    className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md transition hover:bg-white hover:text-primary sm:opacity-0 sm:group-hover/slider:opacity-100 sm:focus-visible:opacity-100"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedImage((i) => (i + 1) % galleryImages.length)}
+                    aria-label="Next image"
+                    className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md transition hover:bg-white hover:text-primary sm:opacity-0 sm:group-hover/slider:opacity-100 sm:focus-visible:opacity-100"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                  <span className="absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium tabular-nums text-white">
+                    {selectedImage + 1} / {galleryImages.length}
+                  </span>
+                </>
+              )}
             </div>
 
             {/* Thumbnails */}
