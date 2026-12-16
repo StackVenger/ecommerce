@@ -1,6 +1,6 @@
 import { apiClient } from './client';
 
-export type SettingsGroup = 'general' | 'shipping' | 'payment' | 'seo';
+export type SettingsGroup = 'general' | 'shipping' | 'payment' | 'seo' | 'social';
 
 /** Fetch all settings across every group. */
 export async function getAllSettings(): Promise<Record<SettingsGroup, Record<string, string>>> {

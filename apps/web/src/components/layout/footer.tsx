@@ -2,7 +2,6 @@ import Link from 'next/link';
 
 import { SocialLinks } from '@/components/layout/social-links';
 import { TrustStrip, type TrustStripProps } from '@/components/layout/trust-strip';
-import { whatsappUrl } from '@/lib/whatsapp';
 
 /** Fallback columns when no FOOTER NavigationMenu exists in the DB. */
 const DEFAULT_FOOTER_COLUMNS: FooterColumn[] = [
@@ -115,6 +114,7 @@ export interface FooterProps {
     twitter_url?: string;
     tiktok_url?: string;
     whatsapp_number?: string;
+    email?: string;
   };
   /** FOOTER NavigationMenu fetched server-side. null → fallback columns. */
   menu?: unknown;
@@ -158,7 +158,6 @@ export function Footer({
   tagline = 'Your trusted online shopping destination.',
   taglineBn,
   phone,
-  email,
   payments,
   social,
   menu,
@@ -169,8 +168,6 @@ export function Footer({
     const fromMenu = menuToColumns(menu);
     return fromMenu.length > 0 ? fromMenu : DEFAULT_FOOTER_COLUMNS;
   })();
-
-  const whatsappLink = whatsappUrl(social?.whatsapp_number);
 
   return (
     <footer className="border-t border-gray-200 bg-card pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0">
@@ -216,31 +213,7 @@ export function Footer({
                 </p>
               </div>
             )}
-            {whatsappLink && social?.whatsapp_number && (
-              <div className="mt-4">
-                <p className="font-heading text-[15px] font-semibold text-gray-900">WhatsApp</p>
-                <a
-                  href={whatsappLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-1 block text-[13px] text-gray-600 transition-colors hover:text-primary"
-                >
-                  {social.whatsapp_number}
-                </a>
-              </div>
-            )}
-            {email && (
-              <div className="mt-4">
-                <p className="font-heading text-[15px] font-semibold text-gray-900">Email</p>
-                <a
-                  href={`mailto:${email}`}
-                  className="mt-1 block text-[13px] text-gray-600 transition-colors hover:text-primary"
-                >
-                  {email}
-                </a>
-              </div>
-            )}
-            <SocialLinks social={social} variant="round" className="mt-6" />
+            <SocialLinks social={social} variant="round" className="mt-5" />
           </div>
 
           {/* Columns from FOOTER NavigationMenu (or defaults) */}

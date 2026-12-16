@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { RevalidateService } from '../common/revalidate/revalidate.service';
 import { PrismaService } from '../prisma/prisma.service';
 
-export type SettingsGroup = 'general' | 'email' | 'shipping' | 'tax' | 'payment' | 'seo';
+export type SettingsGroup = 'general' | 'email' | 'shipping' | 'tax' | 'payment' | 'seo' | 'social';
 
 /** Map lowercase URL param to DB enum value. */
 function dbGroup(group: SettingsGroup): string {
@@ -213,6 +213,7 @@ const PUBLIC_KEYS: [string, string][] = [
   ['SOCIAL', 'twitter_url'],
   ['SOCIAL', 'tiktok_url'],
   ['SOCIAL', 'whatsapp_number'],
+  ['SOCIAL', 'email'],
 ];
 
 export interface PublicSettings {
@@ -300,6 +301,8 @@ export interface PublicSettings {
     twitter_url: string;
     tiktok_url: string;
     whatsapp_number: string;
+    /** Contact email for the footer email icon. */
+    email: string;
   };
 }
 
@@ -417,6 +420,7 @@ function buildPublicSettings(raw: Record<string, string>): PublicSettings {
       twitter_url: str('SOCIAL.twitter_url'),
       tiktok_url: str('SOCIAL.tiktok_url'),
       whatsapp_number: str('SOCIAL.whatsapp_number'),
+      email: str('SOCIAL.email'),
     },
   };
 }

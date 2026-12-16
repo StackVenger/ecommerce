@@ -9,6 +9,7 @@ const SETTINGS_TABS = [
   { label: 'Shipping', href: '/admin/settings/shipping' },
   { label: 'Payment', href: '/admin/settings/payment' },
   { label: 'SEO', href: '/admin/settings/seo' },
+  { label: 'Social media', href: '/admin/settings/social' },
 ];
 
 export default function SettingsLayout({ children }: { children: ReactNode }) {
