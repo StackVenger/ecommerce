@@ -6,6 +6,9 @@ import {
   IsNotEmpty,
   IsIn,
   Matches,
+  IsNumber,
+  Min,
+  Max,
 } from 'class-validator';
 
 export const BANNER_POSITIONS = ['HERO', 'SIDEBAR', 'FOOTER', 'POPUP'] as const;
@@ -53,6 +56,20 @@ export class CreateBannerDto {
     message: 'mobileImagePosition must look like "50% 50%"',
   })
   mobileImagePosition?: string;
+
+  /** Zoom around the focus point: 1 (none) to 3. */
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(3)
+  imageZoom?: number;
+
+  /** Zoom on phones: 1 (none) to 3. */
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(3)
+  mobileImageZoom?: number;
 
   @IsIn(BANNER_POSITIONS)
   @IsOptional()

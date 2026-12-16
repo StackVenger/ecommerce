@@ -26,6 +26,8 @@ interface Banner {
   mobileImage: string;
   imagePosition?: string | null;
   mobileImagePosition?: string | null;
+  imageZoom?: number | null;
+  mobileImageZoom?: number | null;
   ctaText?: string | null;
   ctaTextBn?: string | null;
   link: string;
@@ -37,6 +39,9 @@ interface Banner {
   createdAt: string;
 }
 
+/** Width / height of the homepage banner on each kind of screen. */
+const HERO_SHAPE = { desktop: 1.6, phone: 0.95 };
+
 const FOCUS_PRESETS: { label: string; value: string }[] = [
   { label: 'Top', value: '50% 0%' },
   { label: 'Center', value: '50% 50%' },
@@ -45,33 +50,60 @@ const FOCUS_PRESETS: { label: string; value: string }[] = [
   { label: 'Right', value: '100% 50%' },
 ];
 
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 3;
+const ZOOM_STEP = 0.1;
+
 function parseFocus(value: string): { x: number; y: number } {
   const m = /^(\d{1,3})% (\d{1,3})%$/.exec(value);
   return m ? { x: Number(m[1]), y: Number(m[2]) } : { x: 50, y: 50 };
 }
 
+const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z * 100) / 100));
+
 /**
- * Pick the part of the banner image that must stay in view when the
- * banner crops it: click the photo, or use a preset. Shows how the
- * banner will look on a wide desktop screen and on a phone.
+ * The part of the photo the banner shows, as fractions of the photo:
+ * `object-fit: cover` in a box of `boxRatio` (width / height), placed with
+ * `object-position: x% y%`, then scaled by `zoom` around that same point.
+ */
+function visibleArea(imageRatio: number, boxRatio: number, x: number, y: number, zoom: number) {
+  const fw = imageRatio > boxRatio ? boxRatio / imageRatio : 1;
+  const fh = imageRatio > boxRatio ? 1 : imageRatio / boxRatio;
+  const left = (1 - fw) * x + fw * x * (1 - 1 / zoom);
+  const top = (1 - fh) * y + fh * y * (1 - 1 / zoom);
+  return { left, top, width: fw / zoom, height: fh / zoom };
+}
+
+/**
+ * Choose what the banner shows on one kind of screen: drag the dot to the
+ * part that must stay in view and zoom in or out. The frame on the photo
+ * and the preview below show exactly what the website will show.
  */
 function FocusPointPicker({
   image,
   value,
   onChange,
+  zoom,
+  onZoomChange,
   device,
+  boxRatio,
   extra,
 }: {
   image: string;
   value: string;
   onChange: (value: string) => void;
-  /** Which screen this focus point is for; sets the preview shape. */
+  zoom: number;
+  onZoomChange: (zoom: number) => void;
+  /** Which screen this is for (labels only). */
   device: 'desktop' | 'phone';
+  /** Width / height of the banner on that screen. */
+  boxRatio: number;
   /** Extra control after the presets (e.g. "Same as desktop"). */
   extra?: React.ReactNode;
 }) {
   const { x, y } = parseFocus(value);
   const [dragging, setDragging] = useState(false);
+  const [imageRatio, setImageRatio] = useState<number | null>(null);
 
   const clamp = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
   const setPoint = (nx: number, ny: number) => onChange(`${clamp(nx)}% ${clamp(ny)}%`);
@@ -80,6 +112,9 @@ function FocusPointPicker({
     setPoint(((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100);
   };
 
+  const area = imageRatio ? visibleArea(imageRatio, boxRatio, x / 100, y / 100, zoom) : null;
+  const deviceName = device === 'phone' ? 'Phone' : 'Desktop';
+
   return (
     <div className="space-y-3">
       {/* Drag the dot (or press anywhere on the photo and drag); arrow keys
@@ -87,7 +122,7 @@ function FocusPointPicker({
       <div
         role="slider"
         tabIndex={0}
-        aria-label={`${device === 'phone' ? 'Phone' : 'Desktop'} focus point: drag the dot to the part that must stay in view`}
+        aria-label={`${deviceName} focus point: drag the dot to the part that must stay in view`}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={x}
@@ -123,23 +158,33 @@ function FocusPointPicker({
           dragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >
-        <img
-          src={image}
-          alt=""
-          className="pointer-events-none block h-auto w-full rounded-lg"
-          draggable={false}
-        />
-        {/* Guide lines through the focus point */}
-        <span
-          className="pointer-events-none absolute inset-y-0 w-px bg-white/70 shadow-[0_0_0_1px_rgba(0,0,0,0.25)]"
-          style={{ left: `${x}%` }}
-          aria-hidden
-        />
-        <span
-          className="pointer-events-none absolute inset-x-0 h-px bg-white/70 shadow-[0_0_0_1px_rgba(0,0,0,0.25)]"
-          style={{ top: `${y}%` }}
-          aria-hidden
-        />
+        <div className="relative overflow-hidden rounded-lg">
+          <img
+            src={image}
+            alt=""
+            className="pointer-events-none block h-auto w-full"
+            draggable={false}
+            onLoad={(e) => {
+              const img = e.currentTarget;
+              if (img.naturalWidth && img.naturalHeight) {
+                setImageRatio(img.naturalWidth / img.naturalHeight);
+              }
+            }}
+          />
+          {/* What the banner shows: the frame; everything else is dimmed */}
+          {area && (
+            <span
+              className="pointer-events-none absolute border-2 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.5)]"
+              style={{
+                left: `${area.left * 100}%`,
+                top: `${area.top * 100}%`,
+                width: `${area.width * 100}%`,
+                height: `${area.height * 100}%`,
+              }}
+              aria-hidden
+            />
+          )}
+        </div>
         <span
           className={`pointer-events-none absolute flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-primary/80 shadow-[0_0_0_2px_rgba(0,0,0,0.45)] transition-transform ${
             dragging ? 'scale-125' : ''
@@ -150,6 +195,40 @@ function FocusPointPicker({
           <span className="h-2 w-2 rounded-full bg-white" />
         </span>
       </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-gray-600">Zoom</span>
+        <button
+          type="button"
+          onClick={() => onZoomChange(clampZoom(zoom - ZOOM_STEP))}
+          disabled={zoom <= MIN_ZOOM}
+          className="btn btn-sm btn-secondary w-9 px-0"
+          aria-label={`${deviceName}: zoom out`}
+        >
+          −
+        </button>
+        <input
+          type="range"
+          min={MIN_ZOOM * 100}
+          max={MAX_ZOOM * 100}
+          step={5}
+          value={Math.round(zoom * 100)}
+          onChange={(e) => onZoomChange(clampZoom(Number(e.target.value) / 100))}
+          className="w-40 accent-primary"
+          aria-label={`${deviceName} zoom`}
+        />
+        <button
+          type="button"
+          onClick={() => onZoomChange(clampZoom(zoom + ZOOM_STEP))}
+          disabled={zoom >= MAX_ZOOM}
+          className="btn btn-sm btn-secondary w-9 px-0"
+          aria-label={`${deviceName}: zoom in`}
+        >
+          +
+        </button>
+        <span className="w-12 text-xs tabular-nums text-gray-500">{Math.round(zoom * 100)}%</span>
+      </div>
+
       <div className="flex flex-wrap items-center gap-2">
         {FOCUS_PRESETS.map((p) => (
           <button
@@ -166,20 +245,18 @@ function FocusPointPicker({
           {x}% across, {y}% down
         </span>
       </div>
-      <div className={device === 'phone' ? 'max-w-xs' : ''}>
-        <p className="mb-1 text-xs text-gray-500">
-          {device === 'phone' ? 'Phone preview' : 'Desktop preview'}
-        </p>
+
+      <div className={boxRatio < 1.5 ? 'max-w-[14rem]' : device === 'phone' ? 'max-w-xs' : ''}>
+        <p className="mb-1 text-xs text-gray-500">{deviceName} preview</p>
         <div
-          className={`overflow-hidden rounded border border-gray-200 bg-gray-100 ${
-            device === 'phone' ? 'aspect-[2/1]' : 'aspect-[4/1]'
-          }`}
+          className="overflow-hidden rounded border border-gray-200 bg-gray-100"
+          style={{ aspectRatio: boxRatio }}
         >
           <img
             src={image}
             alt=""
             className="h-full w-full object-cover"
-            style={{ objectPosition: value }}
+            style={{ objectPosition: value, transform: `scale(${zoom})`, transformOrigin: value }}
           />
         </div>
       </div>
@@ -196,6 +273,8 @@ interface BannerFormData {
   imageMobile: string;
   imagePosition: string;
   mobileImagePosition: string;
+  imageZoom: number;
+  mobileImageZoom: number;
   link: string;
   position: BannerPosition;
   isActive: boolean;
@@ -216,6 +295,8 @@ const defaultFormData: BannerFormData = {
   imageMobile: '',
   imagePosition: '50% 50%',
   mobileImagePosition: '50% 50%',
+  imageZoom: 1,
+  mobileImageZoom: 1,
   link: '',
   position: 'HERO',
   isActive: true,
@@ -301,6 +382,8 @@ export default function AdminBannersPage() {
       imageMobile: banner.mobileImage || '',
       imagePosition: banner.imagePosition || '50% 50%',
       mobileImagePosition: banner.mobileImagePosition || banner.imagePosition || '50% 50%',
+      imageZoom: banner.imageZoom ?? 1,
+      mobileImageZoom: banner.mobileImageZoom ?? banner.imageZoom ?? 1,
       link: banner.link || '',
       position: banner.position,
       isActive: banner.isActive,
@@ -690,30 +773,39 @@ export default function AdminBannersPage() {
               {formData.image && formData.position === 'HERO' && (
                 <div className="space-y-6">
                   <div>
-                    <label className="field-label">Desktop focus point</label>
+                    <label className="field-label">Desktop: focus point and zoom</label>
                     <p className="field-hint mb-2">
-                      The homepage banner is wider than most photos, so part of the image is cut
-                      off. Drag the dot to the part that must always stay in view on computers.
+                      The banner shows the part of the photo inside the white frame. Drag the dot to
+                      move it and zoom in to fill the banner with less of the photo; moving left or
+                      right needs some zoom when the photo is narrower than the banner.
                     </p>
                     <FocusPointPicker
                       device="desktop"
+                      boxRatio={HERO_SHAPE.desktop}
                       image={formData.image}
                       value={formData.imagePosition}
                       onChange={(imagePosition) =>
                         setFormData((prev) => ({ ...prev, imagePosition }))
                       }
+                      zoom={formData.imageZoom}
+                      onZoomChange={(imageZoom) => setFormData((prev) => ({ ...prev, imageZoom }))}
                     />
                   </div>
                   <div>
-                    <label className="field-label">Phone focus point</label>
+                    <label className="field-label">Phone: focus point and zoom</label>
                     <p className="field-hint mb-2">
-                      Phones show the banner in a different shape. Drag the dot to the part that
-                      must stay in view on phones.
+                      Phones show the banner in a different shape, and use the mobile image when one
+                      is uploaded below. Drag and zoom the same way.
                     </p>
                     <FocusPointPicker
                       device="phone"
-                      image={formData.image}
+                      boxRatio={HERO_SHAPE.phone}
+                      image={formData.imageMobile || formData.image}
                       value={formData.mobileImagePosition}
+                      zoom={formData.mobileImageZoom}
+                      onZoomChange={(mobileImageZoom) =>
+                        setFormData((prev) => ({ ...prev, mobileImageZoom }))
+                      }
                       onChange={(mobileImagePosition) =>
                         setFormData((prev) => ({ ...prev, mobileImagePosition }))
                       }
@@ -724,9 +816,13 @@ export default function AdminBannersPage() {
                             setFormData((prev) => ({
                               ...prev,
                               mobileImagePosition: prev.imagePosition,
+                              mobileImageZoom: prev.imageZoom,
                             }))
                           }
-                          disabled={formData.mobileImagePosition === formData.imagePosition}
+                          disabled={
+                            formData.mobileImagePosition === formData.imagePosition &&
+                            formData.mobileImageZoom === formData.imageZoom
+                          }
                           className="btn btn-sm btn-secondary"
                         >
                           Same as desktop
