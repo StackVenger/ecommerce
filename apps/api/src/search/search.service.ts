@@ -23,6 +23,8 @@ interface SearchResult {
   price: number;
   salePrice: number | null;
   images: string[];
+  /** The photo cards cross-fade to on hover, or null. */
+  hoverImageUrl: string | null;
   averageRating: number;
   reviewCount: number;
   categoryName: string | null;
@@ -156,6 +158,7 @@ export class SearchService {
           averageRating: true,
           totalReviews: true,
           images: { orderBy: { sortOrder: 'asc' }, select: { url: true } },
+          hoverImageUrl: true,
           category: { select: { name: true } },
           brand: { select: { name: true } },
         },
@@ -170,6 +173,7 @@ export class SearchService {
       description: p.shortDescription,
       ...toDisplayPrices(p.price, p.compareAtPrice),
       images: p.images.map((i) => i.url),
+      hoverImageUrl: p.hoverImageUrl,
       averageRating: Number(p.averageRating),
       reviewCount: p.totalReviews,
       categoryName: p.category?.name ?? null,

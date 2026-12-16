@@ -52,6 +52,7 @@ const PUBLIC_PRODUCT_FIELDS = [
   'status',
   'tags',
   'isFeatured',
+  'hoverImageUrl',
   'averageRating',
   'totalReviews',
   'metaTitle',
@@ -310,6 +311,7 @@ export class ProductsService {
         width: dto.width,
         height: dto.height,
         isFeatured: dto.isFeatured ?? false,
+        hoverImageUrl: dto.hoverImageUrl || null,
         isDigital: dto.isDigital ?? false,
         metaTitle: dto.metaTitle,
         metaDescription: dto.metaDescription,
@@ -464,10 +466,9 @@ export class ProductsService {
           brand: {
             select: { id: true, name: true, slug: true },
           },
-          // The main photo, then the next one (cards show it on hover).
           images: {
-            orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
-            take: 2,
+            where: { isPrimary: true },
+            take: 1,
             select: {
               id: true,
               url: true,
@@ -915,6 +916,9 @@ export class ProductsService {
     }
     if (dto.isFeatured !== undefined) {
       updateData.isFeatured = dto.isFeatured;
+    }
+    if (dto.hoverImageUrl !== undefined) {
+      updateData.hoverImageUrl = dto.hoverImageUrl || null;
     }
     if (dto.isDigital !== undefined) {
       updateData.isDigital = dto.isDigital;

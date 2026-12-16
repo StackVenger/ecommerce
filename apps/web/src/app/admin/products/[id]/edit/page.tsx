@@ -60,6 +60,8 @@ interface ProductFormData {
   brandId: string;
   tags: string[];
   images: string[];
+  /** The photo cards cross-fade to on hover, or null. */
+  hoverImageUrl: string | null;
   status: string;
   isFeatured: boolean;
   metaTitle: string;
@@ -303,6 +305,7 @@ export default function AdminProductEditPage() {
     brandId: '',
     tags: [],
     images: [],
+    hoverImageUrl: null,
     status: 'DRAFT',
     isFeatured: false,
     metaTitle: '',
@@ -356,6 +359,7 @@ export default function AdminProductEditPage() {
           brandId: product.brandId ?? product.brand?.id ?? '',
           tags: product.tags ?? [],
           images: images.map((img) => img.url),
+          hoverImageUrl: product.hoverImageUrl ?? null,
           status: product.status ?? 'DRAFT',
           isFeatured: product.isFeatured ?? false,
           metaTitle: product.metaTitle ?? '',
@@ -550,6 +554,10 @@ export default function AdminProductEditPage() {
         brandId: formData.brandId || undefined,
         tags: formData.tags,
         isFeatured: formData.isFeatured,
+        hoverImageUrl:
+          formData.hoverImageUrl && formData.images.includes(formData.hoverImageUrl)
+            ? formData.hoverImageUrl
+            : null,
         status: formData.status,
         metaTitle: formData.metaTitle.trim() || undefined,
         metaDescription: formData.metaDescription.trim() || undefined,
@@ -704,6 +712,7 @@ export default function AdminProductEditPage() {
         ...prev,
         quantity: fresh.quantity ?? prev.quantity,
         images: images.map((img) => img.url),
+        hoverImageUrl: fresh.hoverImageUrl ?? null,
         options: hydrated.options,
         variants: hydrated.variants,
         slug: fresh.slug ?? prev.slug,
@@ -1001,7 +1010,12 @@ export default function AdminProductEditPage() {
       )}
 
       {activeTab === 'media' && (
-        <MediaForm images={formData.images} onChange={(images) => updateField('images', images)} />
+        <MediaForm
+          images={formData.images}
+          onChange={(images) => updateField('images', images)}
+          hoverImage={formData.hoverImageUrl}
+          onHoverImageChange={(url) => updateField('hoverImageUrl', url)}
+        />
       )}
 
       {activeTab === 'variants' && (

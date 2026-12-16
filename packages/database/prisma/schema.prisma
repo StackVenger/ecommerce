@@ -220,6 +220,8 @@ model Product {
   width            Decimal?      @db.Decimal(8, 2)
   height           Decimal?      @db.Decimal(8, 2)
   isFeatured       Boolean       @default(false)
+  /// The photo product cards cross-fade to on hover (one of its images).
+  hoverImageUrl    String?
   isDigital        Boolean       @default(false)
   viewCount        Int           @default(0)
   averageRating    Decimal       @default(0) @db.Decimal(3, 2)

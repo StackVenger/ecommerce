@@ -18,6 +18,8 @@ interface Product {
   originalPrice: number | null;
   /** Image URLs, first = cover. */
   images: string[];
+  /** The photo the card fades to on hover, or null. */
+  hoverImage?: string | null;
 }
 
 /**
@@ -48,6 +50,7 @@ function toCardProduct(raw: Record<string, unknown>): Product {
     price,
     originalPrice: compareAt !== null && compareAt > price ? compareAt : null,
     images,
+    hoverImage: typeof raw.hoverImageUrl === 'string' ? raw.hoverImageUrl : null,
   };
 }
 
@@ -148,7 +151,7 @@ export default function CollectionView({
               href={`/products/${product.slug}`}
               name={product.name}
               image={product.images[0]}
-              hoverImage={product.images?.[1]}
+              hoverImage={product.hoverImage}
               price={product.price}
               originalPrice={product.originalPrice}
               formatPrice={formatPrice}

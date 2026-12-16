@@ -6,6 +6,7 @@ import {
   GripVertical,
   Star,
   StarOff,
+  MousePointer2,
   ImageIcon,
   FileImage,
   Loader2,
@@ -26,6 +27,9 @@ interface MediaFormProps {
   onChange: (images: string[]) => void;
   primaryIndex?: number;
   onPrimaryChange?: (index: number) => void;
+  /** The photo cards cross-fade to on hover (one of `images`, never the main one). */
+  hoverImage?: string | null;
+  onHoverImageChange?: (url: string | null) => void;
 }
 
 interface UploadingFile {
@@ -49,7 +53,14 @@ interface UploadingFile {
  * - Primary image selection
  * - Image removal
  */
-export function MediaForm({ images, onChange, primaryIndex = 0, onPrimaryChange }: MediaFormProps) {
+export function MediaForm({
+  images,
+  onChange,
+  primaryIndex = 0,
+  onPrimaryChange,
+  hoverImage = null,
+  onHoverImageChange,
+}: MediaFormProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [uploadingFiles, setUploadingFiles] = useState<UploadingFile[]>([]);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
@@ -182,6 +193,27 @@ export function MediaForm({ images, onChange, primaryIndex = 0, onPrimaryChange 
 
   const { confirm, dialog: confirmDialog } = useConfirm();
 
+  /** Make a photo the main one (without a handler: move it to the front). */
+  const makeMain = (index: number) => {
+    if (onPrimaryChange) {
+      onPrimaryChange(index);
+      return;
+    }
+    if (index === 0) {
+      return;
+    }
+    const next = [...images];
+    const [moved] = next.splice(index, 1);
+    if (moved === undefined) {
+      return;
+    }
+    onChange([moved, ...next]);
+    // The main photo cannot also be the hover photo.
+    if (moved === hoverImage) {
+      onHoverImageChange?.(null);
+    }
+  };
+
   // Asks first; the image leaves the product when it is saved.
   const removeImage = async (index: number) => {
     const ok = await confirm({
@@ -198,6 +230,9 @@ export function MediaForm({ images, onChange, primaryIndex = 0, onPrimaryChange 
     }
     const updated = images.filter((_, i) => i !== index);
     onChange(updated);
+    if (images[index] === hoverImage) {
+      onHoverImageChange?.(null);
+    }
 
     if (onPrimaryChange && index === primaryIndex) {
       onPrimaryChange(0);
@@ -281,6 +316,13 @@ export function MediaForm({ images, onChange, primaryIndex = 0, onPrimaryChange 
             <p className="mb-3 text-sm font-medium text-gray-700">
               {images.length} image{images.length !== 1 ? 's' : ''} — drag to reorder
             </p>
+            {onHoverImageChange && (
+              <p className="-mt-2 mb-3 text-xs text-gray-500">
+                <Star className="inline h-3.5 w-3.5" /> makes a photo the main one (shown on product
+                cards). <MousePointer2 className="inline h-3.5 w-3.5" /> picks the hover photo:
+                cards fade to it when a shopper points at them.
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
               {images.map((url, index) => (
                 <div
@@ -316,15 +358,22 @@ export function MediaForm({ images, onChange, primaryIndex = 0, onPrimaryChange 
                     </span>
                   )}
 
+                  {/* Hover badge */}
+
+                  {url === hoverImage && index !== primaryIndex && (
+                    <span className="pill absolute left-2 top-2 bg-gray-900 text-white">Hover</span>
+                  )}
+
                   {/* Hover overlay */}
                   <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        onPrimaryChange?.(index);
+                        makeMain(index);
                       }}
                       className="rounded-xl bg-card/90 p-2 text-gray-700 hover:bg-card transition-all"
-                      title={index === primaryIndex ? 'Primary image' : 'Set as primary'}
+                      title={index === primaryIndex ? 'Main photo' : 'Make main photo'}
+                      aria-label={index === primaryIndex ? 'Main photo' : 'Make main photo'}
                     >
                       {index === primaryIndex ? (
                         <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
@@ -332,6 +381,32 @@ export function MediaForm({ images, onChange, primaryIndex = 0, onPrimaryChange 
                         <StarOff className="h-4 w-4" />
                       )}
                     </button>
+                    {onHoverImageChange && index !== primaryIndex && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onHoverImageChange(url === hoverImage ? null : url);
+                        }}
+                        className="rounded-xl bg-card/90 p-2 text-gray-700 hover:bg-card transition-all"
+                        title={
+                          url === hoverImage
+                            ? 'Hover photo (click to remove)'
+                            : 'Use as hover photo'
+                        }
+                        aria-label={
+                          url === hoverImage ? 'Remove hover photo' : 'Use as hover photo'
+                        }
+                        aria-pressed={url === hoverImage}
+                      >
+                        <MousePointer2
+                          className={cn(
+                            'h-4 w-4',
+                            url === hoverImage && 'fill-primary text-primary',
+                          )}
+                        />
+                      </button>
+                    )}
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
