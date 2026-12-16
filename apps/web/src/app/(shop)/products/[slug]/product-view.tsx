@@ -2,22 +2,31 @@
 
 import {
   Check,
+  ChevronLeft,
   ChevronRight,
   Heart,
   Minus,
+  PackageSearch,
   Plus,
+  RotateCcw,
+  Shield,
   ShoppingCart,
   Star,
   Truck,
-  RotateCcw,
-  Shield,
-  PackageSearch,
   Zap,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+
+import {
+  type Product,
+  type ProductImage,
+  type ProductVariant,
+  defaultOptions,
+  normaliseProduct,
+} from './product-data';
 
 import { ProductQuestions } from '@/components/products/product-questions';
 import { ReviewForm } from '@/components/reviews/review-form';
@@ -28,14 +37,6 @@ import { useAuth } from '@/hooks/use-auth';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { apiClient } from '@/lib/api/client';
-
-import {
-  type Product,
-  type ProductImage,
-  type ProductVariant,
-  defaultOptions,
-  normaliseProduct,
-} from './product-data';
 
 // ──────────────────────────────────────────────────────────
 // Helpers
@@ -97,6 +98,8 @@ export default function ProductView({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedImage, setSelectedImage] = useState(0);
+  // Where a swipe on the main image started (touch screens).
+  const swipeStartX = useRef<number | null>(null);
   const [quantity, setQuantity] = useState(1);
   const tabsRef = useRef<HTMLDivElement>(null);
   /** Open the Reviews tab and scroll to it (rating link, #reviews in the URL). */
@@ -498,7 +501,26 @@ export default function ProductView({
         <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
           {/* ── Image Gallery tile ── */}
           <div className="bento-card self-start p-3 sm:p-4 lg:sticky lg:top-24 lg:col-span-7">
-            <div className="group relative aspect-square overflow-hidden rounded-[1.5rem] bg-gray-50">
+            <div
+              className="group/slider group relative aspect-square overflow-hidden rounded-[1.5rem] bg-gray-50"
+              onTouchStart={(e) => {
+                swipeStartX.current = e.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(e) => {
+                const start = swipeStartX.current;
+                const end = e.changedTouches[0]?.clientX;
+                swipeStartX.current = null;
+                if (start === null || end === undefined || galleryImages.length < 2) {
+                  return;
+                }
+                const moved = end - start;
+                if (Math.abs(moved) < 40) {
+                  return;
+                }
+                const step = moved < 0 ? 1 : -1;
+                setSelectedImage((i) => (i + step + galleryImages.length) % galleryImages.length);
+              }}
+            >
               {primaryImage ? (
                 <img
                   src={primaryImage}
@@ -515,6 +537,33 @@ export default function ProductView({
                 <span className="absolute left-4 top-4 rounded-lg bg-rose-500 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-white shadow-sm">
                   -{discount}%
                 </span>
+              )}
+
+              {/* Slider: previous / next image */}
+              {galleryImages.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedImage((i) => (i - 1 + galleryImages.length) % galleryImages.length)
+                    }
+                    aria-label="Previous image"
+                    className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md transition hover:bg-white hover:text-primary sm:opacity-0 sm:group-hover/slider:opacity-100 sm:focus-visible:opacity-100"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedImage((i) => (i + 1) % galleryImages.length)}
+                    aria-label="Next image"
+                    className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md transition hover:bg-white hover:text-primary sm:opacity-0 sm:group-hover/slider:opacity-100 sm:focus-visible:opacity-100"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                  <span className="absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium tabular-nums text-white">
+                    {selectedImage + 1} / {galleryImages.length}
+                  </span>
+                </>
               )}
             </div>
 
