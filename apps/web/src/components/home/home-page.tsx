@@ -117,6 +117,8 @@ interface HeroSlide {
   image: string;
   /** CSS object-position chosen in admin ("x% y%"). */
   imagePosition?: string;
+  /** Same, for phones (below the `sm` breakpoint). */
+  mobileImagePosition?: string;
 }
 
 interface PromoBanner {
@@ -141,11 +143,17 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
   },
 ];
 
+/** A stored focus point ("x% y%"), or undefined when missing or malformed. */
+function focusPoint(value: string | null | undefined): string | undefined {
+  return value && /^\d{1,3}% \d{1,3}%$/.test(value) ? value : undefined;
+}
+
 /**
  * Normalise the Banner model rows coming from GET /banners?position=HERO
  * into the HeroSlide shape the carousel renders. Skips rows without an
  * image or title.
  */
+
 function bannersToHeroSlides(raw: unknown): HeroSlide[] {
   if (!Array.isArray(raw)) {
     return [];
@@ -158,6 +166,7 @@ function bannersToHeroSlides(raw: unknown): HeroSlide[] {
     link?: string | null;
     ctaText?: string | null;
     imagePosition?: string | null;
+    mobileImagePosition?: string | null;
   }>;
   return rows
     .filter((r) => r?.image && r.title)
@@ -168,10 +177,8 @@ function bannersToHeroSlides(raw: unknown): HeroSlide[] {
       cta: r.ctaText ?? 'Shop Now',
       href: r.link ?? '/products',
       image: r.image,
-      imagePosition:
-        r.imagePosition && /^\d{1,3}% \d{1,3}%$/.test(r.imagePosition)
-          ? r.imagePosition
-          : undefined,
+      imagePosition: focusPoint(r.imagePosition),
+      mobileImagePosition: focusPoint(r.mobileImagePosition) ?? focusPoint(r.imagePosition),
     }));
 }
 
@@ -396,8 +403,14 @@ export function HomePage({
                   <img
                     src={slide.image}
                     alt={slide.title}
-                    style={{ objectPosition: slide.imagePosition }}
-                    className="absolute inset-0 h-full w-full object-cover"
+                    // Phones and larger screens each crop around their own focus point.
+                    style={
+                      {
+                        '--focus-phone': slide.mobileImagePosition ?? '50% 50%',
+                        '--focus-wide': slide.imagePosition ?? '50% 50%',
+                      } as React.CSSProperties
+                    }
+                    className="absolute inset-0 h-full w-full object-cover [object-position:var(--focus-phone)] sm:[object-position:var(--focus-wide)]"
                     fetchPriority={i === 0 ? 'high' : 'auto'}
                   />
                   {/* Caption: large title with the button under it, bottom-left */}
