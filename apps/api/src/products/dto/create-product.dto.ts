@@ -137,6 +137,12 @@ export class CreateProductDto {
   @IsOptional()
   isFeatured?: boolean;
 
+  /** The photo cards cross-fade to on hover: one of the product's images (null = none). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  hoverImageUrl?: string | null;
+
   @IsBoolean()
   @IsOptional()
   isDigital?: boolean;

@@ -16,6 +16,7 @@ interface Product {
   price: number;
   salePrice: number | null;
   images: string[];
+  hoverImageUrl?: string | null;
   averageRating: number;
   reviewCount: number;
   categoryName: string | null;
@@ -346,7 +347,7 @@ export default function CategoryPage() {
                     href={`/product/${product.slug}`}
                     name={product.name}
                     image={product.images?.[0]}
-                    hoverImage={product.images?.[1]}
+                    hoverImage={product.hoverImageUrl}
                     brand={product.brandName}
                     rating={product.reviewCount > 0 ? product.averageRating : null}
                     reviewCount={product.reviewCount}

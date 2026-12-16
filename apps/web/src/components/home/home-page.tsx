@@ -23,6 +23,8 @@ interface Product {
   price: number;
   compareAtPrice?: number;
   images: string[];
+  /** The photo the card fades to on hover, or null. */
+  hoverImage?: string | null;
   averageRating: number;
   reviewCount: number;
   brandName: string | null;
@@ -80,6 +82,7 @@ function normalizeProduct(raw: any): Product {
     price,
     compareAtPrice,
     images: defaultVariantImage ? [defaultVariantImage, ...rawImages] : rawImages,
+    hoverImage: raw.hoverImageUrl ?? null,
     averageRating: Number(raw.averageRating ?? 0),
     // Prefer the denormalized column — it's written by the same recompute
     // helper as averageRating, so the stars and count always agree. _count
@@ -366,7 +369,7 @@ export function HomePage({
         href={`/products/${product.slug}`}
         name={product.name}
         image={product.images[0]}
-        hoverImage={product.images?.[1]}
+        hoverImage={product.hoverImage}
         brand={product.brandName}
         rating={product.averageRating}
         reviewCount={product.reviewCount}

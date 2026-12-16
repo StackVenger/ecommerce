@@ -18,6 +18,8 @@ interface Product {
   price: number;
   compareAtPrice: number | null;
   images: string[];
+  /** The photo the card fades to on hover, or null. */
+  hoverImage?: string | null;
   averageRating: number;
   reviewCount: number;
   categoryName: string | null;
@@ -66,6 +68,7 @@ function normalizeProduct(raw: any): Product {
     price,
     compareAtPrice: cap && cap > price ? cap : null,
     images: defaultVariantImage ? [defaultVariantImage, ...rawImages] : rawImages,
+    hoverImage: raw.hoverImageUrl ?? null,
     averageRating: Number(raw.averageRating ?? 0),
     reviewCount: raw.totalReviews ?? raw._count?.reviews ?? 0,
     categoryName: raw.category?.name ?? null,
@@ -274,7 +277,7 @@ export default function SearchView({
                   href={`/products/${product.slug}`}
                   name={product.name}
                   image={product.images?.[0]}
-                  hoverImage={product.images?.[1]}
+                  hoverImage={product.hoverImage}
                   brand={product.brandName}
                   rating={product.reviewCount > 0 ? product.averageRating : null}
                   reviewCount={product.reviewCount}
