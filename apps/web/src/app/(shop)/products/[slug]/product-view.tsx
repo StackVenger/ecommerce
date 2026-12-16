@@ -798,6 +798,22 @@ export default function ProductView({
                       ? 'Adding...'
                       : 'Add to Cart'}
               </button>
+
+              {/* Wishlist: same height as Add to Cart, beside it */}
+              <button
+                type="button"
+                onClick={() => toggleWishlist(product.id)}
+                aria-label={inWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
+                aria-pressed={inWishlist}
+                title={inWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
+                className={`flex h-[3.125rem] w-[3.125rem] shrink-0 items-center justify-center border transition-colors ${
+                  inWishlist
+                    ? 'border-primary bg-primary/10 text-primary'
+                    : 'border-gray-300 text-gray-600 hover:border-primary hover:text-primary'
+                }`}
+              >
+                <Heart className={`h-5 w-5 ${inWishlist ? 'fill-current' : ''}`} />
+              </button>
             </div>
 
             {/* Buy Now: straight to checkout */}
@@ -815,22 +831,6 @@ export default function ProductView({
 
             {/* Cart error */}
             {cartError && <p className="field-error mt-3">{cartError}</p>}
-
-            {/* Wishlist */}
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-gray-600">
-              <button
-                type="button"
-                onClick={() => toggleWishlist(product.id)}
-                aria-label={inWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
-                aria-pressed={inWishlist}
-                className={`inline-flex items-center gap-1.5 transition-colors hover:text-primary ${
-                  inWishlist ? 'text-primary' : ''
-                }`}
-              >
-                <Heart className={`h-4 w-4 ${inWishlist ? 'fill-current' : ''}`} />
-                <span>{inWishlist ? 'Remove from wishlist' : 'Add to wishlist'}</span>
-              </button>
-            </div>
 
             {/* Delivery / trust row */}
             <div className="mt-5 grid grid-cols-1 gap-4 border-t border-gray-200 pt-5 xs:grid-cols-3">
