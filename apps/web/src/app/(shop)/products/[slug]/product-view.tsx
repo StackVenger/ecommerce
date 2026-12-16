@@ -1055,7 +1055,8 @@ export default function ProductView({
 
       {/* Phones: Add to Cart / Buy Now stay in reach at the bottom of the
           screen (above the tab bar) while the shopper scrolls the details. */}
-      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-gray-200 bg-card px-3 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] lg:hidden">
+      {/* z-20: under the sticky header (z-30), whose tab bar menus must cover it */}
+      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 border-t border-gray-200 bg-card px-3 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] lg:hidden">
         <div className="mx-auto flex max-w-xl gap-2">
           <button
             type="button"
