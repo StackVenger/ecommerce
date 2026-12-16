@@ -1,8 +1,6 @@
 'use client';
 
 import {
-  ChevronDown,
-  ChevronUp,
   GripVertical,
   ImageIcon,
   Info,
@@ -816,16 +814,6 @@ export function VariantsForm({
             <h3 className="text-lg font-black text-gray-900 tracking-tight">
               Step 2 — Set price and stock ({variants.length})
             </h3>
-            <button
-              onClick={() => setShowVariants(!showVariants)}
-              className="text-gray-400 hover:text-gray-600"
-            >
-              {showVariants ? (
-                <ChevronUp className="h-5 w-5" />
-              ) : (
-                <ChevronDown className="h-5 w-5" />
-              )}
-            </button>
           </div>
 
           {/* Stock across variants, in the same words as the products table */}
