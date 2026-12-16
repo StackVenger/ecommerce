@@ -869,7 +869,7 @@ export default function ProductView({
                   void handleAddToCart();
                 }}
                 disabled={!inStock || addingToCart || isUpdating}
-                className={`btn btn-lg min-w-0 flex-1 ${
+                className={`btn btn-lg max-lg:hidden min-w-0 flex-1 ${
                   !inStock
                     ? 'cursor-not-allowed bg-gray-200 text-gray-500'
                     : isAlreadyInCart
@@ -898,7 +898,7 @@ export default function ProductView({
                 aria-label={inWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
                 aria-pressed={inWishlist}
                 title={inWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
-                className={`flex h-[3.125rem] w-[3.125rem] shrink-0 items-center justify-center border transition-colors ${
+                className={`ml-auto flex h-[3.125rem] w-[3.125rem] shrink-0 items-center lg:ml-0 justify-center border transition-colors ${
                   inWishlist
                     ? 'border-primary bg-primary/10 text-primary'
                     : 'border-gray-300 text-gray-600 hover:border-primary hover:text-primary'
@@ -914,7 +914,7 @@ export default function ProductView({
                 type="button"
                 onClick={() => void handleBuyNow()}
                 disabled={addingToCart || isUpdating}
-                className="btn btn-lg btn-dark mt-3 w-full disabled:opacity-60"
+                className="btn btn-lg btn-dark max-lg:hidden mt-3 w-full disabled:opacity-60"
               >
                 <Zap className="h-5 w-5" />
                 Buy Now
