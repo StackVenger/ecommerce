@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Heart,
+  Maximize2,
   Minus,
   PackageSearch,
   Plus,
@@ -28,6 +29,7 @@ import {
   normaliseProduct,
 } from './product-data';
 
+import { ImageLightbox } from '@/components/products/image-lightbox';
 import { ProductQuestions } from '@/components/products/product-questions';
 import { ReviewForm } from '@/components/reviews/review-form';
 import { ReviewList } from '@/components/reviews/review-list';
@@ -100,6 +102,7 @@ export default function ProductView({
   const [selectedImage, setSelectedImage] = useState(0);
   // Where a swipe on the main image started (touch screens).
   const swipeStartX = useRef<number | null>(null);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const tabsRef = useRef<HTMLDivElement>(null);
   /** Open the Reviews tab and scroll to it (rating link, #reviews in the URL). */
@@ -516,8 +519,9 @@ export default function ProductView({
               {primaryImage ? (
                 <img
                   src={primaryImage}
+                  onClick={() => setLightboxOpen(true)}
                   alt={galleryImages[selectedImage]?.alt || product.name}
-                  className="h-full w-full object-cover"
+                  className="h-full w-full cursor-zoom-in object-cover"
                 />
               ) : (
                 <div className="flex h-full items-center justify-center text-gray-300">
@@ -526,6 +530,19 @@ export default function ProductView({
               )}
 
               {discount > 0 && <span className="sale-tag absolute left-3 top-3">-{discount}%</span>}
+
+              {/* Enlarge: full-screen viewer */}
+              {primaryImage && (
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(true)}
+                  aria-label="Enlarge image"
+                  title="Enlarge image"
+                  className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md transition hover:bg-white hover:text-primary"
+                >
+                  <Maximize2 className="h-[18px] w-[18px]" />
+                </button>
+              )}
 
               {/* Slider: previous / next image */}
               {galleryImages.length > 1 && (
@@ -554,6 +571,18 @@ export default function ProductView({
                 </>
               )}
             </div>
+
+            {lightboxOpen && galleryImages.length > 0 && (
+              <ImageLightbox
+                images={galleryImages.map((img) => ({
+                  url: img.url,
+                  alt: img.alt || product.name,
+                }))}
+                index={Math.min(selectedImage, galleryImages.length - 1)}
+                onIndexChange={setSelectedImage}
+                onClose={() => setLightboxOpen(false)}
+              />
+            )}
 
             {/* Thumbnails */}
             {galleryImages.length > 1 && (
@@ -909,14 +938,9 @@ export default function ProductView({
               ))}
             </div>
 
-            {/* Tags */}
-            {product.tags.length > 0 && (
-              <div className="mt-5 flex flex-wrap gap-x-3 gap-y-1 border-t border-gray-200 pt-5 text-[13px] text-gray-500">
-                {product.tags.map((tag) => (
-                  <span key={tag}>#{tag}</span>
-                ))}
-              </div>
-            )}
+            {/* Tags: not shown to shoppers, but kept in the page (and in the
+                meta keywords / structured data) for search engines. */}
+            {product.tags.length > 0 && <p className="sr-only">Tags: {product.tags.join(', ')}</p>}
           </div>
         </div>
 

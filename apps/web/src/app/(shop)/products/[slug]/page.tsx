@@ -58,6 +58,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   return {
     title,
     description,
+    keywords: product.tags.length > 0 ? product.tags : undefined,
     alternates: { canonical: url },
     openGraph: {
       type: 'website',
@@ -107,6 +108,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     url,
     brand: product.brand ? { '@type': 'Brand', name: product.brand.name } : undefined,
     category: product.category?.name,
+    keywords: product.tags.length > 0 ? product.tags.join(', ') : undefined,
     offers: {
       '@type': prices.length > 1 ? 'AggregateOffer' : 'Offer',
       priceCurrency: 'BDT',
