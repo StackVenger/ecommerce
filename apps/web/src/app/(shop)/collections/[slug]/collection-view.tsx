@@ -138,6 +138,7 @@ export default function CollectionView({
                 href={`/products/${product.slug}`}
                 name={product.name}
                 image={product.images[0]}
+                hoverImage={product.images?.[1]}
                 price={product.price}
                 originalPrice={product.originalPrice}
                 formatPrice={formatPrice}

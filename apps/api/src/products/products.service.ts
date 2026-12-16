@@ -464,9 +464,10 @@ export class ProductsService {
           brand: {
             select: { id: true, name: true, slug: true },
           },
+          // The main photo, then the next one (cards show it on hover).
           images: {
-            where: { isPrimary: true },
-            take: 1,
+            orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
+            take: 2,
             select: {
               id: true,
               url: true,

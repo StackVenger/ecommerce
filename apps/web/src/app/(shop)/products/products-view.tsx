@@ -555,6 +555,7 @@ export default function ProductsView({ initial }: { initial: ProductsInitial }) 
         href={`/products/${product.slug}`}
         name={product.name}
         image={product.images?.[0]}
+        hoverImage={product.images?.[1]}
         brand={product.brandName}
         description={product.shortDescription}
         rating={reviews > 0 ? rating : null}
