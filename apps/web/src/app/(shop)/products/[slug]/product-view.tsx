@@ -550,7 +550,7 @@ export default function ProductView({
                   onClick={() => setLightboxOpen(true)}
                   aria-label="Enlarge image"
                   title="Enlarge image"
-                  className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md transition hover:bg-white hover:text-primary"
+                  className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-black shadow-md transition hover:bg-white hover:text-primary"
                 >
                   <Maximize2 className="h-[18px] w-[18px]" />
                 </button>
@@ -565,7 +565,7 @@ export default function ProductView({
                       setSelectedImage((i) => (i - 1 + galleryImages.length) % galleryImages.length)
                     }
                     aria-label="Previous image"
-                    className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md transition hover:bg-white hover:text-primary sm:opacity-0 sm:group-hover/slider:opacity-100 sm:focus-visible:opacity-100"
+                    className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-black shadow-md transition hover:bg-white hover:text-primary sm:opacity-0 sm:group-hover/slider:opacity-100 sm:focus-visible:opacity-100"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
@@ -573,7 +573,7 @@ export default function ProductView({
                     type="button"
                     onClick={() => setSelectedImage((i) => (i + 1) % galleryImages.length)}
                     aria-label="Next image"
-                    className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md transition hover:bg-white hover:text-primary sm:opacity-0 sm:group-hover/slider:opacity-100 sm:focus-visible:opacity-100"
+                    className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-black shadow-md transition hover:bg-white hover:text-primary sm:opacity-0 sm:group-hover/slider:opacity-100 sm:focus-visible:opacity-100"
                   >
                     <ChevronRight className="h-5 w-5" />
                   </button>
