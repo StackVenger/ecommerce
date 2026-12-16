@@ -418,6 +418,7 @@ export default function HomeView({ initial }: { initial: HomeInitial }) {
         href={`/products/${product.slug}`}
         name={product.name}
         image={product.images[0]}
+        hoverImage={product.images?.[1]}
         brand={product.brandName}
         rating={product.averageRating}
         reviewCount={product.reviewCount}

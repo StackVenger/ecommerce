@@ -469,6 +469,7 @@ export default function CategoryView({ initial }: { initial: CategoryInitialData
                       href={`/products/${product.slug}`}
                       name={product.name}
                       image={product.images?.[0]}
+                      hoverImage={product.images?.[1]}
                       brand={product.brandName}
                       rating={reviews > 0 ? rating : null}
                       reviewCount={reviews}

@@ -157,6 +157,7 @@ export default function DealsCategoryView({
               href={`/products/${product.slug}`}
               name={product.name}
               image={product.images?.[0]}
+              hoverImage={product.images?.[1]}
               price={product.price}
               originalPrice={product.compareAtPrice}
               formatPrice={formatPrice}

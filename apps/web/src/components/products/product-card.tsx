@@ -26,6 +26,8 @@ interface ProductCardProps {
   href: string;
   name: string;
   image?: string | null;
+  /** A second photo, faded in while the pointer is over the card. */
+  hoverImage?: string | null;
   brand?: string | null;
   /** Short copy shown only in the list layout. */
   description?: string | null;
@@ -66,6 +68,7 @@ export function ProductCard({
   href,
   name,
   image,
+  hoverImage,
   brand,
   description,
   rating,
@@ -90,6 +93,8 @@ export function ProductCard({
     originalPrice !== null && originalPrice !== undefined && originalPrice > price;
   // Dead image URLs fall back to the placeholder instead of alt text.
   const [imageFailed, setImageFailed] = useState(false);
+  const [hoverFailed, setHoverFailed] = useState(false);
+  const showHover = Boolean(hoverImage) && hoverImage !== image && !hoverFailed && !isList;
 
   const media = (
     <div
@@ -103,14 +108,27 @@ export function ProductCard({
       )}
     >
       {image && !imageFailed ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={image}
-          alt={name}
-          loading="lazy"
-          onError={() => setImageFailed(true)}
-          className="product-card-image h-full w-full object-cover"
-        />
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={image}
+            alt={name}
+            loading="lazy"
+            onError={() => setImageFailed(true)}
+            className="product-card-image h-full w-full object-cover"
+          />
+          {showHover && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={hoverImage ?? undefined}
+              alt=""
+              aria-hidden
+              loading="lazy"
+              onError={() => setHoverFailed(true)}
+              className="product-card-image product-card-image-alt absolute inset-0 h-full w-full object-cover"
+            />
+          )}
+        </>
       ) : (
         <div className="flex h-full items-center justify-center text-gray-300">
           <Package className={compact ? 'h-8 w-8' : 'h-12 w-12'} strokeWidth={1.75} />
