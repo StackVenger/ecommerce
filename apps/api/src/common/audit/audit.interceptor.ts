@@ -58,6 +58,8 @@ export class AuditInterceptor implements NestInterceptor {
           action,
           entity: meta.entity,
           entityId: extractEntityId(req, response),
+          method: req.method.toUpperCase(),
+          path: (req.originalUrl || req.url || '').slice(0, 1000) || undefined,
           newValues: newValues as Record<string, unknown> | undefined,
           ipAddress,
           userAgent,

@@ -7,6 +7,10 @@ export interface AuditLogEntry {
   action: string;
   entity: string;
   entityId?: string;
+  /** HTTP method of the API call, e.g. PATCH. */
+  method?: string;
+  /** URL of the API call, with its query string. */
+  path?: string;
   oldValues?: Record<string, unknown>;
   newValues?: Record<string, unknown>;
   ipAddress?: string;
@@ -30,6 +34,8 @@ export class AuditService {
           action: entry.action,
           entity: entry.entity,
           entityId: entry.entityId ?? null,
+          method: entry.method ?? null,
+          path: entry.path ?? null,
           oldValues: entry.oldValues ? JSON.stringify(entry.oldValues) : null,
           newValues: entry.newValues ? JSON.stringify(entry.newValues) : null,
           ipAddress: entry.ipAddress ?? null,
@@ -40,6 +46,16 @@ export class AuditService {
       // Audit logging should never break the main flow
       this.logger.error('Failed to write audit log', error);
     }
+  }
+
+  /** One audit entry with the user who made it, or null. */
+  findOne(id: string) {
+    return this.prisma.auditLog.findUnique({
+      where: { id },
+      include: {
+        user: { select: { id: true, firstName: true, lastName: true, email: true, role: true } },
+      },
+    });
   }
 
   /**
@@ -54,21 +70,19 @@ export class AuditService {
     page?: number;
     limit?: number;
   }) {
-    const {
-      userId,
-      action,
-      entity,
-      from,
-      to,
-      page = 1,
-      limit = 50,
-    } = params;
+    const { userId, action, entity, from, to, page = 1, limit = 50 } = params;
 
     const where: Record<string, unknown> = {};
 
-    if (userId) where.userId = userId;
-    if (action) where.action = { contains: action, mode: 'insensitive' };
-    if (entity) where.entity = entity;
+    if (userId) {
+      where.userId = userId;
+    }
+    if (action) {
+      where.action = { contains: action, mode: 'insensitive' };
+    }
+    if (entity) {
+      where.entity = entity;
+    }
     if (from || to) {
       where.createdAt = {
         ...(from && { gte: from }),

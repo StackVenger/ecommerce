@@ -1,4 +1,4 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, NotFoundException, Param, Query, UseGuards } from '@nestjs/common';
 import { IsOptional, IsString } from 'class-validator';
 
 import { AuditService } from './audit.service';
@@ -56,5 +56,15 @@ export class AuditController {
     });
 
     return { data: result };
+  }
+
+  /** GET /admin/audit-logs/:id — one entry, for the audit details page */
+  @Get(':id')
+  async findOne(@Param('id') id: string) {
+    const log = await this.auditService.findOne(id);
+    if (!log) {
+      throw new NotFoundException('Audit log entry not found');
+    }
+    return { data: log };
   }
 }
