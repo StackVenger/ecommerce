@@ -148,7 +148,7 @@ export default function AdminAuditLogPage() {
                 <th>Action</th>
                 <th>Entity</th>
                 <th>Entity ID</th>
-                <th>API call</th>
+                <th>API endpoint</th>
                 <th className="pr-4">IP</th>
               </tr>
             </thead>
@@ -195,11 +195,11 @@ export default function AdminAuditLogPage() {
                               className="truncate font-mono text-gray-600"
                               title={log.path ?? ''}
                             >
-                              {shortPath(log.path)}
+                              {log.path ?? '—'}
                             </span>
                           </span>
                         ) : (
-                          <span className="text-gray-400">—</span>
+                          <span className="whitespace-nowrap text-gray-400">Not recorded</span>
                         )}
                       </td>
                       <td className="whitespace-nowrap pr-4 text-xs font-bold text-gray-400">
@@ -228,10 +228,6 @@ export default function AdminAuditLogPage() {
   );
 }
 
-/** "/api/v1/admin/products/abc?x=1" -> "/admin/products/abc?x=1" for the table. */
-function shortPath(path: string | null): string {
-  return (path ?? '').replace(/^\/api\/v\d+/, '') || '—';
-}
 
 const METHOD_STYLES: Record<string, string> = {
   POST: 'bg-emerald-50 text-emerald-700',

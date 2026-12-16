@@ -173,13 +173,13 @@ export default function AuditLogDetailPage() {
       ),
     },
     {
-      label: 'API call',
+      label: 'API endpoint',
       value: log.method ? (
         <span className="font-mono">
           <span className="font-bold">{log.method}</span> {log.path}
         </span>
       ) : (
-        <span className="text-gray-500">Not recorded (entry made before this was tracked)</span>
+        <span className="text-gray-500">Not recorded (entries before 16 Dec 2026 don't have it)</span>
       ),
     },
     { label: 'IP address', value: log.ipAddress ?? '—' },
