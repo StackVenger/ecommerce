@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 import { SocialLinks } from '@/components/layout/social-links';
 import { TrustStrip, type TrustStripProps } from '@/components/layout/trust-strip';
+import { whatsappUrl } from '@/lib/whatsapp';
 
 /** Fallback columns when no FOOTER NavigationMenu exists in the DB. */
 const DEFAULT_FOOTER_COLUMNS: FooterColumn[] = [
@@ -169,6 +170,8 @@ export function Footer({
     return fromMenu.length > 0 ? fromMenu : DEFAULT_FOOTER_COLUMNS;
   })();
 
+  const whatsappLink = whatsappUrl(social?.whatsapp_number);
+
   return (
     <footer className="border-t border-gray-200 bg-card pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0">
       <div className="site-container px-4 sm:px-6 lg:px-8">
@@ -204,13 +207,26 @@ export function Footer({
             {taglineBn && <p className="mt-1 text-sm text-gray-500">{taglineBn}</p>}
             {phone && (
               <div className="mt-5">
-                <p className="font-heading text-[15px] font-semibold text-gray-900">Need Help?</p>
+                <p className="font-heading text-[15px] font-semibold text-gray-900">Helpline</p>
                 <p className="mt-1 text-[13px] text-gray-600">
                   Call:{' '}
                   <a href={`tel:${phone}`} className="transition-colors hover:text-primary">
                     {phone}
                   </a>
                 </p>
+              </div>
+            )}
+            {whatsappLink && social?.whatsapp_number && (
+              <div className="mt-4">
+                <p className="font-heading text-[15px] font-semibold text-gray-900">WhatsApp</p>
+                <a
+                  href={whatsappLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 block text-[13px] text-gray-600 transition-colors hover:text-primary"
+                >
+                  {social.whatsapp_number}
+                </a>
               </div>
             )}
             {email && (
