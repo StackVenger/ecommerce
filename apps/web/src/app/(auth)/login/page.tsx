@@ -23,6 +23,7 @@ import { z } from 'zod';
 import { SocialLoginButtons } from '@/components/auth/social-login-buttons';
 import { useAuth } from '@/hooks/use-auth';
 import { ApiClientError } from '@/lib/api/client';
+import { safeRedirect, useAuthHref } from '@/lib/auth-redirect';
 
 // ──────────────────────────────────────────────────────────
 // Validation schema
@@ -43,7 +44,8 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get('redirect') ?? '/';
+  const redirectTo = safeRedirect(searchParams.get('redirect'));
+  const registerHref = useAuthHref('/register');
   const { login, isSubmitting } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -201,7 +203,7 @@ function LoginContent() {
       {/* Register link */}
       <p className="text-center text-sm font-medium text-gray-500">
         Don&apos;t have an account?{' '}
-        <Link href="/register" className="font-black text-primary hover:underline">
+        <Link href={registerHref} className="font-black text-primary hover:underline">
           Create one now
         </Link>
       </p>

@@ -201,7 +201,9 @@ function redirectToLogin() {
   if (typeof window !== 'undefined') {
     const currentPath = window.location.pathname;
     if (currentPath !== '/login') {
-      window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}`;
+      window.location.href = `/login?redirect=${encodeURIComponent(
+        currentPath + window.location.search,
+      )}`;
     }
   }
 }

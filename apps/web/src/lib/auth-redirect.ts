@@ -11,14 +11,33 @@ const AUTH_PAGES = ['/login', '/register', '/forgot-password', '/reset-password'
  * else falls back to the home page.
  */
 export function safeRedirect(value: string | null | undefined): string {
-  if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) {
+  // Control characters (tab, newline...) are dropped by browsers when they
+  // read a URL, so "/\t/evil.com" would become "//evil.com"; backslashes
+  // act like slashes. Refuse both, then let the URL parser decide and only
+  // keep a result that stays on this site.
+  // eslint-disable-next-line no-control-regex
+  if (!value || !value.startsWith('/') || /[\u0000-\u001f\u007f\\]/.test(value)) {
     return '/';
   }
-  const path = value.split(/[?#]/)[0] ?? '/';
+  const base = 'https://this-site.invalid';
+  let url: URL;
+  try {
+    url = new URL(value, base);
+  } catch {
+    return '/';
+  }
+  if (url.origin !== base) {
+    return '/';
+  }
+  const path = url.pathname;
+  // "/../..//evil.com" normalises to "//evil.com": another site again.
+  if (path.startsWith('//')) {
+    return '/';
+  }
   if (AUTH_PAGES.some((p) => path === p || path.startsWith(`${p}/`))) {
     return '/';
   }
-  return value;
+  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 /** `/login` or `/register` with `?redirect=` set, unless it would be `/`. */

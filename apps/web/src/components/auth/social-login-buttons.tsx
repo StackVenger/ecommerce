@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 
 import { useAuth } from '@/hooks/use-auth';
 import { ApiClientError } from '@/lib/api/client';
+import { safeRedirect } from '@/lib/auth-redirect';
 import { firebaseAuth } from '@/lib/firebase';
 
 function GoogleIcon({ className }: { className?: string }) {
@@ -40,7 +41,7 @@ interface SocialLoginButtonsProps {
 export function SocialLoginButtons({ mode = 'login' }: SocialLoginButtonsProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get('redirect') ?? '/';
+  const redirectTo = safeRedirect(searchParams.get('redirect'));
   const { loginWithFirebase, isSubmitting } = useAuth();
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
