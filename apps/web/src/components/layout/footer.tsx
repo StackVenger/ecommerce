@@ -181,6 +181,8 @@ export function Footer({
     socials.push({ label: 'WhatsApp', href: whatsapp });
   }
 
+  const whatsappLink = whatsappUrl(social?.whatsapp_number);
+
   return (
     <footer className="px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-10 sm:px-6 lg:px-8 lg:pb-6">
       <div className="bento-dark mx-auto max-w-7xl p-8 sm:p-10 lg:p-12">
@@ -216,9 +218,30 @@ export function Footer({
             </Link>
             {tagline && <p className="mt-5 text-sm font-bold text-white/60">{tagline}</p>}
             {taglineBn && <p className="mt-1.5 text-sm font-medium text-white/50">{taglineBn}</p>}
-            {(phone || email) && (
+            {(phone || email || whatsappLink) && (
               <div className="mt-6 flex flex-wrap gap-2 text-xs font-bold text-white/80">
-                {phone && <p className="rounded-xl bg-white/10 px-3 py-2">{phone}</p>}
+                {phone && (
+                  <p>
+                    <a
+                      href={`tel:${phone}`}
+                      className="block rounded-xl bg-white/10 px-3 py-2 transition-colors hover:bg-white/20 hover:text-white"
+                    >
+                      Helpline: {phone}
+                    </a>
+                  </p>
+                )}
+                {whatsappLink && social?.whatsapp_number && (
+                  <p>
+                    <a
+                      href={whatsappLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block rounded-xl bg-white/10 px-3 py-2 transition-colors hover:bg-white/20 hover:text-white"
+                    >
+                      WhatsApp: {social.whatsapp_number}
+                    </a>
+                  </p>
+                )}
                 {email && (
                   <p>
                     <a

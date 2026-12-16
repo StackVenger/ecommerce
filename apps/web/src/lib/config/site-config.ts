@@ -28,6 +28,7 @@ export interface PublicSettings {
     timezone: string;
     date_format: string;
     phone: string;
+    whatsapp_number: string;
     support_email: string;
     address: string;
     return_policy_days: number;
@@ -189,6 +190,7 @@ const DEFAULT_SETTINGS: PublicSettings = {
     timezone: 'Asia/Dhaka',
     date_format: 'DD/MM/YYYY',
     phone: '',
+    whatsapp_number: '',
     support_email: '',
     address: '',
     return_policy_days: 7,
@@ -331,10 +333,14 @@ export async function getSiteConfig(): Promise<SiteConfig> {
   return {
     settings: {
       ...settings,
-      // WhatsApp (header, footer, CMS {{whatsapp}}) uses the store phone the
-      // admin saves in Settings > General, so there is one number to keep
-      // right. No phone saved = no WhatsApp link, never a placeholder.
-      social: { ...settings.social, whatsapp_number: settings.general.phone?.trim() || '' },
+      // WhatsApp (header, footer, CMS {{whatsapp}}) uses the WhatsApp number
+      // saved in Settings > General, or the helpline number when that is
+      // empty. Neither saved = no WhatsApp link, never a placeholder.
+      social: {
+        ...settings.social,
+        whatsapp_number:
+          settings.general.whatsapp_number?.trim() || settings.general.phone?.trim() || '',
+      },
     },
     theme,
     menus: { header: headerMenu, footer: footerMenu, mobile: mobileMenu },

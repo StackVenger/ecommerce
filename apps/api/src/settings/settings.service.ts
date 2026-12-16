@@ -161,6 +161,7 @@ const PUBLIC_KEYS: [string, string][] = [
   ['GENERAL', 'timezone'],
   ['GENERAL', 'date_format'],
   ['GENERAL', 'phone'],
+  ['GENERAL', 'whatsapp_number'],
   ['GENERAL', 'support_email'],
   ['GENERAL', 'address'],
   ['GENERAL', 'return_policy_days'],
@@ -227,7 +228,10 @@ export interface PublicSettings {
     supported_languages: string[];
     timezone: string;
     date_format: string;
+    /** Helpline number shown on the site. */
     phone: string;
+    /** WhatsApp number; empty = use the helpline number. */
+    whatsapp_number: string;
     support_email: string;
     address: string;
     return_policy_days: number;
@@ -354,6 +358,7 @@ function buildPublicSettings(raw: Record<string, string>): PublicSettings {
       timezone: str('GENERAL.timezone', 'Asia/Dhaka'),
       date_format: str('GENERAL.date_format', 'DD/MM/YYYY'),
       phone: str('GENERAL.phone'),
+      whatsapp_number: str('GENERAL.whatsapp_number'),
       support_email: str('GENERAL.support_email'),
       address: str('GENERAL.address'),
       return_policy_days: num('GENERAL.return_policy_days', 7),
