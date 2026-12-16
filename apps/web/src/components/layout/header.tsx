@@ -363,7 +363,17 @@ function MobileTabBar({
             aria-label={signedIn ? 'Account' : 'Profile'}
             className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 max-h-[70dvh] overflow-y-auto rounded-t-[2rem] border-t border-foreground/[0.05] bg-card shadow-[0_-8px_24px_rgba(0,0,0,0.12)] lg:hidden"
           >
-            <div className="mx-auto max-w-7xl space-y-3 px-4 py-5 sm:px-6">
+            <div className="sticky top-0 z-10 flex justify-end bg-card px-2 pt-2">
+              <button
+                type="button"
+                onClick={onCloseMore}
+                aria-label="Close menu"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+              >
+                <X className="h-5 w-5" strokeWidth={2} />
+              </button>
+            </div>
+            <div className="mx-auto max-w-7xl space-y-3 px-4 pb-5 pt-0 sm:px-6">
               {extra.length > 0 && (
                 <nav className="flex flex-col gap-1" aria-label="More pages">
                   {extra.map((link) => (
@@ -483,18 +493,14 @@ function MobileTabBar({
             }
             className={tabClass(lastActive)}
           >
-            {moreOpen ? (
-              <X className="h-5 w-5 shrink-0" strokeWidth={2.5} />
-            ) : (
-              <span
-                className={cn(
-                  'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px]',
-                  lastActive ? 'border-primary' : 'border-current',
-                )}
-              >
-                <User className="h-3.5 w-3.5" strokeWidth={2.25} />
-              </span>
-            )}
+            <span
+              className={cn(
+                'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px]',
+                lastActive ? 'border-primary' : 'border-current',
+              )}
+            >
+              <User className="h-3.5 w-3.5" strokeWidth={2.25} />
+            </span>
             <span className="max-w-full truncate px-1">{signedIn ? profileName : 'Profile'}</span>
           </button>
         </div>
