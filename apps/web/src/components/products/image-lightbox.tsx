@@ -10,15 +10,17 @@ export interface LightboxImage {
 }
 
 const MIN_ZOOM = 1;
-const MAX_ZOOM = 4;
-const ZOOM_STEP = 0.5;
+const MAX_ZOOM = 2;
+const ZOOM_STEP = 0.25;
 
 // Dark, outlined buttons so the icons stay visible over white product
 // photos as well as the dark backdrop (and in either colour mode).
 const CONTROL =
   'flex items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/30 backdrop-blur-sm transition hover:bg-black/80 disabled:cursor-not-allowed disabled:opacity-40';
 
-const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z * 100) / 100));
+// Every zoom level is a 25% step between 100% and 200%.
+const clampZoom = (z: number) =>
+  Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z / ZOOM_STEP) * ZOOM_STEP));
 
 /**
  * Full-screen product image viewer: close button / Esc / click outside to
@@ -53,6 +55,7 @@ export function ImageLightbox({
   const pinch = useRef<{ dist: number; zoom: number } | null>(null);
   const gestured = useRef(false); // a pan or pinch happened: not a click/swipe
 
+  const lastWheel = useRef(0);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
 
@@ -128,7 +131,13 @@ export function ImageLightbox({
     }
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const z = clampZoom(zoomRef.current * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
+      // One 25% step per wheel gesture tick (throttled for trackpads).
+      const now = Date.now();
+      if (e.deltaY === 0 || now - lastWheel.current < 150) {
+        return;
+      }
+      lastWheel.current = now;
+      const z = clampZoom(zoomRef.current + (e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP));
       setZoom(z);
       setOffset((o) => clampOffset(o.x, o.y, z));
     };
@@ -201,7 +210,7 @@ export function ImageLightbox({
         alt={image.alt}
         draggable={false}
         onClick={stop}
-        onDoubleClick={() => applyZoom(zoom > 1 ? 1 : 2)}
+        onDoubleClick={() => applyZoom(zoom > 1 ? 1 : MAX_ZOOM)}
         onPointerDown={(e) => {
           gestured.current = false;
           pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
