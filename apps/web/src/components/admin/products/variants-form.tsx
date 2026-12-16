@@ -465,10 +465,18 @@ interface OptionTypeEditorProps {
   option: OptionType;
   onChange: (option: OptionType) => void;
   onRemove: () => void;
+  /** Remove one value (the parent also removes its variants). */
+  onRemoveValue: (value: string) => void;
   index: number;
 }
 
-function OptionTypeEditor({ option, onChange, onRemove, index }: OptionTypeEditorProps) {
+function OptionTypeEditor({
+  option,
+  onChange,
+  onRemove,
+  onRemoveValue,
+  index,
+}: OptionTypeEditorProps) {
   const [newValue, setNewValue] = useState('');
   const [draggedValueIndex, setDraggedValueIndex] = useState<number | null>(null);
   const [dragOverValueIndex, setDragOverValueIndex] = useState<number | null>(null);
@@ -482,10 +490,10 @@ function OptionTypeEditor({ option, onChange, onRemove, index }: OptionTypeEdito
   };
 
   const removeValue = (valueIndex: number) => {
-    onChange({
-      ...option,
-      values: option.values.filter((_, i) => i !== valueIndex),
-    });
+    const value = option.values[valueIndex];
+    if (value !== undefined) {
+      onRemoveValue(value);
+    }
   };
 
   const handleValueReorderDrop = (targetIndex: number) => {
@@ -624,8 +632,68 @@ export function VariantsForm({
     onOptionsChange(updated);
   };
 
-  const removeOption = (index: number) => {
+  /** Variants left after removing some; keeps one marked as default. */
+  const withDefault = (rest: Variant[]): Variant[] => {
+    if (rest.length === 0 || rest.some((v) => v.isDefault)) {
+      return rest;
+    }
+    return rest.map((v, i) => (i === 0 ? { ...v, isDefault: true } : v));
+  };
+
+  const variantCount = (n: number) => `${n} variant${n === 1 ? '' : 's'}`;
+
+  const removeOption = async (index: number) => {
+    const option = options[index];
+    if (!option) {
+      return;
+    }
+    const label = option.name.trim() || `Option ${index + 1}`;
+    const usesOption = (v: Variant) => Object.prototype.hasOwnProperty.call(v.options, option.name);
+    const affected = option.name ? variants.filter(usesOption).length : 0;
+    const ok = await confirm({
+      title: `Delete option "${label}"?`,
+      description:
+        affected > 0
+          ? `This also deletes the ${variantCount(affected)} made from "${label}". Takes effect when you click Save Changes.`
+          : 'Takes effect when you click Save Changes.',
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (!ok) {
+      return;
+    }
     onOptionsChange(options.filter((_, i) => i !== index));
+    if (affected > 0) {
+      onVariantsChange(withDefault(variants.filter((v) => !usesOption(v))));
+    }
+  };
+
+  const removeOptionValue = async (index: number, value: string) => {
+    const option = options[index];
+    if (!option) {
+      return;
+    }
+    const hasValue = (v: Variant) => v.options[option.name] === value;
+    const affected = option.name ? variants.filter(hasValue).length : 0;
+    if (affected > 0) {
+      const ok = await confirm({
+        title: `Delete "${value}"?`,
+        description: `This also deletes the ${variantCount(affected)} with ${option.name.trim()} "${value}". Takes effect when you click Save Changes.`,
+        confirmLabel: 'Delete',
+        tone: 'danger',
+      });
+      if (!ok) {
+        return;
+      }
+    }
+    onOptionsChange(
+      options.map((o, i) =>
+        i === index ? { ...o, values: o.values.filter((x) => x !== value) } : o,
+      ),
+    );
+    if (affected > 0) {
+      onVariantsChange(withDefault(variants.filter((v) => !hasValue(v))));
+    }
   };
 
   // ─── Generate Variants ────────────────────────────────────────────
@@ -770,7 +838,8 @@ export function VariantsForm({
                 key={option.id}
                 option={option}
                 onChange={(updated) => updateOption(index, updated)}
-                onRemove={() => removeOption(index)}
+                onRemove={() => void removeOption(index)}
+                onRemoveValue={(value) => void removeOptionValue(index, value)}
                 index={index}
               />
             ))}
