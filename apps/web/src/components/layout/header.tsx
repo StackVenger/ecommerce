@@ -22,6 +22,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CartIcon } from '@/components/cart/cart-icon';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { useAuth } from '@/hooks/use-auth';
+import { useAuthHref } from '@/lib/auth-redirect';
 import { cn } from '@/lib/utils';
 
 // ──────────────────────────────────────────────────────────
@@ -121,6 +122,8 @@ const ACCOUNT_LINKS = [
  * tab bar instead.
  */
 function AuthLinks() {
+  const loginHref = useAuthHref('/login');
+  const registerHref = useAuthHref('/register');
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -227,10 +230,10 @@ function AuthLinks() {
             </>
           ) : (
             <>
-              <Link href="/login" role="menuitem" className={item}>
+              <Link href={loginHref} role="menuitem" className={item}>
                 Sign In
               </Link>
-              <Link href="/register" role="menuitem" className={item}>
+              <Link href={registerHref} role="menuitem" className={item}>
                 Sign Up
               </Link>
             </>
@@ -329,6 +332,8 @@ function MobileTabBar({
   onToggleMore: () => void;
   onCloseMore: () => void;
 }) {
+  const loginHref = useAuthHref('/login');
+  const registerHref = useAuthHref('/register');
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const pathname = usePathname();
   const signedIn = !isLoading && isAuthenticated;
@@ -428,10 +433,10 @@ function MobileTabBar({
                     extra.length > 0 && 'border-t border-foreground/[0.05] pt-4',
                   )}
                 >
-                  <Link href="/login" className="btn btn-secondary" onClick={onCloseMore}>
+                  <Link href={loginHref} className="btn btn-secondary" onClick={onCloseMore}>
                     Sign In
                   </Link>
-                  <Link href="/register" className="btn btn-primary" onClick={onCloseMore}>
+                  <Link href={registerHref} className="btn btn-primary" onClick={onCloseMore}>
                     Sign Up
                   </Link>
                 </div>
