@@ -5,7 +5,11 @@ describe('base and variant SKUs', () => {
     expect(skuBaseFromName('Apple')).toBe('APPLE');
     expect(skuBaseFromName('  Vivo F23 (8/128GB) ')).toBe('VIVO-F23-8-128GB');
     expect(skuBaseFromName('Casio G-Shock GA-2100 Carbon Core Guard')).toBe(
-      'CASIO-G-SHOCK-GA-2100-CA',
+      'CASIO-G-SHOCK-GA-2100',
+    );
+    expect(skuBaseFromName('Curren Chronograph Stainless Steel')).toBe('CURREN-CHRONOGRAPH');
+    expect(skuBaseFromName('Supercalifragilisticexpialidocious Watch')).toBe(
+      'SUPERCALIFRAGILISTICEXPI',
     );
   });
 

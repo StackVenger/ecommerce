@@ -285,7 +285,7 @@ export default function AdminCustomerDetailPage() {
             <Row label="Phone" value={user.phone ?? '—'} />
             <Row
               label="Registered"
-              value={new Date(user.createdAt).toLocaleString('en-BD', {
+              value={new Date(user.createdAt).toLocaleString('en-IN', {
                 dateStyle: 'medium',
                 timeStyle: 'short',
               })}
@@ -294,7 +294,7 @@ export default function AdminCustomerDetailPage() {
               label="Last login"
               value={
                 user.lastLoginAt
-                  ? new Date(user.lastLoginAt).toLocaleString('en-BD', {
+                  ? new Date(user.lastLoginAt).toLocaleString('en-IN', {
                       dateStyle: 'medium',
                       timeStyle: 'short',
                     })
@@ -340,7 +340,7 @@ export default function AdminCustomerDetailPage() {
                         {new Date(o.createdAt).toLocaleDateString('en-BD')}
                       </td>
                       <td className="whitespace-nowrap text-right text-sm font-semibold tabular-nums text-gray-900">
-                        ৳{Number(o.totalAmount).toLocaleString('en-BD')}
+                        ৳{Number(o.totalAmount).toLocaleString('en-IN')}
                       </td>
                     </tr>
                   ))}
@@ -368,5 +368,5 @@ function formatSpend(orders?: AdminUser['orders']): string {
     return '৳0';
   }
   const total = orders.reduce((sum, o) => sum + Number(o.totalAmount), 0);
-  return `৳${total.toLocaleString('en-BD')}`;
+  return `৳${total.toLocaleString('en-IN')}`;
 }

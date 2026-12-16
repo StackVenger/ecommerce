@@ -76,7 +76,7 @@ interface CheckoutData {
 // ──────────────────────────────────────────────────────────
 
 function formatPrice(amount: number): string {
-  return `৳${amount.toLocaleString('en-BD', {
+  return `৳${amount.toLocaleString('en-IN', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   })}`;
@@ -1832,8 +1832,18 @@ export default function CheckoutPage() {
       <>
         <Breadcrumbs items={CHECKOUT_CRUMBS} />
         <div className="site-container flex items-center justify-center px-4 py-24">
-          <h1 className="sr-only">Checkout</h1>
-          <Loader2 className="h-8 w-8 animate-spin text-primary" strokeWidth={2.5} />
+          <div className="flex flex-col items-center gap-3 text-center">
+            <h1 className="font-heading text-2xl font-semibold text-gray-900">Checkout</h1>
+            <Loader2 className="h-8 w-8 animate-spin text-primary" strokeWidth={2.5} aria-hidden />
+            <p className="text-sm text-gray-500" role="status">
+              Loading your cart…
+            </p>
+            <noscript>
+              <p className="max-w-sm text-sm text-gray-700">
+                Checkout needs JavaScript. Please turn it on in your browser to place your order.
+              </p>
+            </noscript>
+          </div>
         </div>
       </>
     );

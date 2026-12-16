@@ -237,5 +237,5 @@ export async function fetchConversionFunnel(
  * @example formatBDT(15000) → "৳15,000"
  */
 export function formatBDT(amount: number): string {
-  return `৳${amount.toLocaleString('en-BD')}`;
+  return `৳${amount.toLocaleString('en-IN')}`;
 }

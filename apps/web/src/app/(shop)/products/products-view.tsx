@@ -30,6 +30,7 @@ import { Breadcrumbs, EmptyState, ShopSectionHeading } from '@/components/ui/ben
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { apiClient } from '@/lib/api/client';
+import { listingVariant } from '@/lib/listing-variant';
 
 // Normalized shape used by the UI
 interface Product {
@@ -59,9 +60,7 @@ interface Pagination {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function normalizeProduct(raw: any): Product {
-  const defaultVariant = Array.isArray(raw.variants)
-    ? (raw.variants.find((v: any) => v.isDefault === true) ?? raw.variants[0] ?? null)
-    : null;
+  const defaultVariant = listingVariant<any>(raw.variants);
 
   const defaultVariantImage: string | null = (() => {
     const img = defaultVariant?.images?.[0];
@@ -296,7 +295,7 @@ export default function ProductsView({ initial }: { initial: ProductsInitial }) 
     );
   };
 
-  const formatPrice = (price: number) => `৳${price.toLocaleString('en-BD')}`;
+  const formatPrice = (price: number) => `৳${price.toLocaleString('en-IN')}`;
 
   const showFeatured = page === 1 && !hasActiveFilters && featuredProducts.length > 0;
 

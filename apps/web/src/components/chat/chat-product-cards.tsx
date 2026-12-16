@@ -10,7 +10,7 @@ interface ChatProductCardsProps {
 }
 
 function formatPrice(price: number) {
-  return `৳${price.toLocaleString('en-BD', {
+  return `৳${price.toLocaleString('en-IN', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   })}`;

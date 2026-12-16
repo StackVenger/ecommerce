@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { ProductCard, ProductCardSkeleton, ProductGrid } from '@/components/products/product-card';
 import { Breadcrumbs, EmptyState } from '@/components/ui/bento';
 import { apiClient } from '@/lib/api/client';
+import { listingVariant } from '@/lib/listing-variant';
 
 interface Product {
   id: string;
@@ -22,9 +23,7 @@ interface Product {
 }
 
 function normalizeProduct(raw: any): Product {
-  const defaultVariant = Array.isArray(raw.variants)
-    ? (raw.variants.find((v: any) => v.isDefault === true) ?? raw.variants[0] ?? null)
-    : null;
+  const defaultVariant = listingVariant<any>(raw.variants);
 
   const defaultVariantImage: string | null = (() => {
     const img = defaultVariant?.images?.[0];
@@ -95,7 +94,7 @@ export default function DealsCategoryView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 
-  const formatPrice = (price: number) => `৳${price.toLocaleString('en-BD')}`;
+  const formatPrice = (price: number) => `৳${price.toLocaleString('en-IN')}`;
 
   const dealPercent = (product: Product) =>
     product.compareAtPrice

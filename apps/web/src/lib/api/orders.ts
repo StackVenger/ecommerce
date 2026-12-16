@@ -112,7 +112,7 @@ export async function getOrderStats(): Promise<OrderStats> {
  * Format BDT amount with ৳ symbol.
  */
 export function formatOrderAmount(amount: number): string {
-  return `৳${amount.toLocaleString('en-BD')}`;
+  return `৳${amount.toLocaleString('en-IN')}`;
 }
 
 /**

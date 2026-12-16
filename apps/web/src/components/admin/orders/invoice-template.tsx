@@ -70,7 +70,7 @@ interface InvoiceTemplateProps {
 
 function formatBDT(amount: number): string {
   // Non-breaking space: the ৳ sign never ends up on a line of its own.
-  return `৳\u00a0${amount.toLocaleString('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `৳\u00a0${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export default function InvoiceTemplate({ data, showActions = true }: InvoiceTemplateProps) {

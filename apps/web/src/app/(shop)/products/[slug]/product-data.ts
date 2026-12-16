@@ -3,6 +3,8 @@
  * (first render, metadata, structured data) and the interactive view.
  */
 
+import { listingVariant } from '@/lib/listing-variant';
+
 export interface ProductImage {
   id: string;
   url: string;
@@ -95,9 +97,12 @@ export function normaliseProduct(raw: any): Product {
   };
 }
 
-/** The options of the default variant, pre-selected when the page opens. */
+/**
+ * The options pre-selected when the page opens: the default variant's, or
+ * when it is sold out the first option in stock (the one the card shows).
+ */
 export function defaultOptions(product: Product): Record<string, string> {
-  const variant = product.variants.find((v) => v.isDefault === true) ?? product.variants[0];
+  const variant = listingVariant<ProductVariant>(product.variants);
   const options: Record<string, string> = {};
   for (const av of variant?.attributeValues ?? []) {
     options[av.attribute.name] = av.value;

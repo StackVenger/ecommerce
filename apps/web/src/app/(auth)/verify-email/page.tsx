@@ -257,13 +257,15 @@ function VerifyEmailContent() {
           Verify your email
         </h1>
         <p className="mt-1.5 text-sm text-gray-500">
-          We sent a verification code to{' '}
           {user?.email ? (
-            <span className="font-medium text-gray-900">{user.email}</span>
+            <>
+              We sent a verification code to{' '}
+              <span className="font-medium text-gray-900">{user.email}</span>. Enter the 6-digit
+              code below.
+            </>
           ) : (
-            'your email'
+            'Enter the 6-digit code from the verification email we sent you.'
           )}
-          . Enter the 6-digit code below.
         </p>
       </div>
 

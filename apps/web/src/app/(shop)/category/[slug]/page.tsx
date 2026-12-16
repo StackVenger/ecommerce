@@ -151,7 +151,7 @@ export default function CategoryPage() {
     setPage(1);
   };
 
-  const formatPrice = (price: number) => `৳${price.toLocaleString('en-BD')}`;
+  const formatPrice = (price: number) => `৳${price.toLocaleString('en-IN')}`;
 
   return (
     <div className="min-h-screen bg-background">

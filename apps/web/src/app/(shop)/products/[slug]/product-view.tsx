@@ -40,6 +40,7 @@ import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { notifyAlreadyInCart } from '@/lib/already-in-cart';
 import { apiClient } from '@/lib/api/client';
+import { listingVariant } from '@/lib/listing-variant';
 
 // ──────────────────────────────────────────────────────────
 // Helpers
@@ -240,7 +241,8 @@ export default function ProductView({
     if (!product || !variantsActive) {
       return null;
     }
-    return product.variants.find((v) => v.isDefault === true) ?? product.variants[0] ?? null;
+    // The default, or the first option in stock when it is sold out (as on the card).
+    return listingVariant<ProductVariant>(product.variants);
   }, [product, variantsActive]);
 
   /** Variant whose data drives the hero/price right now: the explicit

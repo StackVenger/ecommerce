@@ -207,7 +207,10 @@ export function Footer({
                 <p className="font-heading text-[15px] font-semibold text-gray-900">Helpline</p>
                 <p className="mt-1 text-[13px] text-gray-600">
                   Call:{' '}
-                  <a href={`tel:${phone}`} className="transition-colors hover:text-primary">
+                  <a
+                    href={`tel:${phone.replace(/[^\d+]/g, '')}`}
+                    className="transition-colors hover:text-primary"
+                  >
                     {phone}
                   </a>
                 </p>

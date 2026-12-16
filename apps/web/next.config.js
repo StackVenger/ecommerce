@@ -77,6 +77,10 @@ const nextConfig = {
       ['/return-policy', '/refund-policy'],
       ['/track-order', '/orders/track'],
       ['/track', '/orders/track'],
+      // Common guesses for the account pages and the FAQ.
+      ['/wishlist', '/account/wishlist'],
+      ['/orders', '/account/orders'],
+      ['/faqs', '/faq'],
       // One product listing: /shop was a second copy of /products. The query
       // (?brand=, ?category=, …) is kept, and /products understands it.
       ['/shop', '/products'],
