@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Sparkles, Zap } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Sparkles, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -372,7 +372,7 @@ export function HomePage({
           <>
             {/* ─── Hero: image-first banner carousel ──────────────────────── */}
             <section
-              className="relative aspect-[2/1] max-h-[560px] w-full overflow-hidden bg-gray-100 sm:aspect-[5/2] lg:aspect-[3/1]"
+              className="relative aspect-[2/1] max-h-[560px] w-full overflow-hidden bg-gray-100 sm:aspect-[5/2] lg:aspect-auto lg:h-[clamp(320px,calc(100vh-460px),520px)]"
               aria-roledescription="carousel"
               aria-label="Featured promotions"
             >
@@ -392,14 +392,15 @@ export function HomePage({
                     className="absolute inset-0 h-full w-full object-cover"
                     fetchPriority={i === 0 ? 'high' : 'auto'}
                   />
-                  {/* Compact caption: the picture is the banner */}
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent px-4 pb-8 pt-12 sm:px-8 sm:pb-10">
-                    <div className="site-container flex flex-wrap items-end justify-between gap-3">
-                      <h2 className="max-w-[75%] font-heading text-lg font-semibold leading-tight text-white drop-shadow sm:text-2xl lg:text-3xl">
+                  {/* Caption: large title with the button under it, bottom-left */}
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-4 pb-7 pt-10 sm:px-8 sm:pb-12 sm:pt-16 lg:pb-14">
+                    <div className="site-container flex flex-col items-start gap-3 sm:gap-5">
+                      <h2 className="max-w-[90%] font-heading text-xl font-bold leading-[1.1] text-white drop-shadow-md sm:max-w-2xl sm:text-4xl lg:max-w-3xl lg:text-5xl">
                         {slide.title}
                       </h2>
-                      <span className="inline-flex items-center bg-primary px-3 py-1.5 text-xs font-semibold text-white sm:px-4 sm:py-2 sm:text-sm">
+                      <span className="inline-flex items-center gap-2 bg-primary px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary/90 sm:px-6 sm:py-3 sm:text-base">
                         {slide.cta || 'Shop now'}
+                        <ArrowRight className="h-4 w-4" strokeWidth={2.25} aria-hidden />
                       </span>
                     </div>
                   </div>
