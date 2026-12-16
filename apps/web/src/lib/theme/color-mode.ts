@@ -9,9 +9,9 @@ import { COLOR_MODE_MEDIA_QUERY, COLOR_MODE_STORAGE_KEY } from './color-mode-scr
 //
 // The palette is CSS-variable driven (packages/ui/tailwind.palette.ts), so
 // the whole UI re-themes when `dark` is toggled on <html>. Every visit
-// starts on the device theme (OS `prefers-color-scheme`, followed live); a
-// tap on the toggle lasts for this visit only (sessionStorage), so the site
-// opens in the device theme again next time.
+// starts on the device theme (OS `prefers-color-scheme`, followed live)
+// until the visitor taps the toggle; that choice is saved (localStorage)
+// and used on every later visit and in every tab.
 // ──────────────────────────────────────────────────────────
 
 export type ColorMode = 'light' | 'dark' | 'system';
@@ -22,7 +22,7 @@ const CHANGE_EVENT = 'color-mode-change';
 
 function readStoredMode(): ColorMode {
   try {
-    const value = window.sessionStorage.getItem(COLOR_MODE_STORAGE_KEY);
+    const value = window.localStorage.getItem(COLOR_MODE_STORAGE_KEY);
     return value === 'light' || value === 'dark' ? value : 'system';
   } catch {
     return 'system';
@@ -54,9 +54,9 @@ function applyResolved(resolved: ResolvedColorMode, animate: boolean) {
 export function setColorMode(mode: ColorMode) {
   try {
     if (mode === 'system') {
-      window.sessionStorage.removeItem(COLOR_MODE_STORAGE_KEY);
+      window.localStorage.removeItem(COLOR_MODE_STORAGE_KEY);
     } else {
-      window.sessionStorage.setItem(COLOR_MODE_STORAGE_KEY, mode);
+      window.localStorage.setItem(COLOR_MODE_STORAGE_KEY, mode);
     }
   } catch {
     // Storage can be unavailable (private mode); the class still applies for this page.
