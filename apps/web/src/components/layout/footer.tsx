@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { whatsappUrl } from '@/lib/whatsapp';
+import { SocialLinks } from '@/components/layout/social-links';
 
 /** Fallback columns when no FOOTER NavigationMenu exists in the DB. */
 const DEFAULT_FOOTER_COLUMNS: FooterColumn[] = [
@@ -111,6 +111,7 @@ export interface FooterProps {
     twitter_url?: string;
     tiktok_url?: string;
     whatsapp_number?: string;
+    email?: string;
   };
   /** FOOTER NavigationMenu fetched server-side. null → fallback columns. */
   menu?: unknown;
@@ -149,7 +150,6 @@ export function Footer({
   tagline = 'Your trusted online shopping destination.',
   taglineBn,
   phone,
-  email,
   payments,
   social,
   menu,
@@ -159,29 +159,6 @@ export function Footer({
     const fromMenu = menuToColumns(menu);
     return fromMenu.length > 0 ? fromMenu : DEFAULT_FOOTER_COLUMNS;
   })();
-  const socials: Array<{ label: string; href: string }> = [];
-  if (social?.facebook_url) {
-    socials.push({ label: 'Facebook', href: social.facebook_url });
-  }
-  if (social?.instagram_url) {
-    socials.push({ label: 'Instagram', href: social.instagram_url });
-  }
-  if (social?.youtube_url) {
-    socials.push({ label: 'YouTube', href: social.youtube_url });
-  }
-  if (social?.twitter_url) {
-    socials.push({ label: 'Twitter', href: social.twitter_url });
-  }
-  if (social?.tiktok_url) {
-    socials.push({ label: 'TikTok', href: social.tiktok_url });
-  }
-  // WhatsApp chat on the store phone saved in Admin > Settings > General.
-  const whatsapp = whatsappUrl(social?.whatsapp_number);
-  if (whatsapp) {
-    socials.push({ label: 'WhatsApp', href: whatsapp });
-  }
-
-  const whatsappLink = whatsappUrl(social?.whatsapp_number);
 
   return (
     <footer className="px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-10 sm:px-6 lg:px-8 lg:pb-6">
@@ -218,7 +195,7 @@ export function Footer({
             </Link>
             {tagline && <p className="mt-5 text-sm font-bold text-white/60">{tagline}</p>}
             {taglineBn && <p className="mt-1.5 text-sm font-medium text-white/50">{taglineBn}</p>}
-            {(phone || email || whatsappLink) && (
+            {phone && (
               <div className="mt-6 flex flex-wrap gap-2 text-xs font-bold text-white/80">
                 {phone && (
                   <p>
@@ -230,46 +207,9 @@ export function Footer({
                     </a>
                   </p>
                 )}
-                {whatsappLink && social?.whatsapp_number && (
-                  <p>
-                    <a
-                      href={whatsappLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block rounded-xl bg-white/10 px-3 py-2 transition-colors hover:bg-white/20 hover:text-white"
-                    >
-                      WhatsApp: {social.whatsapp_number}
-                    </a>
-                  </p>
-                )}
-                {email && (
-                  <p>
-                    <a
-                      href={`mailto:${email}`}
-                      className="block rounded-xl bg-white/10 px-3 py-2 transition-colors hover:bg-white/20 hover:text-white"
-                    >
-                      {email}
-                    </a>
-                  </p>
-                )}
               </div>
             )}
-            {socials.length > 0 && (
-              <ul className="mt-4 flex flex-wrap gap-2">
-                {socials.map((s) => (
-                  <li key={s.label}>
-                    <a
-                      href={s.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex rounded-xl border border-white/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-white/60 transition-all hover:border-primary hover:bg-primary hover:text-white"
-                    >
-                      {s.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <SocialLinks social={social} variant="roundDark" className="mt-5" />
           </div>
 
           {/* Columns from FOOTER NavigationMenu (or defaults) */}

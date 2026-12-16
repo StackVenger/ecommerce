@@ -21,7 +21,6 @@ interface GeneralSettings {
   date_format: string;
   support_email: string;
   phone: string;
-  whatsapp_number: string;
   address: string;
 }
 
@@ -39,7 +38,6 @@ const DEFAULTS: GeneralSettings = {
   date_format: 'DD/MM/YYYY',
   support_email: '',
   phone: '',
-  whatsapp_number: '',
   address: '',
 };
 
@@ -196,20 +194,8 @@ export default function GeneralSettingsPage() {
             className="field-input block w-full"
             placeholder="+880 1XXX-XXXXXX"
           />
-          <p className="field-hint">Shown on the website as the number to call.</p>
-        </div>
-
-        <div>
-          <label className="field-label">WhatsApp number</label>
-          <input
-            type="tel"
-            value={form.whatsapp_number}
-            onChange={(e) => handleChange('whatsapp_number', e.target.value)}
-            className="field-input block w-full"
-            placeholder="+880 1XXX-XXXXXX"
-          />
           <p className="field-hint">
-            Used for the WhatsApp chat links on the website. Leave empty to use the helpline number.
+            Shown on the website as the number to call. Social media links are under Social media.
           </p>
         </div>
       </div>

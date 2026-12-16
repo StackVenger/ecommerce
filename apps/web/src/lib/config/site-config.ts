@@ -84,6 +84,7 @@ export interface PublicSettings {
     twitter_url: string;
     tiktok_url: string;
     whatsapp_number: string;
+    email: string;
   };
 }
 
@@ -241,6 +242,7 @@ const DEFAULT_SETTINGS: PublicSettings = {
     twitter_url: '',
     tiktok_url: '',
     whatsapp_number: '',
+    email: '',
   },
 };
 
@@ -333,13 +335,17 @@ export async function getSiteConfig(): Promise<SiteConfig> {
   return {
     settings: {
       ...settings,
-      // WhatsApp (header, footer, CMS {{whatsapp}}) uses the WhatsApp number
-      // saved in Settings > General, or the helpline number when that is
-      // empty. Neither saved = no WhatsApp link, never a placeholder.
+      // Footer icons come from Settings > Social media. WhatsApp (also the
+      // CMS {{whatsapp}}) falls back to the older General WhatsApp number,
+      // then the helpline; the email icon falls back to the support email.
       social: {
         ...settings.social,
         whatsapp_number:
-          settings.general.whatsapp_number?.trim() || settings.general.phone?.trim() || '',
+          settings.social.whatsapp_number?.trim() ||
+          settings.general.whatsapp_number?.trim() ||
+          settings.general.phone?.trim() ||
+          '',
+        email: settings.social.email?.trim() || settings.general.support_email?.trim() || '',
       },
     },
     theme,
