@@ -114,7 +114,7 @@ export function SearchBar() {
     }
   };
 
-  const formatPrice = (price: number) => `৳${price.toLocaleString('en-BD')}`;
+  const formatPrice = (price: number) => `৳${price.toLocaleString('en-IN')}`;
 
   return (
     <div className="relative w-full max-w-xl">

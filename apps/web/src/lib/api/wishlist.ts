@@ -75,7 +75,7 @@ export async function getWishlistCount(): Promise<number> {
  * Format price in BDT with ৳ symbol.
  */
 export function formatPrice(price: number): string {
-  return `৳${price.toLocaleString('en-BD')}`;
+  return `৳${price.toLocaleString('en-IN')}`;
 }
 
 /**

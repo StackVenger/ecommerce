@@ -18,7 +18,7 @@ export interface MoneyFormatOptions {
   symbol?: string;
   /** "before" → "৳1,200", "after" → "1,200 ৳". From settings.general.currency_position. */
   position?: 'before' | 'after';
-  /** BCP 47 locale for digit grouping. Defaults to 'en-BD'. */
+  /** BCP 47 locale for digit grouping. Defaults to 'en-IN' (lakh: 1,50,000). */
   locale?: string;
   /** Minimum fraction digits. Defaults to 0 to match the current UI. */
   minimumFractionDigits?: number;
@@ -31,7 +31,7 @@ export type MoneyFormatter = (amount: number) => string;
 export function createMoneyFormatter(options: MoneyFormatOptions = {}): MoneyFormatter {
   const symbol = options.symbol ?? '৳';
   const position = options.position ?? 'before';
-  const nf = new Intl.NumberFormat(options.locale ?? 'en-BD', {
+  const nf = new Intl.NumberFormat(options.locale ?? 'en-IN', {
     minimumFractionDigits: options.minimumFractionDigits ?? 0,
     maximumFractionDigits: options.maximumFractionDigits ?? 0,
   });

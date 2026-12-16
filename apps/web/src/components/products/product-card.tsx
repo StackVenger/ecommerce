@@ -60,7 +60,7 @@ const BADGE_TONES: Record<NonNullable<ProductCardBadge['tone']>, string> = {
   featured: 'bg-amber-500',
 };
 
-const defaultFormat = (value: number) => `৳${value.toLocaleString('en-BD')}`;
+const defaultFormat = (value: number) => `৳${value.toLocaleString('en-IN')}`;
 
 export function ProductCard({
   href,

@@ -1,16 +1,17 @@
 'use client';
 
-import type { ChatProductCard } from '@/lib/api/chat';
 
 import { ProductCard } from '@/components/products/product-card';
 import { useCart } from '@/hooks/use-cart';
+
+import type { ChatProductCard } from '@/lib/api/chat';
 
 interface ChatProductCardsProps {
   products: ChatProductCard[];
 }
 
 function formatPrice(price: number) {
-  return `৳${price.toLocaleString('en-BD', {
+  return `৳${price.toLocaleString('en-IN', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   })}`;

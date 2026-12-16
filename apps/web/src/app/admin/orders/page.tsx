@@ -76,7 +76,7 @@ const PAYMENT_BADGES: Record<PaymentStatus, { label: string }> = {
 };
 
 function formatBDT(amount: number): string {
-  return `৳ ${amount.toLocaleString('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `৳ ${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export default function AdminOrdersPage() {

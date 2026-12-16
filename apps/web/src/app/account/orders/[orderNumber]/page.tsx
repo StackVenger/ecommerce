@@ -152,7 +152,7 @@ function StatusTimeline({
 // ──────────────────────────────────────────────────────────
 
 function formatPrice(amount: number): string {
-  return `৳${Number(amount).toLocaleString('en-BD', {
+  return `৳${Number(amount).toLocaleString('en-IN', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   })}`;

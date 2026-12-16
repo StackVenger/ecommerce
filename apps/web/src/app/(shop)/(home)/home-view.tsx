@@ -26,6 +26,7 @@ import {
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { apiClient } from '@/lib/api/client';
+import { listingVariant } from '@/lib/listing-variant';
 
 // ────────────────────────────────────────────────────────────────────────────
 // Types
@@ -62,9 +63,7 @@ interface Category {
 // ────────────────────────────────────────────────────────────────────────────
 
 function normalizeProduct(raw: any): Product {
-  const defaultVariant = Array.isArray(raw.variants)
-    ? (raw.variants.find((v: any) => v.isDefault === true) ?? raw.variants[0] ?? null)
-    : null;
+  const defaultVariant = listingVariant<any>(raw.variants);
 
   const defaultVariantImage: string | null = (() => {
     const img = defaultVariant?.images?.[0];

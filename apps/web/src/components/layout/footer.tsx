@@ -200,7 +200,7 @@ export function Footer({
                 {phone && (
                   <p>
                     <a
-                      href={`tel:${phone}`}
+                      href={`tel:${phone.replace(/[^\d+]/g, '')}`}
                       className="block rounded-xl bg-white/10 px-3 py-2 transition-colors hover:bg-white/20 hover:text-white"
                     >
                       Helpline: {phone}

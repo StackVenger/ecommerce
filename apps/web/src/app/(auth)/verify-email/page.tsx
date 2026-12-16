@@ -255,13 +255,15 @@ function VerifyEmailContent() {
         <p className="eyebrow mb-3">One last step</p>
         <h1 className="text-3xl font-black tracking-tighter text-gray-900">Verify your email</h1>
         <p className="mt-2 text-sm font-bold text-gray-500">
-          We sent a verification code to{' '}
           {user?.email ? (
-            <span className="font-black text-gray-900">{user.email}</span>
+            <>
+              We sent a verification code to{' '}
+              <span className="font-black text-gray-900">{user.email}</span>. Enter the 6-digit code
+              below.
+            </>
           ) : (
-            'your email'
+            'Enter the 6-digit code from the verification email we sent you.'
           )}
-          . Enter the 6-digit code below.
         </p>
       </div>
 

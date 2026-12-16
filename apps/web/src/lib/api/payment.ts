@@ -68,9 +68,7 @@ export async function createStripeCheckoutSession(
  * Redirect the user to Stripe Checkout.
  * This opens Stripe's hosted payment page in the current window.
  */
-export async function redirectToStripeCheckout(
-  data: CheckoutSessionRequest,
-): Promise<void> {
+export async function redirectToStripeCheckout(data: CheckoutSessionRequest): Promise<void> {
   const session = await createStripeCheckoutSession(data);
 
   if (session.sessionUrl) {
@@ -97,9 +95,7 @@ export async function createCODPayment(
 /**
  * Get payment details for a specific order.
  */
-export async function getPaymentByOrder(
-  orderId: string,
-): Promise<PaymentRecord> {
+export async function getPaymentByOrder(orderId: string): Promise<PaymentRecord> {
   const response = await apiClient.get<{ success: boolean; data: PaymentRecord }>(
     `/payment/order/${orderId}`,
   );
@@ -110,5 +106,5 @@ export async function getPaymentByOrder(
  * Format BDT currency amount with ৳ symbol.
  */
 export function formatBDT(amount: number): string {
-  return `৳${amount.toLocaleString('en-BD')}`;
+  return `৳${amount.toLocaleString('en-IN')}`;
 }

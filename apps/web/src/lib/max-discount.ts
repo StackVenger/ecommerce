@@ -1,9 +1,11 @@
+import { listingVariant } from '@/lib/listing-variant';
 import { serverGetRaw } from '@/lib/server-api';
 
 interface ListedOffer {
   price?: number | string;
   compareAtPrice?: number | string | null;
   isDefault?: boolean;
+  quantity?: number | string | null;
 }
 
 interface ListedProduct extends ListedOffer {
@@ -11,14 +13,13 @@ interface ListedProduct extends ListedOffer {
 }
 
 /**
- * The price a shopper sees for a product: its default variant's when it has
- * variants (as the product cards and the deals page show it), otherwise its
+ * The price a shopper sees for a product: the variant its card shows when it
+ * has variants (as the product cards and the deals page show it), otherwise its
  * own. A product-level compare-at price on a product with variants is never
  * shown, so it must not count.
  */
 function shownOffer(p: ListedProduct): ListedOffer {
-  const variants = p.variants ?? [];
-  return variants.find((v) => v.isDefault) ?? variants[0] ?? p;
+  return listingVariant<ListedOffer>(p.variants) ?? p;
 }
 
 /** Discount in whole percent, rounded down so a claim never exceeds the real one. */

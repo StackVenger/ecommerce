@@ -445,7 +445,7 @@ export default function AdminUserDetailPage() {
                       {order.orderNumber}
                     </td>
                     <td className="whitespace-nowrap text-right text-sm font-black tabular-nums text-gray-900">
-                      ৳{Number(order.totalAmount ?? 0).toLocaleString('en-BD')}
+                      ৳{Number(order.totalAmount ?? 0).toLocaleString('en-IN')}
                     </td>
                     <td className="text-center">
                       <OrderStatusPill status={order.status} />

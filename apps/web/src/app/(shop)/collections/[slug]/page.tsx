@@ -1,161 +1,43 @@
-'use client';
+import { serverGetRaw } from '@/lib/server-api';
 
-import { ChevronRight, Layers } from 'lucide-react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import CollectionView from './collection-view';
 
-import { ProductCard, ProductCardSkeleton, ProductGrid } from '@/components/products/product-card';
-import { BentoGlow, EmptyState } from '@/components/ui/bento';
-import { apiClient } from '@/lib/api/client';
+import type { Metadata } from 'next';
 
-interface Product {
-  id: string;
-  name: string;
-  slug: string;
-  /** What the customer pays. */
-  price: number;
-  /** The crossed-out price when the product is discounted, else null. */
-  originalPrice: number | null;
-  /** Image URLs, first = cover. */
-  images: string[];
+
+
+/** Collections are cached and refreshed every 5 minutes (or when products change). */
+export const revalidate = 300;
+
+/** "new-arrivals" → "New Arrivals". */
+function collectionTitle(slug: string): string {
+  return slug
+    .split('-')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
 }
 
-/**
- * The products API sends images as objects ({ url, thumbnailUrl, … }) and a
- * discount as compareAtPrice; turn one item into what the card needs.
- */
-function toCardProduct(raw: Record<string, unknown>): Product {
-  const images = Array.isArray(raw.images)
-    ? (raw.images as unknown[])
-        .map((img) =>
-          typeof img === 'string'
-            ? img
-            : ((img as { url?: string; thumbnailUrl?: string })?.url ??
-              (img as { thumbnailUrl?: string })?.thumbnailUrl ??
-              ''),
-        )
-        .filter(Boolean)
-    : [];
-  const price = Number(raw.price ?? 0);
-  const compareAt =
-    raw.compareAtPrice === null || raw.compareAtPrice === undefined
-      ? null
-      : Number(raw.compareAtPrice);
+export function generateMetadata({ params }: { params: { slug: string } }): Metadata {
   return {
-    id: String(raw.id),
-    name: String(raw.name ?? ''),
-    slug: String(raw.slug ?? ''),
-    price,
-    originalPrice: compareAt !== null && compareAt > price ? compareAt : null,
-    images,
+    title: collectionTitle(params.slug),
+    alternates: { canonical: `/collections/${params.slug}` },
   };
 }
 
-export default function CollectionPage() {
-  const { slug } = useParams<{ slug: string }>();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const title = slug
-    .split('-')
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ');
-
-  useEffect(() => {
-    // Server has no Collection model — use the slug as a product tag,
-    // which the products list endpoint does support.
-    apiClient
-      .get(`/products?tag=${encodeURIComponent(slug)}&limit=30`)
-      .then(({ data }) => {
-        const raw: Record<string, unknown>[] = data.data?.products ?? data.data ?? [];
-        setProducts(Array.isArray(raw) ? raw.map(toCardProduct) : []);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [slug]);
-
-  const formatPrice = (price: number) => `৳${price.toLocaleString('en-BD')}`;
-
-  return (
-    <div className="site-container px-4 py-6 sm:py-8">
-      <nav className="mb-4 flex items-center gap-2 text-xs font-bold text-gray-400">
-        <Link href="/" className="transition-colors hover:text-gray-900">
-          Home
-        </Link>
-        <ChevronRight className="h-3.5 w-3.5" />
-        <span className="text-gray-900">{title}</span>
-      </nav>
-
-      <div className="bento-dark mb-6 rounded-[2rem] p-8 sm:mb-8 sm:p-10">
-        <BentoGlow variant="dark" />
-        <div className="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="mb-5 flex items-center gap-3 text-white/50">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 backdrop-blur-md">
-                <Layers className="h-5 w-5" strokeWidth={2.25} />
-              </div>
-              <span className="text-[10px] font-black uppercase tracking-widest">Collection</span>
-            </div>
-            <h1 className="text-3xl font-black leading-none tracking-tighter sm:text-4xl">
-              {title}
-            </h1>
-            <p className="mt-3 text-sm font-bold text-white/60">
-              Explore our curated {title.toLowerCase()} collection
-            </p>
-          </div>
-          {!loading && products.length > 0 && (
-            <div className="shrink-0 rounded-2xl bg-white/10 px-5 py-3 text-center backdrop-blur-md">
-              <p className="text-2xl font-black tabular-nums tracking-tighter">{products.length}</p>
-              <p className="text-[10px] font-black uppercase tracking-widest text-white/50">
-                Products
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {loading ? (
-        <ProductGrid>
-          {Array.from({ length: 8 }).map((_, i) => (
-            <ProductCardSkeleton key={i} />
-          ))}
-        </ProductGrid>
-      ) : products.length === 0 ? (
-        <EmptyState
-          icon={Layers}
-          title="This collection is coming soon."
-          action={
-            <Link href="/products" className="btn btn-primary">
-              Browse all products
-            </Link>
-          }
-        />
-      ) : (
-        <ProductGrid>
-          {products.map((product) => (
-            <ProductCard
-              key={product.id}
-              href={`/products/${product.slug}`}
-              name={product.name}
-              image={product.images[0]}
-              price={product.price}
-              originalPrice={product.originalPrice}
-              formatPrice={formatPrice}
-              badges={
-                product.originalPrice
-                  ? [
-                      {
-                        label: `${Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}% OFF`,
-                        tone: 'sale',
-                      },
-                    ]
-                  : []
-              }
-            />
-          ))}
-        </ProductGrid>
-      )}
-    </div>
+/**
+ * A collection: the products with the collection's tag. Loaded on the
+ * server so the products are in the first HTML (it used to be an empty
+ * shell until the browser loaded them).
+ */
+export default async function CollectionPage({ params }: { params: { slug: string } }) {
+  const body = await serverGetRaw<{ data?: unknown[] | { products?: unknown[] } }>(
+    `/products?tag=${encodeURIComponent(params.slug)}&limit=30`,
+    { tags: ['products'] },
   );
+  const d = body?.data;
+  const initialRaw = body
+    ? ((Array.isArray(d) ? d : (d?.products ?? [])) as Record<string, unknown>[])
+    : null;
+  return <CollectionView slug={params.slug} initialRaw={initialRaw} />;
 }

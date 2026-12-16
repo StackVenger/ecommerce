@@ -12,9 +12,23 @@ export function normalizeSku(value: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-/** A base SKU from a product name: "Apple Watch S10" → "APPLE-WATCH-S10". */
+/** Longest base SKU made from a name. */
+const SKU_BASE_MAX = 24;
+
+/**
+ * A base SKU from a product name: "Apple Watch S10" → "APPLE-WATCH-S10".
+ * A long name is cut at the last whole word that fits, not mid-word
+ * ("CURREN-CHRONOGRAPH", not "CURREN-CHRONOGRAPH-STAIN").
+ */
 export function skuBaseFromName(name: string): string {
-  return normalizeSku(name).slice(0, 24).replace(/-+$/, '');
+  const full = normalizeSku(name);
+  if (full.length <= SKU_BASE_MAX) {
+    return full;
+  }
+  const head = full.slice(0, SKU_BASE_MAX + 1);
+  const lastBreak = head.lastIndexOf('-');
+  const cut = lastBreak > 0 ? head.slice(0, lastBreak) : full.slice(0, SKU_BASE_MAX);
+  return cut.replace(/-+$/, '');
 }
 
 /** A variant's SKU: the base, then its option values ("APPLE-BLACK-XL"). */

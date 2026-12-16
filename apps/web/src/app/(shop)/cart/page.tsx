@@ -19,7 +19,7 @@ import type { CartItem } from '@/lib/api/cart';
  * Format price in BDT (Bangladeshi Taka).
  */
 function formatPrice(amount: number): string {
-  return `৳${amount.toLocaleString('en-BD', {
+  return `৳${amount.toLocaleString('en-IN', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   })}`;

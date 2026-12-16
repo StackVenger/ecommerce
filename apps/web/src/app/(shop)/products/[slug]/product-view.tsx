@@ -21,13 +21,6 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
-import {
-  type Product,
-  type ProductImage,
-  type ProductVariant,
-  defaultOptions,
-  normaliseProduct,
-} from './product-data';
 
 import { ImageLightbox } from '@/components/products/image-lightbox';
 import { ProductQuestions } from '@/components/products/product-questions';
@@ -40,6 +33,15 @@ import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { notifyAlreadyInCart } from '@/lib/already-in-cart';
 import { apiClient } from '@/lib/api/client';
+import { listingVariant } from '@/lib/listing-variant';
+
+import {
+  type Product,
+  type ProductImage,
+  type ProductVariant,
+  defaultOptions,
+  normaliseProduct,
+} from './product-data';
 
 // ──────────────────────────────────────────────────────────
 // Helpers
@@ -240,7 +242,8 @@ export default function ProductView({
     if (!product || !variantsActive) {
       return null;
     }
-    return product.variants.find((v) => v.isDefault === true) ?? product.variants[0] ?? null;
+    // The default, or the first option in stock when it is sold out (as on the card).
+    return listingVariant<ProductVariant>(product.variants);
   }, [product, variantsActive]);
 
   /** Variant whose data drives the hero/price right now: the explicit

@@ -103,7 +103,7 @@ interface TimelineEvent {
 }
 
 function formatBDT(amount: number): string {
-  return `৳ ${amount.toLocaleString('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `৳ ${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function AddressBlock({ address }: { address: OrderDetail['shippingAddress'] }) {
@@ -438,7 +438,7 @@ export default function AdminOrderDetailPage() {
                             <div className="text-sm font-black text-gray-900">{event.status}</div>
                             <p className="text-sm font-medium text-gray-500">{event.message}</p>
                             <p className="mt-1 text-[10px] font-black uppercase tracking-wider text-gray-400">
-                              {new Date(event.createdAt).toLocaleString('en-BD')} by{' '}
+                              {new Date(event.createdAt).toLocaleString('en-IN')} by{' '}
                               {event.createdBy}
                             </p>
                           </div>

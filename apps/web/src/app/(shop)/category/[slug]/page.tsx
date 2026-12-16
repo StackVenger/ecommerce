@@ -152,7 +152,7 @@ export default function CategoryPage() {
     setPage(1);
   };
 
-  const formatPrice = (price: number) => `৳${price.toLocaleString('en-BD')}`;
+  const formatPrice = (price: number) => `৳${price.toLocaleString('en-IN')}`;
 
   return (
     <div className="site-container px-4 py-6 sm:py-8">

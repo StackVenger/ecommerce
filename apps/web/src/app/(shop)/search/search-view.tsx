@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/bento';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { apiClient } from '@/lib/api/client';
+import { listingVariant } from '@/lib/listing-variant';
 
 interface Product {
   id: string;
@@ -33,9 +34,7 @@ interface Pagination {
 }
 
 function normalizeProduct(raw: any): Product {
-  const defaultVariant = Array.isArray(raw.variants)
-    ? (raw.variants.find((v: any) => v.isDefault === true) ?? raw.variants[0] ?? null)
-    : null;
+  const defaultVariant = listingVariant<any>(raw.variants);
 
   const defaultVariantImage: string | null = (() => {
     const img = defaultVariant?.images?.[0];
@@ -160,7 +159,7 @@ export default function SearchView({
     void fetchResults();
   }, [fetchResults]);
 
-  const formatPrice = (price: number) => `৳${price.toLocaleString('en-BD')}`;
+  const formatPrice = (price: number) => `৳${price.toLocaleString('en-IN')}`;
 
   const handleQuickAdd = (e: React.MouseEvent, product: Product) => {
     e.preventDefault();

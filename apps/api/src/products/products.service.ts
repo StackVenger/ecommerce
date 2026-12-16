@@ -481,10 +481,13 @@ export class ProductsService {
             where: { isActive: true },
             select: {
               id: true,
+              name: true,
               isDefault: true,
               quantity: true,
               lowStockThreshold: true,
               price: true,
+              // so cards show a variant's discount, as the product page does
+              compareAtPrice: true,
               images: {
                 orderBy: { sortOrder: 'asc' },
                 take: 1,
