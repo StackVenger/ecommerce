@@ -872,7 +872,7 @@ export default function ProductView({
                     void handleAddToCart();
                   }}
                   disabled={!inStock || addingToCart || isUpdating}
-                  className={`btn btn-lg w-full flex-1 basis-full sm:basis-auto ${
+                  className={`btn btn-lg max-lg:hidden w-full flex-1 basis-full sm:basis-auto ${
                     !inStock
                       ? 'cursor-not-allowed bg-gray-200 text-gray-500'
                       : isAlreadyInCart
@@ -901,7 +901,7 @@ export default function ProductView({
                   type="button"
                   onClick={() => void handleBuyNow()}
                   disabled={addingToCart || isUpdating}
-                  className="btn btn-lg btn-dark mb-4 w-full disabled:opacity-60"
+                  className="btn btn-lg btn-dark max-lg:hidden mb-4 w-full disabled:opacity-60"
                 >
                   <Zap className="h-5 w-5" strokeWidth={2.25} />
                   Buy Now
