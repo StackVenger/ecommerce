@@ -22,6 +22,7 @@ import { z } from 'zod';
 import { SocialLoginButtons } from '@/components/auth/social-login-buttons';
 import { useAuth } from '@/hooks/use-auth';
 import { ApiClientError } from '@/lib/api/client';
+import { useAuthHref } from '@/lib/auth-redirect';
 
 // ──────────────────────────────────────────────────────────
 // Validation schema
@@ -146,6 +147,7 @@ function PasswordRequirements({ password }: { password: string }) {
 
 function RegisterContent() {
   const router = useRouter();
+  const loginHref = useAuthHref('/login');
   const { register: registerUser, isSubmitting } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -432,7 +434,7 @@ function RegisterContent() {
         {/* Login link */}
         <p className="mt-6 border-t border-gray-200 pt-5 text-sm text-gray-500">
           Already have an account?{' '}
-          <Link href="/login" className="font-medium text-gray-900 hover:text-primary">
+          <Link href={loginHref} className="font-medium text-gray-900 hover:text-primary">
             Sign in
           </Link>
         </p>
