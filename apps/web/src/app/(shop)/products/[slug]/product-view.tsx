@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Heart,
+  Maximize2,
   Minus,
   PackageSearch,
   Plus,
@@ -28,6 +29,7 @@ import {
   normaliseProduct,
 } from './product-data';
 
+import { ImageLightbox } from '@/components/products/image-lightbox';
 import { ProductQuestions } from '@/components/products/product-questions';
 import { ReviewForm } from '@/components/reviews/review-form';
 import { ReviewList } from '@/components/reviews/review-list';
@@ -100,6 +102,7 @@ export default function ProductView({
   const [selectedImage, setSelectedImage] = useState(0);
   // Where a swipe on the main image started (touch screens).
   const swipeStartX = useRef<number | null>(null);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const tabsRef = useRef<HTMLDivElement>(null);
   /** Open the Reviews tab and scroll to it (rating link, #reviews in the URL). */
@@ -524,8 +527,9 @@ export default function ProductView({
               {primaryImage ? (
                 <img
                   src={primaryImage}
+                  onClick={() => setLightboxOpen(true)}
                   alt={galleryImages[selectedImage]?.alt || product.name}
-                  className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  className="h-full w-full cursor-zoom-in object-cover transition-transform duration-700 group-hover:scale-105"
                 />
               ) : (
                 <div className="flex h-full items-center justify-center text-gray-300">
@@ -537,6 +541,19 @@ export default function ProductView({
                 <span className="absolute left-4 top-4 rounded-lg bg-rose-500 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-white shadow-sm">
                   -{discount}%
                 </span>
+              )}
+
+              {/* Enlarge: full-screen viewer */}
+              {primaryImage && (
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(true)}
+                  aria-label="Enlarge image"
+                  title="Enlarge image"
+                  className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md transition hover:bg-white hover:text-primary"
+                >
+                  <Maximize2 className="h-[18px] w-[18px]" />
+                </button>
               )}
 
               {/* Slider: previous / next image */}
@@ -566,6 +583,18 @@ export default function ProductView({
                 </>
               )}
             </div>
+
+            {lightboxOpen && galleryImages.length > 0 && (
+              <ImageLightbox
+                images={galleryImages.map((img) => ({
+                  url: img.url,
+                  alt: img.alt || product.name,
+                }))}
+                index={Math.min(selectedImage, galleryImages.length - 1)}
+                onIndexChange={setSelectedImage}
+                onClose={() => setLightboxOpen(false)}
+              />
+            )}
 
             {/* Thumbnails */}
             {galleryImages.length > 1 && (
@@ -889,15 +918,10 @@ export default function ProductView({
                 )}
               </div>
 
-              {/* Tags */}
+              {/* Tags: not shown to shoppers, but kept in the page (and in the
+                  meta keywords / structured data) for search engines. */}
               {product.tags.length > 0 && (
-                <div className="mt-6 flex flex-wrap gap-2 border-t border-foreground/[0.04] pt-5">
-                  {product.tags.map((tag) => (
-                    <span key={tag} className="pill pill-neutral normal-case tracking-normal">
-                      #{tag}
-                    </span>
-                  ))}
-                </div>
+                <p className="sr-only">Tags: {product.tags.join(', ')}</p>
               )}
             </div>
 

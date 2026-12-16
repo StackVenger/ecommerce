@@ -1,13 +1,13 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 
-import { getSiteConfig } from '@/lib/config/site-config';
-import { serverGet, serverGetEntity } from '@/lib/server-api';
-import { absoluteUrl } from '@/lib/site-url';
-
 import { type Product, availableStock, normaliseProduct } from './product-data';
 import ProductView from './product-view';
 
 import type { Metadata } from 'next';
+
+import { getSiteConfig } from '@/lib/config/site-config';
+import { serverGet, serverGetEntity } from '@/lib/server-api';
+import { absoluteUrl } from '@/lib/site-url';
 
 interface ProductPageProps {
   params: { slug: string };
@@ -58,6 +58,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   return {
     title,
     description,
+    keywords: product.tags.length > 0 ? product.tags : undefined,
     alternates: { canonical: url },
     openGraph: {
       type: 'website',
@@ -107,6 +108,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     url,
     brand: product.brand ? { '@type': 'Brand', name: product.brand.name } : undefined,
     category: product.category?.name,
+    keywords: product.tags.length > 0 ? product.tags.join(', ') : undefined,
     offers: {
       '@type': prices.length > 1 ? 'AggregateOffer' : 'Offer',
       priceCurrency: 'BDT',
