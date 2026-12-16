@@ -25,6 +25,7 @@ interface Banner {
   image: string;
   mobileImage: string;
   imagePosition?: string | null;
+  mobileImagePosition?: string | null;
   ctaText?: string | null;
   ctaTextBn?: string | null;
   link: string;
@@ -58,10 +59,16 @@ function FocusPointPicker({
   image,
   value,
   onChange,
+  device,
+  extra,
 }: {
   image: string;
   value: string;
   onChange: (value: string) => void;
+  /** Which screen this focus point is for; sets the preview shape. */
+  device: 'desktop' | 'phone';
+  /** Extra control after the presets (e.g. "Same as desktop"). */
+  extra?: React.ReactNode;
 }) {
   const { x, y } = parseFocus(value);
   const [dragging, setDragging] = useState(false);
@@ -80,7 +87,7 @@ function FocusPointPicker({
       <div
         role="slider"
         tabIndex={0}
-        aria-label="Image focus point: drag the dot to the part that must stay in view"
+        aria-label={`${device === 'phone' ? 'Phone' : 'Desktop'} focus point: drag the dot to the part that must stay in view`}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={x}
@@ -154,32 +161,26 @@ function FocusPointPicker({
             {p.label}
           </button>
         ))}
+        {extra}
         <span className="text-xs tabular-nums text-gray-500">
           {x}% across, {y}% down
         </span>
       </div>
-      <div className="grid grid-cols-3 gap-3">
-        <div className="col-span-2">
-          <p className="mb-1 text-xs text-gray-500">Desktop preview</p>
-          <div className="aspect-[4/1] overflow-hidden rounded border border-gray-200 bg-gray-100">
-            <img
-              src={image}
-              alt=""
-              className="h-full w-full object-cover"
-              style={{ objectPosition: value }}
-            />
-          </div>
-        </div>
-        <div>
-          <p className="mb-1 text-xs text-gray-500">Phone preview</p>
-          <div className="aspect-[2/1] overflow-hidden rounded border border-gray-200 bg-gray-100">
-            <img
-              src={image}
-              alt=""
-              className="h-full w-full object-cover"
-              style={{ objectPosition: value }}
-            />
-          </div>
+      <div className={device === 'phone' ? 'max-w-xs' : ''}>
+        <p className="mb-1 text-xs text-gray-500">
+          {device === 'phone' ? 'Phone preview' : 'Desktop preview'}
+        </p>
+        <div
+          className={`overflow-hidden rounded border border-gray-200 bg-gray-100 ${
+            device === 'phone' ? 'aspect-[2/1]' : 'aspect-[4/1]'
+          }`}
+        >
+          <img
+            src={image}
+            alt=""
+            className="h-full w-full object-cover"
+            style={{ objectPosition: value }}
+          />
         </div>
       </div>
     </div>
@@ -194,6 +195,7 @@ interface BannerFormData {
   image: string;
   imageMobile: string;
   imagePosition: string;
+  mobileImagePosition: string;
   link: string;
   position: BannerPosition;
   isActive: boolean;
@@ -213,6 +215,7 @@ const defaultFormData: BannerFormData = {
   image: '',
   imageMobile: '',
   imagePosition: '50% 50%',
+  mobileImagePosition: '50% 50%',
   link: '',
   position: 'HERO',
   isActive: true,
@@ -297,6 +300,7 @@ export default function AdminBannersPage() {
       image: banner.image || '',
       imageMobile: banner.mobileImage || '',
       imagePosition: banner.imagePosition || '50% 50%',
+      mobileImagePosition: banner.mobileImagePosition || banner.imagePosition || '50% 50%',
       link: banner.link || '',
       position: banner.position,
       isActive: banner.isActive,
@@ -684,19 +688,52 @@ export default function AdminBannersPage() {
               </div>
 
               {formData.image && formData.position === 'HERO' && (
-                <div>
-                  <label className="field-label">Image focus point</label>
-                  <p className="field-hint mb-2">
-                    The homepage banner is wider than most photos, so part of the image is cut off.
-                    Drag the dot to the part that must always stay in view.
-                  </p>
-                  <FocusPointPicker
-                    image={formData.image}
-                    value={formData.imagePosition}
-                    onChange={(imagePosition) =>
-                      setFormData((prev) => ({ ...prev, imagePosition }))
-                    }
-                  />
+                <div className="space-y-6">
+                  <div>
+                    <label className="field-label">Desktop focus point</label>
+                    <p className="field-hint mb-2">
+                      The homepage banner is wider than most photos, so part of the image is cut
+                      off. Drag the dot to the part that must always stay in view on computers.
+                    </p>
+                    <FocusPointPicker
+                      device="desktop"
+                      image={formData.image}
+                      value={formData.imagePosition}
+                      onChange={(imagePosition) =>
+                        setFormData((prev) => ({ ...prev, imagePosition }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="field-label">Phone focus point</label>
+                    <p className="field-hint mb-2">
+                      Phones show the banner in a different shape. Drag the dot to the part that
+                      must stay in view on phones.
+                    </p>
+                    <FocusPointPicker
+                      device="phone"
+                      image={formData.image}
+                      value={formData.mobileImagePosition}
+                      onChange={(mobileImagePosition) =>
+                        setFormData((prev) => ({ ...prev, mobileImagePosition }))
+                      }
+                      extra={
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              mobileImagePosition: prev.imagePosition,
+                            }))
+                          }
+                          disabled={formData.mobileImagePosition === formData.imagePosition}
+                          className="btn btn-sm btn-secondary"
+                        >
+                          Same as desktop
+                        </button>
+                      }
+                    />
+                  </div>
                 </div>
               )}
 

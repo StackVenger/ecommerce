@@ -47,6 +47,13 @@ export class CreateBannerDto {
   })
   imagePosition?: string;
 
+  /** Focus point on phones, same format; empty = same as imagePosition. */
+  @IsOptional()
+  @Matches(/^(100|[1-9]?\d)% (100|[1-9]?\d)%$/, {
+    message: 'mobileImagePosition must look like "50% 50%"',
+  })
+  mobileImagePosition?: string;
+
   @IsIn(BANNER_POSITIONS)
   @IsOptional()
   position?: BannerPositionDto;
