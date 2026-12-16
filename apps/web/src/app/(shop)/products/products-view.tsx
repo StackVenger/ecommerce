@@ -19,6 +19,7 @@ import {
   type ProductFilters,
 } from './product-query';
 
+import { FeaturedStrip } from '@/components/products/featured-strip';
 import {
   ProductCard,
   ProductCardSkeleton,
@@ -665,13 +666,42 @@ export default function ProductsView({ initial }: { initial: ProductsInitial }) 
               <p className="-mt-4 mb-5 text-[13px] text-gray-500 md:hidden">{rangeText}</p>
             )}
 
-            {/* Featured products */}
+            {/* Featured products: full cards in grid view; in list view a short
+                strip of small cards, so the list itself starts on the first
+                screen instead of below a block of big cards. */}
             {showFeatured && (
-              <section className="mb-10 border-b border-gray-200 pb-10">
+              <section
+                className={
+                  viewMode === 'grid'
+                    ? 'mb-10 border-b border-gray-200 pb-10'
+                    : 'mb-6 border-b border-gray-200 pb-6'
+                }
+              >
                 <ShopSectionHeading as="h2" title="Featured Products" caption="Most viewed picks" />
-                <ProductGrid className="md:grid-cols-4 xl:grid-cols-4">
-                  {featuredProducts.slice(0, 4).map((product) => renderProductCard(product, true))}
-                </ProductGrid>
+                {viewMode === 'grid' ? (
+                  <ProductGrid className="md:grid-cols-4 xl:grid-cols-4">
+                    {featuredProducts
+                      .slice(0, 4)
+                      .map((product) => renderProductCard(product, true))}
+                  </ProductGrid>
+                ) : (
+                  <FeaturedStrip
+                    formatPrice={formatPrice}
+                    items={featuredProducts.slice(0, 4).map((product) => {
+                      const discounted =
+                        product.salePrice !== null && product.salePrice < product.price;
+                      return {
+                        id: product.id,
+                        slug: product.slug,
+                        name: product.name,
+                        brand: product.brandName,
+                        image: product.images?.[0],
+                        price: discounted ? product.salePrice! : product.price,
+                        originalPrice: discounted ? product.price : null,
+                      };
+                    })}
+                  />
+                )}
               </section>
             )}
 
