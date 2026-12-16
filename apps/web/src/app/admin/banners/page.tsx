@@ -64,26 +64,85 @@ function FocusPointPicker({
   onChange: (value: string) => void;
 }) {
   const { x, y } = parseFocus(value);
+  const [dragging, setDragging] = useState(false);
+
+  const clamp = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
+  const setPoint = (nx: number, ny: number) => onChange(`${clamp(nx)}% ${clamp(ny)}%`);
+  const setFromPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setPoint(((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100);
+  };
+
   return (
     <div className="space-y-3">
-      <button
-        type="button"
-        onClick={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          const px = Math.round(((e.clientX - r.left) / r.width) * 100);
-          const py = Math.round(((e.clientY - r.top) / r.height) * 100);
-          onChange(`${Math.min(100, Math.max(0, px))}% ${Math.min(100, Math.max(0, py))}%`);
+      {/* Drag the dot (or press anywhere on the photo and drag); arrow keys
+          nudge it by 1%, with Shift by 10%. */}
+      <div
+        role="slider"
+        tabIndex={0}
+        aria-label="Image focus point: drag the dot to the part that must stay in view"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={x}
+        aria-valuetext={`${x}% across, ${y}% down`}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setDragging(true);
+          setFromPointer(e);
         }}
-        className="relative block w-full cursor-crosshair overflow-hidden rounded-lg border border-gray-200 bg-gray-50"
-        aria-label="Click the part of the image that must stay in view"
+        onPointerMove={(e) => {
+          if (dragging) {
+            setFromPointer(e);
+          }
+        }}
+        onPointerUp={() => setDragging(false)}
+        onPointerCancel={() => setDragging(false)}
+        onKeyDown={(e) => {
+          const step = e.shiftKey ? 10 : 1;
+          const moves: Record<string, [number, number]> = {
+            ArrowLeft: [-step, 0],
+            ArrowRight: [step, 0],
+            ArrowUp: [0, -step],
+            ArrowDown: [0, step],
+          };
+          const move = moves[e.key];
+          if (move) {
+            e.preventDefault();
+            setPoint(x + move[0], y + move[1]);
+          }
+        }}
+        className={`relative block w-full touch-none select-none rounded-lg border border-gray-200 bg-gray-50 outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+          dragging ? 'cursor-grabbing' : 'cursor-grab'
+        }`}
       >
-        <img src={image} alt="" className="block h-auto w-full select-none" draggable={false} />
+        <img
+          src={image}
+          alt=""
+          className="pointer-events-none block h-auto w-full rounded-lg"
+          draggable={false}
+        />
+        {/* Guide lines through the focus point */}
         <span
-          className="pointer-events-none absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-primary/70 shadow-[0_0_0_2px_rgba(0,0,0,0.45)]"
-          style={{ left: `${x}%`, top: `${y}%` }}
+          className="pointer-events-none absolute inset-y-0 w-px bg-white/70 shadow-[0_0_0_1px_rgba(0,0,0,0.25)]"
+          style={{ left: `${x}%` }}
           aria-hidden
         />
-      </button>
+        <span
+          className="pointer-events-none absolute inset-x-0 h-px bg-white/70 shadow-[0_0_0_1px_rgba(0,0,0,0.25)]"
+          style={{ top: `${y}%` }}
+          aria-hidden
+        />
+        <span
+          className={`pointer-events-none absolute flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-primary/80 shadow-[0_0_0_2px_rgba(0,0,0,0.45)] transition-transform ${
+            dragging ? 'scale-125' : ''
+          }`}
+          style={{ left: `${x}%`, top: `${y}%` }}
+          aria-hidden
+        >
+          <span className="h-2 w-2 rounded-full bg-white" />
+        </span>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         {FOCUS_PRESETS.map((p) => (
           <button
@@ -629,7 +688,7 @@ export default function AdminBannersPage() {
                   <label className="field-label">Image focus point</label>
                   <p className="field-hint mb-2">
                     The homepage banner is wider than most photos, so part of the image is cut off.
-                    Click the part that must always stay in view.
+                    Drag the dot to the part that must always stay in view.
                   </p>
                   <FocusPointPicker
                     image={formData.image}
