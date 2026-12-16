@@ -6,7 +6,7 @@ import {
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, type ProductStatus } from '@prisma/client';
 
 import { assertCompareAtPrice } from './compare-at';
 import { customerListingOrder, customerListingWhere } from './customer-listing';
@@ -604,7 +604,8 @@ export class ProductsService {
     if (!alias?.product) {
       throw new NotFoundException('Product not found');
     }
-    if (alias.product.status === 'ARCHIVED') {
+    // Same rule as the product page: drafts and hidden products stay unknown.
+    if (!PUBLIC_PRODUCT_STATUSES.includes(alias.product.status)) {
       throw new NotFoundException('Product not found');
     }
     return { id: alias.product.id, slug: alias.product.slug };
@@ -613,11 +614,12 @@ export class ProductsService {
   /**
    * Every old product slug with the product's current one, so the
    * storefront can redirect old links (shared, bookmarked, indexed) before
-   * any page cache is involved. Archived products are left out.
+   * any page cache is involved. Only products the shop shows publicly, so
+   * drafts and hidden products don't give away their names.
    */
   async slugAliases(): Promise<Record<string, string>> {
     const rows = await this.prisma.productSlugAlias.findMany({
-      where: { product: { status: { not: 'ARCHIVED' } } },
+      where: { product: { status: { in: PUBLIC_PRODUCT_STATUSES as ProductStatus[] } } },
       select: { oldSlug: true, product: { select: { slug: true } } },
     });
     return Object.fromEntries(
