@@ -297,9 +297,12 @@ export interface HomeInitial {
   categories: unknown[] | null;
   heroBanners: unknown[] | null;
   sidebarBanners: unknown[] | null;
+  /** Biggest real discount in Electronics, in whole percent (0 = none). */
+  electronicsDiscount?: number;
 }
 
 export default function HomeView({ initial }: { initial: HomeInitial }) {
+  const electronicsDiscount = initial.electronicsDiscount ?? 0;
   // The product rows, categories and banners come with the page from the
   // server, so it arrives filled in (no skeletons, no default-slide flash).
   const fromServer =
@@ -569,7 +572,7 @@ export default function HomeView({ initial }: { initial: HomeInitial }) {
                   <Zap className="h-6 w-6" strokeWidth={2.25} />
                 </div>
                 <span className="rounded-xl bg-white/15 px-3 py-1 text-[10px] font-black uppercase tracking-widest backdrop-blur-md">
-                  Up to 50% off
+                  {electronicsDiscount > 0 ? `Up to ${electronicsDiscount}% off` : 'Hot deals'}
                 </span>
               </div>
               <div className="relative z-10">
@@ -580,7 +583,9 @@ export default function HomeView({ initial }: { initial: HomeInitial }) {
                   Flash Sale
                 </h3>
                 <p className="mb-5 text-sm font-bold text-white/80">
-                  Up to 50% off on electronics — limited time!
+                  {electronicsDiscount > 0
+                    ? `Up to ${electronicsDiscount}% off on electronics — limited time!`
+                    : 'Our best prices on electronics — limited time!'}
                 </p>
                 <span className="inline-flex items-center gap-1.5 rounded-xl bg-card px-5 py-2 text-xs font-black text-primary transition-transform group-hover:scale-105">
                   View Deals <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.5} />

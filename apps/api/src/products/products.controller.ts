@@ -166,6 +166,13 @@ export class ProductsController {
     return this.productsService.findById(id);
   }
 
+  /** Every old product slug → current slug (the storefront redirects old links). */
+  @Get('slug-aliases')
+  @Public()
+  async slugAliases() {
+    return this.productsService.slugAliases();
+  }
+
   /**
    * Resolve a historical slug to the product's current canonical slug.
    * The storefront calls this when /products/[slug] 404s so it can issue
