@@ -24,6 +24,9 @@ interface Banner {
   subtitleBn: string;
   image: string;
   mobileImage: string;
+  imagePosition?: string | null;
+  ctaText?: string | null;
+  ctaTextBn?: string | null;
   link: string;
   position: BannerPosition;
   sortOrder: number;
@@ -33,6 +36,97 @@ interface Banner {
   createdAt: string;
 }
 
+const FOCUS_PRESETS: { label: string; value: string }[] = [
+  { label: 'Top', value: '50% 0%' },
+  { label: 'Center', value: '50% 50%' },
+  { label: 'Bottom', value: '50% 100%' },
+  { label: 'Left', value: '0% 50%' },
+  { label: 'Right', value: '100% 50%' },
+];
+
+function parseFocus(value: string): { x: number; y: number } {
+  const m = /^(\d{1,3})% (\d{1,3})%$/.exec(value);
+  return m ? { x: Number(m[1]), y: Number(m[2]) } : { x: 50, y: 50 };
+}
+
+/**
+ * Pick the part of the banner image that must stay in view when the
+ * banner crops it: click the photo, or use a preset. Shows how the
+ * banner will look on a wide desktop screen and on a phone.
+ */
+function FocusPointPicker({
+  image,
+  value,
+  onChange,
+}: {
+  image: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { x, y } = parseFocus(value);
+  return (
+    <div className="space-y-3">
+      <button
+        type="button"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          const px = Math.round(((e.clientX - r.left) / r.width) * 100);
+          const py = Math.round(((e.clientY - r.top) / r.height) * 100);
+          onChange(`${Math.min(100, Math.max(0, px))}% ${Math.min(100, Math.max(0, py))}%`);
+        }}
+        className="relative block w-full cursor-crosshair overflow-hidden rounded-lg border border-gray-200 bg-gray-50"
+        aria-label="Click the part of the image that must stay in view"
+      >
+        <img src={image} alt="" className="block h-auto w-full select-none" draggable={false} />
+        <span
+          className="pointer-events-none absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-primary/70 shadow-[0_0_0_2px_rgba(0,0,0,0.45)]"
+          style={{ left: `${x}%`, top: `${y}%` }}
+          aria-hidden
+        />
+      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        {FOCUS_PRESETS.map((p) => (
+          <button
+            key={p.value}
+            type="button"
+            onClick={() => onChange(p.value)}
+            className={`btn btn-sm ${value === p.value ? 'btn-primary' : 'btn-secondary'}`}
+          >
+            {p.label}
+          </button>
+        ))}
+        <span className="text-xs tabular-nums text-gray-500">
+          {x}% across, {y}% down
+        </span>
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        <div className="col-span-2">
+          <p className="mb-1 text-xs text-gray-500">Desktop preview</p>
+          <div className="aspect-[4/1] overflow-hidden rounded border border-gray-200 bg-gray-100">
+            <img
+              src={image}
+              alt=""
+              className="h-full w-full object-cover"
+              style={{ objectPosition: value }}
+            />
+          </div>
+        </div>
+        <div>
+          <p className="mb-1 text-xs text-gray-500">Phone preview</p>
+          <div className="aspect-[2/1] overflow-hidden rounded border border-gray-200 bg-gray-100">
+            <img
+              src={image}
+              alt=""
+              className="h-full w-full object-cover"
+              style={{ objectPosition: value }}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 interface BannerFormData {
   title: string;
   titleBn: string;
@@ -40,6 +134,7 @@ interface BannerFormData {
   subtitleBn: string;
   image: string;
   imageMobile: string;
+  imagePosition: string;
   link: string;
   position: BannerPosition;
   isActive: boolean;
@@ -58,6 +153,7 @@ const defaultFormData: BannerFormData = {
   subtitleBn: '',
   image: '',
   imageMobile: '',
+  imagePosition: '50% 50%',
   link: '',
   position: 'HERO',
   isActive: true,
@@ -141,13 +237,14 @@ export default function AdminBannersPage() {
       subtitleBn: banner.subtitleBn || '',
       image: banner.image || '',
       imageMobile: banner.mobileImage || '',
+      imagePosition: banner.imagePosition || '50% 50%',
       link: banner.link || '',
       position: banner.position,
       isActive: banner.isActive,
       startDate: banner.startsAt ? (banner.startsAt.split('T')[0] ?? '') : '',
       endDate: banner.endsAt ? (banner.endsAt.split('T')[0] ?? '') : '',
-      buttonText: 'Shop Now',
-      buttonTextBn: 'এখনই কিনুন',
+      buttonText: banner.ctaText ?? 'Shop Now',
+      buttonTextBn: banner.ctaTextBn ?? 'এখনই কিনুন',
       backgroundColor: '#ffffff',
       textColor: '#000000',
     });
@@ -164,10 +261,16 @@ export default function AdminBannersPage() {
     setSaving(true);
 
     try {
+      // Leave blank dates out: the API only accepts real dates.
+      const payload = {
+        ...formData,
+        startDate: formData.startDate || undefined,
+        endDate: formData.endDate || undefined,
+      };
       if (editingId) {
-        await apiClient.patch(`/admin/banners/${editingId}`, formData);
+        await apiClient.patch(`/admin/banners/${editingId}`, payload);
       } else {
-        await apiClient.post('/admin/banners', formData);
+        await apiClient.post('/admin/banners', payload);
       }
 
       toast.success(editingId ? 'Banner updated' : 'Banner created');
@@ -520,6 +623,23 @@ export default function AdminBannersPage() {
                 </div>
                 {!formData.image && <p className="field-error">A desktop image is required.</p>}
               </div>
+
+              {formData.image && formData.position === 'HERO' && (
+                <div>
+                  <label className="field-label">Image focus point</label>
+                  <p className="field-hint mb-2">
+                    The homepage banner is wider than most photos, so part of the image is cut off.
+                    Click the part that must always stay in view.
+                  </p>
+                  <FocusPointPicker
+                    image={formData.image}
+                    value={formData.imagePosition}
+                    onChange={(imagePosition) =>
+                      setFormData((prev) => ({ ...prev, imagePosition }))
+                    }
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="field-label">Mobile Image (optional)</label>

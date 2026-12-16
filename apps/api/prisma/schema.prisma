@@ -751,23 +751,25 @@ enum BannerPosition {
 }
 
 model Banner {
-  id          String         @id @default(cuid())
-  title       String
-  titleBn     String?
-  subtitle    String?
-  subtitleBn  String?
-  ctaText     String?
-  ctaTextBn   String?
-  image       String
-  mobileImage String?
-  link        String?
-  position    BannerPosition @default(HERO)
-  isActive    Boolean        @default(true)
-  sortOrder   Int            @default(0)
-  startsAt    DateTime?
-  endsAt      DateTime?
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  id            String         @id @default(cuid())
+  title         String
+  titleBn       String?
+  subtitle      String?
+  subtitleBn    String?
+  ctaText       String?
+  ctaTextBn     String?
+  image         String
+  mobileImage   String?
+  /// CSS object-position for the cropped image, e.g. "50% 30%".
+  imagePosition String?
+  link          String?
+  position      BannerPosition @default(HERO)
+  isActive      Boolean        @default(true)
+  sortOrder     Int            @default(0)
+  startsAt      DateTime?
+  endsAt        DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   @@map("banners")
 }

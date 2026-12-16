@@ -130,6 +130,8 @@ interface HeroSlide {
   cta?: string;
   href: string;
   image: string;
+  /** CSS object-position chosen in admin ("x% y%"). */
+  imagePosition?: string;
   overlay: string;
 }
 
@@ -213,6 +215,7 @@ function bannersToHeroSlides(raw: unknown): HeroSlide[] {
     image: string;
     link?: string | null;
     ctaText?: string | null;
+    imagePosition?: string | null;
   }>;
   return rows
     .filter((r) => r?.image && r.title)
@@ -223,6 +226,10 @@ function bannersToHeroSlides(raw: unknown): HeroSlide[] {
       cta: r.ctaText ?? 'Shop Now',
       href: r.link ?? '/products',
       image: r.image,
+      imagePosition:
+        r.imagePosition && /^\d{1,3}% \d{1,3}%$/.test(r.imagePosition)
+          ? r.imagePosition
+          : undefined,
       overlay: 'from-black/70 via-black/45 to-black/20',
     }));
 }
@@ -430,6 +437,7 @@ export default function HomeView({ initial }: { initial: HomeInitial }) {
                 <img
                   src={slide.image}
                   alt={slide.title}
+                  style={{ objectPosition: slide.imagePosition }}
                   className={`absolute inset-0 h-full w-full object-cover transition-transform duration-[6000ms] ease-out ${
                     i === heroIndex ? 'scale-110' : 'scale-100'
                   }`}

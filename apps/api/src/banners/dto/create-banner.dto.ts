@@ -1,4 +1,12 @@
-import { IsString, IsOptional, IsBoolean, IsDateString, IsNotEmpty, IsIn } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsBoolean,
+  IsDateString,
+  IsNotEmpty,
+  IsIn,
+  Matches,
+} from 'class-validator';
 
 export const BANNER_POSITIONS = ['HERO', 'SIDEBAR', 'FOOTER', 'POPUP'] as const;
 export type BannerPositionDto = (typeof BANNER_POSITIONS)[number];
@@ -31,6 +39,13 @@ export class CreateBannerDto {
   @IsString()
   @IsOptional()
   link?: string;
+
+  /** Focus point of the image when it is cropped: "x% y%", each 0-100. */
+  @IsOptional()
+  @Matches(/^(100|[1-9]?\d)% (100|[1-9]?\d)%$/, {
+    message: 'imagePosition must look like "50% 50%"',
+  })
+  imagePosition?: string;
 
   @IsIn(BANNER_POSITIONS)
   @IsOptional()
