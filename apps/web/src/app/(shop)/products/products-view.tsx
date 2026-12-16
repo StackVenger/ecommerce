@@ -17,6 +17,15 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
+  apiQuery,
+  brandsFrom,
+  listFromResponse,
+  urlQuery,
+  type ProductFilters,
+} from './product-query';
+
+import { FeaturedStrip } from '@/components/products/featured-strip';
+import {
   ProductCard,
   ProductCardSkeleton,
   type ProductCardBadge,
@@ -25,14 +34,6 @@ import { BentoGlow, EmptyState, PageHeader } from '@/components/ui/bento';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { apiClient } from '@/lib/api/client';
-
-import {
-  apiQuery,
-  brandsFrom,
-  listFromResponse,
-  urlQuery,
-  type ProductFilters,
-} from './product-query';
 
 // Normalized shape used by the UI
 interface Product {
@@ -686,7 +687,13 @@ export default function ProductsView({ initial }: { initial: ProductsInitial }) 
           <div className="min-w-0 flex-1">
             {/* Featured products */}
             {showFeatured && (
-              <div className="bento-primary mb-6 p-5 sm:mb-8 sm:p-8">
+              <div
+                className={
+                  viewMode === 'grid'
+                    ? 'bento-primary mb-6 p-5 sm:mb-8 sm:p-8'
+                    : 'bento-primary mb-6 p-4 sm:p-5'
+                }
+              >
                 <BentoGlow />
                 <div className="relative z-10">
                   <div className="mb-5 flex items-center gap-3">
@@ -700,11 +707,34 @@ export default function ProductsView({ initial }: { initial: ProductsInitial }) 
                       </p>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 text-gray-900 sm:gap-4 md:grid-cols-4">
-                    {featuredProducts
-                      .slice(0, 4)
-                      .map((product) => renderProductCard(product, true))}
-                  </div>
+                  {/* Full cards in grid view; in list view a strip of small
+                      cards, so the list itself starts on the first screen. */}
+                  {viewMode === 'grid' ? (
+                    <div className="grid grid-cols-2 gap-3 text-gray-900 sm:gap-4 md:grid-cols-4">
+                      {featuredProducts
+                        .slice(0, 4)
+                        .map((product) => renderProductCard(product, true))}
+                    </div>
+                  ) : (
+                    <div className="text-gray-900">
+                      <FeaturedStrip
+                        formatPrice={formatPrice}
+                        items={featuredProducts.slice(0, 4).map((product) => {
+                          const discounted =
+                            product.salePrice !== null && product.salePrice < product.price;
+                          return {
+                            id: product.id,
+                            slug: product.slug,
+                            name: product.name,
+                            brand: product.brandName,
+                            image: product.images?.[0],
+                            price: discounted ? product.salePrice! : product.price,
+                            originalPrice: discounted ? product.price : null,
+                          };
+                        })}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             )}
