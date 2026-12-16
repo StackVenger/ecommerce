@@ -864,6 +864,9 @@ model AuditLog {
   action    String
   entity    String
   entityId  String?
+  /// HTTP method and URL (with query string) of the API call that made the change.
+  method    String?
+  path      String?
   oldValues Json?
   newValues Json?
   ipAddress String?

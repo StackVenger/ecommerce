@@ -1,6 +1,7 @@
 'use client';
 
 import { ScrollText, Search } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -14,6 +15,9 @@ interface AuditLog {
   action: string;
   entity: string;
   entityId: string | null;
+  method: string | null;
+  path: string | null;
+  userAgent: string | null;
   oldValues: string | null;
   newValues: string | null;
   ipAddress: string | null;
@@ -48,7 +52,7 @@ export default function AdminAuditLogPage() {
   const [entity, setEntity] = useState('');
   const [action, setAction] = useState('');
   const [loading, setLoading] = useState(true);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const router = useRouter();
 
   const fetchLogs = async () => {
     setLoading(true);
@@ -87,17 +91,6 @@ export default function AdminAuditLogPage() {
     };
     const key = Object.keys(colors).find((k) => act.toLowerCase().includes(k));
     return <span className={`pill ${colors[key ?? ''] ?? 'pill-neutral'}`}>{act}</span>;
-  };
-
-  const formatJson = (json: string | null) => {
-    if (!json) {
-      return null;
-    }
-    try {
-      return JSON.stringify(JSON.parse(json), null, 2);
-    } catch (err) {
-      return json;
-    }
   };
 
   return (
@@ -155,19 +148,20 @@ export default function AdminAuditLogPage() {
                 <th>Action</th>
                 <th>Entity</th>
                 <th>Entity ID</th>
+                <th>API call</th>
                 <th className="pr-4">IP</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6}>
+                  <td colSpan={7}>
                     <LoadingState label="Loading audit logs" />
                   </td>
                 </tr>
               ) : logs.length === 0 ? (
                 <tr>
-                  <td colSpan={6}>
+                  <td colSpan={7}>
                     <EmptyState bare icon={ScrollText} title="No audit logs found" />
                   </td>
                 </tr>
@@ -175,8 +169,8 @@ export default function AdminAuditLogPage() {
                 logs.map((log) => (
                   <React.Fragment key={log.id}>
                     <tr
-                      onClick={() => setExpandedId(expandedId === log.id ? null : log.id)}
-                      className={`cursor-pointer ${expandedId === log.id ? 'bg-gray-50' : ''}`}
+                      onClick={() => router.push(`/admin/audit-logs/${log.id}`)}
+                      className="cursor-pointer"
                     >
                       <td className="whitespace-nowrap pl-4 text-xs font-bold text-gray-500">
                         {new Date(log.createdAt).toLocaleString()}
@@ -193,34 +187,25 @@ export default function AdminAuditLogPage() {
                       <td className="whitespace-nowrap font-mono text-xs text-gray-400">
                         {log.entityId ? log.entityId.slice(0, 8) + '...' : '—'}
                       </td>
+                      <td className="max-w-[22rem] text-xs">
+                        {log.method ? (
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <MethodBadge method={log.method} />
+                            <span
+                              className="truncate font-mono text-gray-600"
+                              title={log.path ?? ''}
+                            >
+                              {shortPath(log.path)}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-gray-400">—</span>
+                        )}
+                      </td>
                       <td className="whitespace-nowrap pr-4 text-xs font-bold text-gray-400">
                         {log.ipAddress ?? '—'}
                       </td>
                     </tr>
-                    {expandedId === log.id && (log.oldValues || log.newValues) && (
-                      <tr key={`${log.id}-detail`} className="hover:bg-transparent">
-                        <td colSpan={6} className="px-4 pb-4">
-                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                            {log.oldValues && (
-                              <div>
-                                <h4 className="eyebrow mb-2">Previous Values</h4>
-                                <pre className="max-h-40 overflow-auto rounded-[1.25rem] bg-gray-50 p-4 text-xs text-gray-700">
-                                  {formatJson(log.oldValues)}
-                                </pre>
-                              </div>
-                            )}
-                            {log.newValues && (
-                              <div>
-                                <h4 className="eyebrow mb-2">New Values</h4>
-                                <pre className="max-h-40 overflow-auto rounded-[1.25rem] bg-ink p-4 text-xs text-white/80">
-                                  {formatJson(log.newValues)}
-                                </pre>
-                              </div>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    )}
                   </React.Fragment>
                 ))
               )}
@@ -240,5 +225,29 @@ export default function AdminAuditLogPage() {
         )}
       </div>
     </div>
+  );
+}
+
+/** "/api/v1/admin/products/abc?x=1" -> "/admin/products/abc?x=1" for the table. */
+function shortPath(path: string | null): string {
+  return (path ?? '').replace(/^\/api\/v\d+/, '') || '—';
+}
+
+const METHOD_STYLES: Record<string, string> = {
+  POST: 'bg-emerald-50 text-emerald-700',
+  PUT: 'bg-amber-50 text-amber-700',
+  PATCH: 'bg-amber-50 text-amber-700',
+  DELETE: 'bg-red-50 text-red-700',
+};
+
+function MethodBadge({ method }: { method: string }) {
+  return (
+    <span
+      className={`shrink-0 px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+        METHOD_STYLES[method] ?? 'bg-gray-100 text-gray-600'
+      }`}
+    >
+      {method}
+    </span>
   );
 }
