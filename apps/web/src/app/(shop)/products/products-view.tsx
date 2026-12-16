@@ -168,6 +168,7 @@ export default function ProductsView({ initial }: { initial: ProductsInitial }) 
   const [minPrice, setMinPrice] = useState(initial.filters.minPrice);
   const [maxPrice, setMaxPrice] = useState(initial.filters.maxPrice);
   const [selectedBrand, setSelectedBrand] = useState(initial.filters.brand);
+  const [featuredOnly, setFeaturedOnly] = useState(initial.filters.featured);
   const [brands, setBrands] = useState<{ name: string; slug: string }[]>(initial.brands);
   // The server already rendered the first page: don't load it again.
   const skipFirstFetch = useRef(initial.rawProducts !== null);
@@ -204,10 +205,15 @@ export default function ProductsView({ initial }: { initial: ProductsInitial }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const hasActiveFilters = selectedCategory || minPrice || maxPrice || selectedBrand;
-  const activeFilterCount = [selectedCategory, minPrice, maxPrice, selectedBrand].filter(
-    Boolean,
-  ).length;
+  const hasActiveFilters =
+    selectedCategory || minPrice || maxPrice || selectedBrand || featuredOnly;
+  const activeFilterCount = [
+    selectedCategory,
+    minPrice,
+    maxPrice,
+    selectedBrand,
+    featuredOnly,
+  ].filter(Boolean).length;
 
   const fetchProducts = useCallback(async () => {
     setLoading(true);
@@ -217,6 +223,7 @@ export default function ProductsView({ initial }: { initial: ProductsInitial }) 
         sortBy,
         category: selectedCategory,
         brand: selectedBrand,
+        featured: featuredOnly,
         minPrice,
         maxPrice,
       });
@@ -236,7 +243,7 @@ export default function ProductsView({ initial }: { initial: ProductsInitial }) 
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, sortBy, selectedCategory, minPrice, maxPrice, selectedBrand]);
+  }, [page, sortBy, selectedCategory, minPrice, maxPrice, selectedBrand, featuredOnly]);
 
   useEffect(() => {
     if (skipFirstFetch.current) {
@@ -254,6 +261,7 @@ export default function ProductsView({ initial }: { initial: ProductsInitial }) 
       sortBy,
       category: selectedCategory,
       brand: selectedBrand,
+      featured: featuredOnly,
       minPrice,
       maxPrice,
     });
@@ -261,13 +269,14 @@ export default function ProductsView({ initial }: { initial: ProductsInitial }) 
     if (`${window.location.pathname}${window.location.search}` !== next) {
       window.history.replaceState(window.history.state, '', next);
     }
-  }, [page, sortBy, selectedCategory, minPrice, maxPrice, selectedBrand]);
+  }, [page, sortBy, selectedCategory, minPrice, maxPrice, selectedBrand, featuredOnly]);
 
   const clearFilters = () => {
     setSelectedCategory('');
     setMinPrice('');
     setMaxPrice('');
     setSelectedBrand('');
+    setFeaturedOnly(false);
     setPage(1);
   };
 
@@ -446,6 +455,35 @@ export default function ProductsView({ initial }: { initial: ProductsInitial }) 
             className="field-input h-10 px-3"
           />
         </div>
+      </div>
+
+      {/* Featured only (the home page's "View all" for featured products) */}
+      <div className="mt-5 border-t border-gray-200 pt-5">
+        <h3 className={widgetTitleClass}>Show</h3>
+        <ul>
+          <li>
+            <button
+              onClick={() => {
+                setFeaturedOnly(false);
+                setPage(1);
+              }}
+              className={filterOptionClass(!featuredOnly)}
+            >
+              All Products
+            </button>
+          </li>
+          <li>
+            <button
+              onClick={() => {
+                setFeaturedOnly(true);
+                setPage(1);
+              }}
+              className={filterOptionClass(featuredOnly)}
+            >
+              Featured Only
+            </button>
+          </li>
+        </ul>
       </div>
 
       {/* Brand filter */}

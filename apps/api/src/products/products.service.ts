@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import { assertCompareAtPrice } from './compare-at';
 import { customerListingOrder, customerListingWhere } from './customer-listing';
 import { skuBaseFromName, variantSku } from './product-sku';
 import { productSlug } from './product-slug';
@@ -251,15 +252,7 @@ export class ProductsService {
     // discount display ("৳1000 ৳500" with a strikethrough). It must be
     // strictly greater than price or the storefront would render a
     // negative discount badge.
-    if (
-      dto.compareAtPrice !== undefined &&
-      dto.compareAtPrice !== null &&
-      dto.compareAtPrice <= dto.price
-    ) {
-      throw new BadRequestException(
-        'compareAtPrice must be greater than price (otherwise the storefront would show a negative discount)',
-      );
-    }
+    assertCompareAtPrice(dto.price, dto.compareAtPrice, { mustBeAbove: true });
 
     dto.name = dto.name.trim();
     const slug = this.generateSlug(dto.name);
@@ -617,6 +610,21 @@ export class ProductsService {
     return { id: alias.product.id, slug: alias.product.slug };
   }
 
+  /**
+   * Every old product slug with the product's current one, so the
+   * storefront can redirect old links (shared, bookmarked, indexed) before
+   * any page cache is involved. Archived products are left out.
+   */
+  async slugAliases(): Promise<Record<string, string>> {
+    const rows = await this.prisma.productSlugAlias.findMany({
+      where: { product: { status: { not: 'ARCHIVED' } } },
+      select: { oldSlug: true, product: { select: { slug: true } } },
+    });
+    return Object.fromEntries(
+      rows.filter((r) => r.oldSlug !== r.product.slug).map((r) => [r.oldSlug, r.product.slug]),
+    );
+  }
+
   async findBySlug(slug: string, actorRole?: string | null) {
     const product = await this.prisma.product.findUnique({
       where: { slug },
@@ -866,15 +874,7 @@ export class ProductsService {
       const effectivePrice = dto.price ?? Number(existing.price);
       const effectiveCompare =
         dto.compareAtPrice !== undefined ? dto.compareAtPrice : existing.compareAtPrice;
-      if (
-        effectiveCompare !== undefined &&
-        effectiveCompare !== null &&
-        Number(effectiveCompare) <= Number(effectivePrice)
-      ) {
-        throw new BadRequestException(
-          'compareAtPrice must be greater than price (otherwise the storefront would show a negative discount)',
-        );
-      }
+      assertCompareAtPrice(effectivePrice, effectiveCompare, { mustBeAbove: true });
     }
 
     if (dto.quantity !== undefined) {
@@ -1146,6 +1146,8 @@ export class ProductsService {
     });
     const nextSortOrder = dto.sortOrder ?? (lastVariant ? lastVariant.sortOrder + 1 : 0);
 
+    assertCompareAtPrice(dto.price, dto.compareAtPrice, { label: 'Variant compare-at price' });
+
     const variant = await this.prisma.productVariant.create({
       data: {
         product: { connect: { id: productId } },
@@ -1190,7 +1192,7 @@ export class ProductsService {
 
     const variant = await this.prisma.productVariant.findFirst({
       where: { id: variantId, productId },
-      select: { id: true },
+      select: { id: true, price: true },
     });
 
     if (!variant) {
@@ -1198,6 +1200,9 @@ export class ProductsService {
         `Variant with ID "${variantId}" not found for product "${productId}"`,
       );
     }
+    assertCompareAtPrice(dto.price ?? variant.price, dto.compareAtPrice, {
+      label: 'Variant compare-at price',
+    });
 
     const updateData: Prisma.ProductVariantUpdateInput = {};
 
@@ -1499,6 +1504,9 @@ export class ProductsService {
         const name = Object.values(payload.options).join(' / ') || 'Default';
         const price =
           payload.price !== undefined && payload.price !== null ? payload.price : product.price;
+        assertCompareAtPrice(price, payload.compareAtPrice, {
+          label: `Compare-at price of ${name}`,
+        });
 
         const existing = existingByFp.get(fp);
 

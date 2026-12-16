@@ -1,43 +1,10 @@
 import { HomePage } from '@/components/home/home-page';
 import { getSiteConfig } from '@/lib/config/site-config';
 import { parseHomeSections } from '@/lib/home-sections';
+import { maxDiscountPercent } from '@/lib/max-discount';
 import { serverGetRaw } from '@/lib/server-api';
 
 export const revalidate = 300;
-
-interface ListedProduct {
-  price?: number | string;
-  compareAtPrice?: number | string | null;
-  variants?: { price?: number | string; compareAtPrice?: number | string | null }[];
-}
-
-/**
- * The biggest discount in the catalogue, in whole percent, so the home page
- * never promises more than the shop actually offers.
- */
-async function maxDiscountPercent(): Promise<number> {
-  let best = 0;
-  for (let page = 1; page <= 10; page++) {
-    const body = await serverGetRaw<{ data?: ListedProduct[]; meta?: { totalPages?: number } }>(
-      `/products?limit=100&page=${page}`,
-      { tags: ['products'] },
-    );
-    const items = Array.isArray(body?.data) ? body.data : [];
-    for (const p of items) {
-      for (const offer of [p, ...(p.variants ?? [])]) {
-        const price = Number(offer.price);
-        const was = Number(offer.compareAtPrice);
-        if (price > 0 && was > price) {
-          best = Math.max(best, Math.floor(((was - price) / was) * 100));
-        }
-      }
-    }
-    if (items.length === 0 || page >= (body?.meta?.totalPages ?? 1)) {
-      break;
-    }
-  }
-  return best;
-}
 
 /**
  * Storefront home. Banners, store name, tagline and the delivery / returns

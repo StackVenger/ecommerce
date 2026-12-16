@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { apiBaseUrl } from '@/lib/server-api';
+
 // ──────────────────────────────────────────────────────────
 // Route configuration
 // ──────────────────────────────────────────────────────────
@@ -110,11 +112,90 @@ function isGuestAllowed(pathname: string): boolean {
 }
 
 // ──────────────────────────────────────────────────────────
+// Old product links
+// ──────────────────────────────────────────────────────────
+
+/** /products/<slug> (one segment, optional trailing slash). */
+const PRODUCT_PATH = /^\/products\/([^/]+)\/?$/;
+
+/** How long the old → new slug list is reused before it is loaded again. */
+const SLUG_ALIASES_TTL_MS = 60_000;
+
+let slugAliasCache: { at: number; map: Map<string, string> } | null = null;
+let slugAliasLoad: Promise<Map<string, string>> | null = null;
+
+/**
+ * Old product slug → current slug (products renamed, or links from before
+ * "-price-in-bangladesh"). Redirecting here rather than in the product page
+ * matters: a redirect from a cached page is replayed without its Location
+ * header, which left old links on a blank "redirect" page.
+ */
+function slugAliases(): Promise<Map<string, string>> {
+  if (slugAliasCache && Date.now() - slugAliasCache.at < SLUG_ALIASES_TTL_MS) {
+    return Promise.resolve(slugAliasCache.map);
+  }
+  slugAliasLoad ??= (async () => {
+    let map = slugAliasCache?.map ?? new Map<string, string>();
+    try {
+      const res = await fetch(`${apiBaseUrl()}/products/slug-aliases`, {
+        headers: { accept: 'application/json' },
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const body = (await res.json()) as { success?: boolean; data?: unknown };
+        const data = body && typeof body === 'object' && 'success' in body ? body.data : body;
+        if (data && typeof data === 'object') {
+          map = new Map(
+            Object.entries(data as Record<string, unknown>).filter(
+              (e): e is [string, string] => typeof e[1] === 'string' && e[1] !== '',
+            ),
+          );
+        }
+      }
+    } catch {
+      // keep the list we had; try again after the TTL
+    }
+    slugAliasCache = { at: Date.now(), map };
+    return map;
+  })().finally(() => {
+    slugAliasLoad = null;
+  });
+  return slugAliasLoad;
+}
+
+/** Where an old product link now lives, or null. */
+async function productRedirect(request: NextRequest): Promise<NextResponse | null> {
+  const match = PRODUCT_PATH.exec(request.nextUrl.pathname);
+  if (!match?.[1]) {
+    return null;
+  }
+  let slug: string;
+  try {
+    slug = decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+  const target = (await slugAliases()).get(slug);
+  if (!target || target === slug) {
+    return null;
+  }
+  const url = request.nextUrl.clone();
+  url.pathname = `/products/${encodeURIComponent(target)}`;
+  return NextResponse.redirect(url, 308);
+}
+
+// ──────────────────────────────────────────────────────────
 // Middleware
 // ──────────────────────────────────────────────────────────
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // ── Old product links → the product's current address ──
+  const moved = await productRedirect(request);
+  if (moved) {
+    return moved;
+  }
   const accessToken = request.cookies.get(AUTH_COOKIE_NAME)?.value;
   const isAuthenticated = Boolean(accessToken);
 

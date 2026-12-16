@@ -1,4 +1,12 @@
-import { brandsFrom, filtersFromParams, listFromResponse, apiQuery } from './product-query';
+import { redirect } from 'next/navigation';
+
+import {
+  brandsFrom,
+  filtersFromParams,
+  listFromResponse,
+  apiQuery,
+  urlQuery,
+} from './product-query';
 import ProductsView, { type ProductsInitial } from './products-view';
 
 import { serverGet, serverGetRaw } from '@/lib/server-api';
@@ -29,6 +37,14 @@ export default async function ProductsPage({
   ]);
 
   const first = list ? listFromResponse(list) : null;
+
+  // A page past the end (an old or edited link) goes to the last page.
+  const meta = (first?.meta ?? null) as { totalPages?: number; pages?: number } | null;
+  const lastPage = Math.max(1, Number(meta?.totalPages ?? meta?.pages ?? 1) || 1);
+  if (first && filters.page > lastPage) {
+    const query = urlQuery({ ...filters, page: lastPage });
+    redirect(query ? `/products?${query}` : '/products');
+  }
   const initial: ProductsInitial = {
     filters,
     // null = the server could not load it; the browser then loads it itself.

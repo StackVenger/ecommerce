@@ -2,13 +2,16 @@
  * The /products listing filters, shared by the server page (first render)
  * and the browser view (later changes) so both ask the API the same thing.
  * They live in the address bar too: ?category=&brand=&minPrice=&maxPrice=
- * &sort=&page= (old /shop?brand= links redirect here and keep working).
+ * &featured=1&sort=&page= (old /shop?brand= links redirect here and keep
+ * working, and so do older ?isFeatured=true and ?sortBy=&sortOrder=).
  */
 export interface ProductFilters {
   page: number;
   sortBy: string;
   category: string;
   brand: string;
+  /** Only featured products. */
+  featured: boolean;
   minPrice: string;
   maxPrice: string;
 }
@@ -27,14 +30,36 @@ export const PAGE_SIZE = 24;
 
 const amount = (v: string) => v.trim().replace(/[^\d.]/g, '');
 
+/** A category or brand slug as typed in a link: "Casio" → "casio". */
+const slugParam = (v: string | null | undefined) =>
+  (v ?? '').trim().toLowerCase().replace(/\s+/g, '-');
+
+const isSort = (v: string) => (SORT_VALUES as readonly string[]).includes(v);
+
+/** ?sort=price:asc, or the older ?sortBy=price&sortOrder=asc (or ?sortBy=price:asc). */
+function sortFromParams(get: (key: string) => string | null | undefined): string {
+  const sort = (get('sort') ?? '').trim();
+  if (isSort(sort)) {
+    return sort;
+  }
+  const by = (get('sortBy') ?? '').trim();
+  if (!by) {
+    return DEFAULT_SORT;
+  }
+  const order = (get('sortOrder') ?? '').trim().toLowerCase();
+  const legacy = by.includes(':') ? by : `${by}:${order || (by === 'price' ? 'asc' : 'desc')}`;
+  return isSort(legacy) ? legacy : DEFAULT_SORT;
+}
+
 /** Filters from the address bar (unknown or bad values fall back to defaults). */
 export function filtersFromParams(get: (key: string) => string | null | undefined): ProductFilters {
-  const sort = (get('sort') ?? '').trim();
+  const featured = (get('featured') ?? get('isFeatured') ?? '').trim().toLowerCase();
   return {
     page: Math.max(1, parseInt(get('page') ?? '', 10) || 1),
-    sortBy: (SORT_VALUES as readonly string[]).includes(sort) ? sort : DEFAULT_SORT,
-    category: (get('category') ?? '').trim(),
-    brand: (get('brand') ?? '').trim(),
+    sortBy: sortFromParams(get),
+    category: slugParam(get('category')),
+    brand: slugParam(get('brand')),
+    featured: featured === '1' || featured === 'true' || featured === 'yes',
     minPrice: amount(get('minPrice') ?? ''),
     maxPrice: amount(get('maxPrice') ?? ''),
   };
@@ -60,6 +85,9 @@ export function apiQuery(f: ProductFilters): string {
   if (f.brand) {
     params.set('brandSlug', f.brand);
   }
+  if (f.featured) {
+    params.set('isFeatured', 'true');
+  }
   return params.toString();
 }
 
@@ -71,6 +99,9 @@ export function urlQuery(f: ProductFilters): string {
   }
   if (f.brand) {
     params.set('brand', f.brand);
+  }
+  if (f.featured) {
+    params.set('featured', '1');
   }
   if (f.minPrice) {
     params.set('minPrice', f.minPrice);
