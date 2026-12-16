@@ -38,6 +38,7 @@ import { RichText } from '@/components/ui/rich-text';
 import { useAuth } from '@/hooks/use-auth';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
+import { notifyAlreadyInCart } from '@/lib/already-in-cart';
 import { apiClient } from '@/lib/api/client';
 
 // ──────────────────────────────────────────────────────────
@@ -100,6 +101,12 @@ export default function ProductView({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedImage, setSelectedImage] = useState(0);
+  // Phones: the fixed buy bar is on screen, so the back-to-top button
+  // (components/ui/scroll-to-top.tsx) moves up above it.
+  useEffect(() => {
+    document.body.classList.add('has-buy-bar');
+    return () => document.body.classList.remove('has-buy-bar');
+  }, []);
   // Where a swipe on the main image started (touch screens).
   const swipeStartX = useRef<number | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -854,13 +861,19 @@ export default function ProductView({
               {/* Add to Cart */}
               <button
                 type="button"
-                onClick={() => void handleAddToCart()}
-                disabled={!inStock || addingToCart || isUpdating || isAlreadyInCart}
+                onClick={() => {
+                  if (isAlreadyInCart) {
+                    notifyAlreadyInCart(product.name);
+                    return;
+                  }
+                  void handleAddToCart();
+                }}
+                disabled={!inStock || addingToCart || isUpdating}
                 className={`btn btn-lg min-w-0 flex-1 ${
                   !inStock
                     ? 'cursor-not-allowed bg-gray-200 text-gray-500'
                     : isAlreadyInCart
-                      ? 'btn-outline cursor-not-allowed disabled:opacity-100'
+                      ? 'btn-outline'
                       : 'btn-primary disabled:opacity-60'
                 }`}
               >
@@ -1039,6 +1052,53 @@ export default function ProductView({
           <ProductQuestions productId={product.id} productSlug={product.slug} />
         </div>
       </div>
+
+      {/* Phones: Add to Cart / Buy Now stay in reach at the bottom of the
+          screen (above the tab bar) while the shopper scrolls the details. */}
+      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-gray-200 bg-card px-3 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] lg:hidden">
+        <div className="mx-auto flex max-w-xl gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (isAlreadyInCart) {
+                notifyAlreadyInCart(product.name);
+                return;
+              }
+              void handleAddToCart();
+            }}
+            disabled={!inStock || addingToCart || isUpdating}
+            className={`btn h-11 min-w-0 flex-1 px-3 text-sm ${
+              !inStock
+                ? 'cursor-not-allowed bg-gray-200 text-gray-500'
+                : isAlreadyInCart
+                  ? 'btn-outline'
+                  : 'btn-primary disabled:opacity-60'
+            }`}
+          >
+            {isAlreadyInCart ? <Check className="h-4 w-4" /> : <ShoppingCart className="h-4 w-4" />}
+            {!inStock
+              ? 'Out of Stock'
+              : isAlreadyInCart
+                ? 'In Cart'
+                : addingToCart
+                  ? 'Adding...'
+                  : 'Add to Cart'}
+          </button>
+          {inStock && (
+            <button
+              type="button"
+              onClick={() => void handleBuyNow()}
+              disabled={addingToCart || isUpdating}
+              className="btn btn-dark h-11 min-w-0 flex-1 px-3 text-sm disabled:opacity-60"
+            >
+              <Zap className="h-4 w-4" />
+              Buy Now
+            </button>
+          )}
+        </div>
+      </div>
+      {/* Room so the bar never covers the end of the page. */}
+      <div aria-hidden="true" className="h-16 lg:hidden" />
     </div>
   );
 }

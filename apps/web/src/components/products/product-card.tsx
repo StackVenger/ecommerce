@@ -4,6 +4,7 @@ import { Check, Heart, Package, ShoppingCart, Star } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { notifyAlreadyInCart } from '@/lib/already-in-cart';
 import { cn } from '@/lib/utils';
 
 // ──────────────────────────────────────────────────────────
@@ -42,7 +43,7 @@ interface ProductCardProps {
   /** Omit to render a browse-only card with no cart button. */
   onAddToCart?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   addDisabled?: boolean;
-  /** The product is already in the cart: button disables and shows a check ("Added to cart"). */
+  /** The product is already in the cart: the button shows a check ("Added to cart") and a press says so in a toast. */
   inCart?: boolean;
   /** Omit `onToggleWishlist` to hide the heart. */
   wishlisted?: boolean;
@@ -162,14 +163,25 @@ export function ProductCard({
     </div>
   );
 
+  // Already in the cart: the button stays pressable and says so in a toast.
+  const handleCartClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (inCart) {
+      e.preventDefault();
+      e.stopPropagation();
+      notifyAlreadyInCart(name);
+      return;
+    }
+    onAddToCart?.(e);
+  };
+
   const cartControl = onAddToCart ? (
     outOfStock ? (
       <span className="relative z-10 shrink-0 text-xs font-medium text-gray-500">Sold out</span>
     ) : isList ? (
       <button
         type="button"
-        onClick={onAddToCart}
-        disabled={addDisabled || inCart}
+        onClick={handleCartClick}
+        disabled={addDisabled}
         aria-label={inCart ? `${name} is in your cart` : `Add ${name} to cart`}
         title={inCart ? 'Added to cart' : 'Add to cart'}
         className={cn('btn btn-sm relative z-10', inCart ? 'btn-secondary' : 'btn-outline')}
@@ -184,8 +196,8 @@ export function ProductCard({
     ) : (
       <button
         type="button"
-        onClick={onAddToCart}
-        disabled={addDisabled || inCart}
+        onClick={handleCartClick}
+        disabled={addDisabled}
         aria-label={inCart ? `${name} is in your cart` : `Add ${name} to cart`}
         title={inCart ? 'Added to cart' : 'Add to cart'}
         className={cn(
