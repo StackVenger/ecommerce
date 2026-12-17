@@ -24,6 +24,7 @@ import { VariantsForm } from '@/components/admin/products/variants-form';
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
 import { RichTextEditor } from '@/components/admin/ui/rich-text-editor';
 import { toastProductErrors } from '@/lib/admin/product-form';
+import { productPricesFromVariants, variantsMissingPrice } from '@/lib/admin/variant-pricing';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { normalizeSku, rebaseVariantSkus, skuInput } from '@/lib/product-sku';
@@ -513,7 +514,12 @@ export default function AdminProductEditPage() {
     } else if (formData.description.trim().length < 10) {
       newErrors.description = 'Description must be at least 10 characters';
     }
-    if (!formData.price || formData.price <= 0) {
+    if (formData.variants.length > 0) {
+      const missing = variantsMissingPrice(formData.variants);
+      if (missing > 0) {
+        newErrors.variantPrice = `${missing} variant${missing === 1 ? '' : 's'} still need${missing === 1 ? 's' : ''} a selling price`;
+      }
+    } else if (!formData.price || formData.price <= 0) {
       newErrors.price = 'Selling price is required';
     }
     if (!formData.categoryId) {
@@ -526,6 +532,8 @@ export default function AdminProductEditPage() {
         setActiveTab('basic');
       } else if (newErrors.price) {
         setActiveTab('pricing');
+      } else if (newErrors.variantPrice) {
+        setActiveTab('variants');
       } else if (newErrors.categoryId) {
         setActiveTab('categorization');
       }
@@ -539,15 +547,21 @@ export default function AdminProductEditPage() {
       // omit it so the API doesn't overwrite live stock that customer orders
       // may have decremented since the form was loaded.
       const productQuantityDirty = formData.quantity !== initialStockRef.current.productQuantity;
+      // With variants the product's own prices are the ones of the variant the
+      // shop shows first, so price filters and sorting see a real price.
+      const variantPrices =
+        formData.variants.length > 0 ? productPricesFromVariants(formData.variants) : null;
       const payload: Record<string, unknown> = {
         name: formData.name.trim(),
         description: formData.description.trim(),
         descriptionBn: formData.descriptionBn.trim() || undefined,
         // The product SKU (with variants, the base their SKUs start with).
         sku: normalizeSku(formData.sku) || undefined,
-        price: formData.price,
-        compareAtPrice: formData.compareAtPrice ?? undefined,
-        costPrice: formData.costPrice ?? undefined,
+        price: variantPrices?.price ?? formData.price,
+        compareAtPrice: variantPrices
+          ? variantPrices.compareAtPrice
+          : (formData.compareAtPrice ?? undefined),
+        costPrice: variantPrices ? variantPrices.costPrice : (formData.costPrice ?? undefined),
         lowStockThreshold: formData.lowStockThreshold,
         weight: formData.weight ?? undefined,
         categoryId: formData.categoryId,
@@ -1006,6 +1020,8 @@ export default function AdminProductEditPage() {
           onChange={(field, value) => updateField(field as keyof ProductFormData, value as never)}
           errors={errors}
           hasVariants={formData.variants.length > 0}
+          variants={formData.variants}
+          onOpenVariants={() => setActiveTab('variants')}
         />
       )}
 

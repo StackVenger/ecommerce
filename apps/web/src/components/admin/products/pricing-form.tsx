@@ -2,7 +2,10 @@
 
 import { DollarSign, Package, AlertTriangle, Info } from 'lucide-react';
 
+import type { PricedVariant } from '@/lib/admin/variant-pricing';
+
 import { StockPill, levelFor } from '@/components/admin/products/stock-status';
+import { VariantPricingSummary } from '@/components/admin/products/variant-pricing-summary';
 import { AmountInput, CountInput } from '@/components/admin/ui/number-input';
 import { cn } from '@/lib/utils';
 
@@ -26,6 +29,10 @@ interface PricingFormProps {
   /** When true the product is sold by variants — base stock fields are
    *  hidden because stock is tracked per-variant in the Variants tab. */
   hasVariants?: boolean;
+  /** The variants, for the price summary shown instead of the price fields. */
+  variants?: PricedVariant[];
+  /** Opens the Variants tab, where variant prices are edited. */
+  onOpenVariants?: () => void;
 }
 
 // ──────────────────────────────────────────────────────────
@@ -121,6 +128,8 @@ export function PricingForm({
   onChange,
   errors = {},
   hasVariants = false,
+  variants = [],
+  onOpenVariants,
 }: PricingFormProps) {
   // Calculate profit margin
   const margin =
@@ -137,78 +146,84 @@ export function PricingForm({
           <h2 className="font-heading text-lg font-semibold text-gray-900">Pricing (BDT ৳)</h2>
         </div>
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {/* Selling Price */}
-          <CurrencyInput
-            id="price"
-            label="Selling Price"
-            value={data.price || null}
-            onChange={(val) => onChange('price', val ?? 0)}
-            required
-            error={errors.price}
-            placeholder="e.g., 1500.00"
-          />
+        {hasVariants ? (
+          <VariantPricingSummary variants={variants} onOpenVariants={onOpenVariants} />
+        ) : (
+          <>
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {/* Selling Price */}
+              <CurrencyInput
+                id="price"
+                label="Selling Price"
+                value={data.price || null}
+                onChange={(val) => onChange('price', val ?? 0)}
+                required
+                error={errors.price}
+                placeholder="e.g., 1500.00"
+              />
 
-          {/* Compare At Price */}
-          <CurrencyInput
-            id="compareAtPrice"
-            label="Compare At Price"
-            value={data.compareAtPrice}
-            onChange={(val) => onChange('compareAtPrice', val)}
-            helperText="Original price before discount (shown as strikethrough)"
-            placeholder="e.g., 2000.00"
-          />
+              {/* Compare At Price */}
+              <CurrencyInput
+                id="compareAtPrice"
+                label="Compare At Price"
+                value={data.compareAtPrice}
+                onChange={(val) => onChange('compareAtPrice', val)}
+                helperText="Original price before discount (shown as strikethrough)"
+                placeholder="e.g., 2000.00"
+              />
 
-          {/* Cost Price */}
-          <CurrencyInput
-            id="costPrice"
-            label="Cost Price"
-            value={data.costPrice}
-            onChange={(val) => onChange('costPrice', val)}
-            helperText="Your cost — not visible to customers"
-            placeholder="e.g., 800.00"
-          />
-        </div>
-
-        {/* Margin Indicator */}
-        {margin !== null && (
-          <div className="mt-4 flex items-center gap-2 rounded-lg bg-gray-50 px-4 py-3">
-            <Info className="h-4 w-4 text-gray-400" />
-            <p className="text-sm text-gray-600">
-              Profit margin:{' '}
-              <span
-                className={cn(
-                  'font-semibold',
-                  parseFloat(margin) > 30
-                    ? 'text-green-600'
-                    : parseFloat(margin) > 10
-                      ? 'text-yellow-600'
-                      : 'text-red-600',
-                )}
-              >
-                {margin}%
-              </span>
-              {' · '}
-              Profit per unit:{' '}
-              <span className="font-semibold text-gray-900">
-                ৳{((data.price ?? 0) - (data.costPrice ?? 0)).toFixed(2)}
-              </span>
-            </p>
-          </div>
-        )}
-
-        {/* Compare price validation */}
-        {data.compareAtPrice !== null &&
-          data.compareAtPrice > 0 &&
-          data.price >= data.compareAtPrice && (
-            <div className="mt-3 flex items-center gap-2 rounded-lg bg-red-50 px-4 py-3">
-              <AlertTriangle className="h-4 w-4 text-red-600" />
-              <p className="text-sm text-red-700">
-                Compare-at price must be higher than the selling price — clear it or raise it before
-                saving. (Saving as-is will be rejected.)
-              </p>
+              {/* Cost Price */}
+              <CurrencyInput
+                id="costPrice"
+                label="Cost Price"
+                value={data.costPrice}
+                onChange={(val) => onChange('costPrice', val)}
+                helperText="Your cost — not visible to customers"
+                placeholder="e.g., 800.00"
+              />
             </div>
-          )}
+
+            {/* Margin Indicator */}
+            {margin !== null && (
+              <div className="mt-4 flex items-center gap-2 rounded-lg bg-gray-50 px-4 py-3">
+                <Info className="h-4 w-4 text-gray-400" />
+                <p className="text-sm text-gray-600">
+                  Profit margin:{' '}
+                  <span
+                    className={cn(
+                      'font-semibold',
+                      parseFloat(margin) > 30
+                        ? 'text-green-600'
+                        : parseFloat(margin) > 10
+                          ? 'text-yellow-600'
+                          : 'text-red-600',
+                    )}
+                  >
+                    {margin}%
+                  </span>
+                  {' · '}
+                  Profit per unit:{' '}
+                  <span className="font-semibold text-gray-900">
+                    ৳{((data.price ?? 0) - (data.costPrice ?? 0)).toFixed(2)}
+                  </span>
+                </p>
+              </div>
+            )}
+
+            {/* Compare price validation */}
+            {data.compareAtPrice !== null &&
+              data.compareAtPrice > 0 &&
+              data.price >= data.compareAtPrice && (
+                <div className="mt-3 flex items-center gap-2 rounded-lg bg-red-50 px-4 py-3">
+                  <AlertTriangle className="h-4 w-4 text-red-600" />
+                  <p className="text-sm text-red-700">
+                    Compare-at price must be higher than the selling price — clear it or raise it
+                    before saving. (Saving as-is will be rejected.)
+                  </p>
+                </div>
+              )}
+          </>
+        )}
       </div>
 
       {/* Inventory Section */}

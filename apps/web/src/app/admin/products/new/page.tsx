@@ -12,6 +12,7 @@ import { SeoForm } from '@/components/admin/products/seo-form';
 import { VariantsForm } from '@/components/admin/products/variants-form';
 import { RichTextEditor } from '@/components/admin/ui/rich-text-editor';
 import { toastProductErrors } from '@/lib/admin/product-form';
+import { productPricesFromVariants, variantsMissingPrice } from '@/lib/admin/variant-pricing';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { normalizeSku, rebaseVariantSkus, skuBaseFromName, skuInput } from '@/lib/product-sku';
@@ -184,7 +185,16 @@ export default function AdminProductCreatePage() {
     } else if (formData.description.trim().length < 10) {
       fail('description', 'Description must be at least 10 characters', 'basic');
     }
-    if (!formData.price || formData.price <= 0) {
+    if (formData.variants.length > 0) {
+      const missing = variantsMissingPrice(formData.variants);
+      if (missing > 0) {
+        fail(
+          'variantPrice',
+          `${missing} variant${missing === 1 ? '' : 's'} still need${missing === 1 ? 's' : ''} a selling price`,
+          'variants',
+        );
+      }
+    } else if (!formData.price || formData.price <= 0) {
       fail('price', 'Selling price is required', 'pricing');
     }
     if (!formData.categoryId) {
@@ -211,14 +221,20 @@ export default function AdminProductCreatePage() {
 
     try {
       setIsSaving(true);
+      // With variants the product's own prices are the ones of the variant the
+      // shop shows first, so price filters and sorting see a real price.
+      const variantPrices =
+        formData.variants.length > 0 ? productPricesFromVariants(formData.variants) : null;
       const payload = {
         name: formData.name.trim(),
         nameBn: formData.nameBn.trim() || undefined,
         description: formData.description.trim(),
         descriptionBn: formData.descriptionBn.trim() || undefined,
-        price: formData.price,
-        compareAtPrice: formData.compareAtPrice ?? undefined,
-        costPrice: formData.costPrice ?? undefined,
+        price: variantPrices?.price ?? formData.price,
+        compareAtPrice: variantPrices
+          ? variantPrices.compareAtPrice
+          : (formData.compareAtPrice ?? undefined),
+        costPrice: variantPrices ? variantPrices.costPrice : (formData.costPrice ?? undefined),
         quantity: formData.quantity,
         lowStockThreshold: formData.lowStockThreshold,
         weight: formData.weight ?? undefined,
@@ -509,6 +525,8 @@ export default function AdminProductCreatePage() {
           onChange={(field, value) => updateField(field as keyof ProductFormData, value as never)}
           errors={errors}
           hasVariants={formData.variants.length > 0}
+          variants={formData.variants}
+          onOpenVariants={() => setActiveTab('variants')}
         />
       )}
 
