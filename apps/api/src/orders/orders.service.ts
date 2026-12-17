@@ -1541,6 +1541,20 @@ export class OrdersService {
     }
 
     const updatedOrder = await this.prisma.$transaction(async (tx) => {
+      // Claim the change: only one request can move the order away from the
+      // status read above. A second, simultaneous one (double click, two
+      // admins) waits on the row lock, then matches nothing, so stock is
+      // never taken or put back twice.
+      const claimed = await tx.order.updateMany({
+        where: { id: orderId, status: order.status },
+        data: { status: dto.status },
+      });
+      if (claimed.count === 0) {
+        throw new ConflictException(
+          'This order was just updated by someone else. Reload the page and try again.',
+        );
+      }
+
       // Safety-net stock decrement: if this is the PENDING → CONFIRMED
       // transition and the order was created before the placement-time
       // decrement was wired up (or that decrement never ran for any other
