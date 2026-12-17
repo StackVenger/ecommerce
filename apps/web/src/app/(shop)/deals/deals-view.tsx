@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { ProductCard, ProductCardSkeleton, ProductGrid } from '@/components/products/product-card';
 import { BentoGlow, EmptyState, StatCard } from '@/components/ui/bento';
 import { apiClient } from '@/lib/api/client';
+import { allProducts, discountPercent } from '@/lib/deals';
 import { listingVariant } from '@/lib/listing-variant';
 
 interface Product {
@@ -63,27 +64,31 @@ function normalizeProduct(raw: any): Product {
   };
 }
 
+/** Discounted products, biggest saving first. */
+function onSale(rawList: unknown[]): Product[] {
+  return rawList
+    .map(normalizeProduct)
+    .filter((p) => p.compareAtPrice !== null)
+    .sort(
+      (a, b) =>
+        discountPercent(b.price, b.compareAtPrice) - discountPercent(a.price, a.compareAtPrice),
+    );
+}
+
 /**
  * Deals (discounted products). The server page passes the product list, so
  * the deals are in the HTML; the browser only loads them if it couldn't.
  */
 export default function DealsView({ initialRaw }: { initialRaw: unknown[] | null }) {
-  const [products, setProducts] = useState<Product[]>(() =>
-    (initialRaw ?? []).map(normalizeProduct).filter((p) => p.compareAtPrice !== null),
-  );
+  const [products, setProducts] = useState<Product[]>(() => onSale(initialRaw ?? []));
   const [loading, setLoading] = useState(initialRaw === null);
 
   useEffect(() => {
     if (initialRaw !== null) {
       return;
     }
-    apiClient
-      .get('/products?limit=60&sortBy=price&sortOrder=asc')
-      .then(({ data }) => {
-        const rawList = data.data?.products ?? data.data ?? [];
-        const normalized = rawList.map(normalizeProduct);
-        setProducts(normalized.filter((p: Product) => p.compareAtPrice !== null));
-      })
+    allProducts((path) => apiClient.get(path).then((r) => r.data), '')
+      .then((rawList) => setProducts(onSale(rawList ?? [])))
       .catch(() => {})
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -91,10 +96,7 @@ export default function DealsView({ initialRaw }: { initialRaw: unknown[] | null
 
   const formatPrice = (price: number) => `৳${price.toLocaleString('en-IN')}`;
 
-  const dealPercent = (product: Product) =>
-    product.compareAtPrice
-      ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
-      : 0;
+  const dealPercent = (product: Product) => discountPercent(product.price, product.compareAtPrice);
   const biggestDiscount = products.reduce((max, p) => Math.max(max, dealPercent(p)), 0);
 
   return (

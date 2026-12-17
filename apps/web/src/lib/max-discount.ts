@@ -1,3 +1,4 @@
+import { allProducts, discountPercent } from '@/lib/deals';
 import { listingVariant } from '@/lib/listing-variant';
 import { serverGetRaw } from '@/lib/server-api';
 
@@ -22,32 +23,20 @@ function shownOffer(p: ListedProduct): ListedOffer {
   return listingVariant<ListedOffer>(p.variants) ?? p;
 }
 
-/** Discount in whole percent, rounded down so a claim never exceeds the real one. */
-function discountPercent(offer: ListedOffer): number {
-  const price = Number(offer.price);
-  const was = Number(offer.compareAtPrice);
-  return price > 0 && was > price ? Math.floor(((was - price) / was) * 100) : 0;
-}
-
 /**
  * The biggest discount shoppers can actually see, in whole percent, so a
- * banner never promises more than the shop offers. `filter` narrows the
+ * banner never promises more than the deals page shows. `filter` narrows the
  * products (e.g. "categorySlug=electronics").
  */
 export async function maxDiscountPercent(filter = ''): Promise<number> {
+  const items = (await allProducts(
+    (path) => serverGetRaw(path, { tags: ['products'] }),
+    filter,
+  )) as ListedProduct[] | null;
   let best = 0;
-  for (let page = 1; page <= 10; page++) {
-    const body = await serverGetRaw<{ data?: ListedProduct[]; meta?: { totalPages?: number } }>(
-      `/products?limit=100&page=${page}${filter ? `&${filter}` : ''}`,
-      { tags: ['products'] },
-    );
-    const items = Array.isArray(body?.data) ? body.data : [];
-    for (const p of items) {
-      best = Math.max(best, discountPercent(shownOffer(p)));
-    }
-    if (items.length === 0 || page >= (body?.meta?.totalPages ?? 1)) {
-      break;
-    }
+  for (const p of items ?? []) {
+    const offer = shownOffer(p);
+    best = Math.max(best, discountPercent(Number(offer.price), Number(offer.compareAtPrice)));
   }
   return best;
 }
