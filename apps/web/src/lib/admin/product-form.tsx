@@ -5,6 +5,7 @@ const FIELD_LABELS: Record<string, string> = {
   name: 'Product name (Basic info)',
   description: 'Description (Basic info)',
   price: 'Selling price (Pricing)',
+  variantPrice: 'Variant prices (Variants)',
   categoryId: 'Category (Categorization)',
   sku: 'SKU (Basic info)',
   slug: 'URL slug (Basic info)',
