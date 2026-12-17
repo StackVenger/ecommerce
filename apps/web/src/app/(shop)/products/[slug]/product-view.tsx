@@ -89,9 +89,12 @@ export interface StorePolicy {
 export default function ProductView({
   initialProduct,
   policy,
+  related,
 }: {
   initialProduct: Product;
   policy: StorePolicy;
+  /** \"You Might Also Like\", rendered on the server. */
+  related?: React.ReactNode;
 }) {
   const slug = initialProduct.slug;
   const { cart, addItem, isUpdating } = useCart();
@@ -1060,6 +1063,8 @@ export default function ProductView({
         <div className="mt-4">
           <ProductQuestions productId={product.id} productSlug={product.slug} />
         </div>
+
+        {related}
       </div>
 
       {/* Phones: Add to Cart / Buy Now stay in reach at the bottom of the

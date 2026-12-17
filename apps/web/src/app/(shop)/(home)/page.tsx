@@ -1,3 +1,5 @@
+import type { ClientReviewPhoto } from '@/components/home/client-reviews-section';
+
 import { HomePage } from '@/components/home/home-page';
 import { getSiteConfig } from '@/lib/config/site-config';
 import { parseHomeSections } from '@/lib/home-sections';
@@ -28,13 +30,15 @@ async function listOf(path: string, tag: string): Promise<unknown[] | null> {
 }
 
 export default async function Page() {
-  const [{ banners, settings }, discount, featured, newArrivals, categories] = await Promise.all([
-    getSiteConfig(),
-    maxDiscountPercent(),
-    listOf('/products?limit=8&sortBy=viewCount&sortOrder=desc&isFeatured=true', 'products'),
-    listOf('/products?limit=8&sortBy=createdAt&sortOrder=desc', 'products'),
-    listOf('/categories', 'categories'),
-  ]);
+  const [{ banners, settings }, discount, featured, newArrivals, categories, clientReviews] =
+    await Promise.all([
+      getSiteConfig(),
+      maxDiscountPercent(),
+      listOf('/products?limit=8&sortBy=viewCount&sortOrder=desc&isFeatured=true', 'products'),
+      listOf('/products?limit=8&sortBy=createdAt&sortOrder=desc', 'products'),
+      listOf('/categories', 'categories'),
+      listOf('/client-reviews', 'client-reviews'),
+    ]);
 
   return (
     <HomePage
@@ -47,6 +51,7 @@ export default async function Page() {
       initialFeatured={featured}
       initialNewArrivals={newArrivals}
       initialCategories={categories}
+      clientReviews={(clientReviews ?? []) as ClientReviewPhoto[]}
     />
   );
 }

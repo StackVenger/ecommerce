@@ -80,6 +80,7 @@ const navigation: NavItem[] = [
       // { label: 'Pages', href: '/admin/pages' },
       { label: 'Home page layout', href: '/admin/appearance/home' },
       { label: 'Banners', href: '/admin/banners' },
+      { label: 'Client reviews', href: '/admin/client-reviews' },
       { label: 'Coupons', href: '/admin/coupons' },
     ],
   },

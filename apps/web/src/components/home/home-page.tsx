@@ -4,6 +4,10 @@ import { ArrowRight, ChevronLeft, ChevronRight, Sparkles, Zap } from 'lucide-rea
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 
+import {
+  ClientReviewsSection,
+  type ClientReviewPhoto,
+} from '@/components/home/client-reviews-section';
 import { ProductCard, ProductCardSkeleton, ProductGrid } from '@/components/products/product-card';
 import { EmptyState, ShopSectionHeading } from '@/components/ui/bento';
 import { useCart } from '@/hooks/use-cart';
@@ -262,6 +266,8 @@ interface HomePageProps {
   initialFeatured?: unknown[] | null;
   initialNewArrivals?: unknown[] | null;
   initialCategories?: unknown[] | null;
+  /** Client review photos (Admin → Content → Client reviews). */
+  clientReviews?: ClientReviewPhoto[];
 }
 
 export function HomePage({
@@ -274,6 +280,7 @@ export function HomePage({
   initialFeatured = null,
   initialNewArrivals = null,
   initialCategories = null,
+  clientReviews = [],
 }: HomePageProps) {
   const fromServer =
     initialFeatured !== null && initialNewArrivals !== null && initialCategories !== null;
@@ -726,6 +733,8 @@ export function HomePage({
             </section>
           </>
         );
+      case 'client_reviews':
+        return <ClientReviewsSection heading={sectionHeading(section)} reviews={clientReviews} />;
       default:
         return null;
     }

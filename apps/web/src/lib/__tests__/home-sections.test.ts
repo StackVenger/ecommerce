@@ -33,6 +33,7 @@ describe('parseHomeSections', () => {
       'categories',
       'promo_boxes',
       'new_arrivals',
+      'client_reviews',
     ]);
     expect(s[0]).toEqual({ type: 'featured', visible: true, heading: 'Best sellers' });
     expect(s[1]?.visible).toBe(false);

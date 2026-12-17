@@ -5,8 +5,10 @@ import ProductView from './product-view';
 
 import type { Metadata } from 'next';
 
+import { RelatedProducts } from '@/components/products/related-products';
 import { getSiteConfig } from '@/lib/config/site-config';
-import { serverGet, serverGetEntity } from '@/lib/server-api';
+import { pickRelated } from '@/lib/related-products';
+import { serverGet, serverGetEntity, serverGetRaw } from '@/lib/server-api';
 import { absoluteUrl } from '@/lib/site-url';
 
 interface ProductPageProps {
@@ -91,7 +93,25 @@ export default async function ProductPage({ params }: ProductPageProps) {
     notFound();
   }
 
-  const { settings } = await getSiteConfig();
+  // "You Might Also Like": same category first, then same brand, then featured.
+  const listOf = async (query: string): Promise<unknown[]> => {
+    const body = await serverGetRaw<{ data?: unknown }>(`/products?${query}`, {
+      tags: ['products'],
+    });
+    return Array.isArray(body?.data) ? body.data : [];
+  };
+  const popular = 'limit=12&sortBy=viewCount&sortOrder=desc';
+  const [{ settings }, sameCategory, sameBrand, featured] = await Promise.all([
+    getSiteConfig(),
+    product.category?.id
+      ? listOf(`categoryId=${encodeURIComponent(product.category.id)}&${popular}`)
+      : Promise.resolve([]),
+    product.brand?.id
+      ? listOf(`brandId=${encodeURIComponent(product.brand.id)}&${popular}`)
+      : Promise.resolve([]),
+    listOf(`isFeatured=true&${popular}`),
+  ]);
+  const related = pickRelated(product.id, [sameCategory, sameBrand, featured], 8);
   const url = absoluteUrl(`/products/${product.slug}`);
   const inStock = availableStock(product) > 0;
   const prices =
@@ -166,6 +186,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
       />
       <ProductView
         initialProduct={product}
+        related={<RelatedProducts products={related} />}
         policy={{
           freeShippingThreshold: settings.shipping.enable_free_shipping
             ? settings.shipping.free_shipping_threshold

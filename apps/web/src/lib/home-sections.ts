@@ -5,7 +5,13 @@
  * parseHomeSections, so a missing, old or broken setting always falls back
  * to the default layout.
  */
-export type HomeSectionType = 'hero' | 'promo_boxes' | 'categories' | 'featured' | 'new_arrivals';
+export type HomeSectionType =
+  | 'hero'
+  | 'promo_boxes'
+  | 'categories'
+  | 'featured'
+  | 'new_arrivals'
+  | 'client_reviews';
 
 export interface HomeSection {
   type: HomeSectionType;
@@ -41,6 +47,11 @@ export const HOME_SECTION_INFO: Record<
     description: 'The newest products.',
     defaultHeading: 'New Arrivals',
   },
+  client_reviews: {
+    label: 'Client Reviews',
+    description: 'Photos of customer reviews as a sliding row (Admin → Content → Client reviews).',
+    defaultHeading: 'Client Reviews',
+  },
 };
 
 export const DEFAULT_HOME_SECTIONS: HomeSection[] = [
@@ -49,6 +60,7 @@ export const DEFAULT_HOME_SECTIONS: HomeSection[] = [
   { type: 'categories', visible: true },
   { type: 'featured', visible: true },
   { type: 'new_arrivals', visible: true },
+  { type: 'client_reviews', visible: true },
 ];
 
 const HEADING_MAX = 80;
