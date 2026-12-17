@@ -6,34 +6,31 @@ const admin = { id: 'a1', role: 'ADMIN' };
 const superAdmin = { id: 's1', role: 'SUPER_ADMIN' };
 
 describe('who may delete or deactivate an account', () => {
-  it('lets an admin delete only accounts without orders', () => {
-    expect(() =>
-      assertCanDeleteUser({ id: 'c1', role: 'CUSTOMER', orderCount: 0 }, admin),
-    ).not.toThrow();
-    expect(() => assertCanDeleteUser({ id: 'c1', role: 'CUSTOMER', orderCount: 2 }, admin)).toThrow(
-      /2 orders.*Deactivate it instead/,
+  it('admins cannot delete accounts at all', () => {
+    expect(() => assertCanDeleteUser({ id: 'c1', role: 'CUSTOMER', orderCount: 0 }, admin)).toThrow(
+      /Only a super admin/,
     );
   });
 
-  it('lets a super admin delete anyone, other super admins too, but not themselves', () => {
+  it('a super admin deletes accounts without orders, other super admins too', () => {
     expect(() =>
-      assertCanDeleteUser({ id: 'c1', role: 'CUSTOMER', orderCount: 5 }, superAdmin),
+      assertCanDeleteUser({ id: 'c1', role: 'CUSTOMER', orderCount: 0 }, superAdmin),
     ).not.toThrow();
     expect(() =>
       assertCanDeleteUser({ id: 's2', role: 'SUPER_ADMIN', orderCount: 0 }, superAdmin),
     ).not.toThrow();
+  });
+
+  it('nobody deletes an account with orders', () => {
+    expect(() =>
+      assertCanDeleteUser({ id: 'c1', role: 'CUSTOMER', orderCount: 2 }, superAdmin),
+    ).toThrow(/2 orders, so it can’t be deleted/);
+  });
+
+  it('nobody deletes or deactivates themselves', () => {
     expect(() =>
       assertCanDeleteUser({ id: 's1', role: 'SUPER_ADMIN', orderCount: 0 }, superAdmin),
     ).toThrow(ForbiddenException);
-  });
-
-  it('never lets an admin delete a super admin', () => {
-    expect(() =>
-      assertCanDeleteUser({ id: 's2', role: 'SUPER_ADMIN', orderCount: 0 }, admin),
-    ).toThrow(ForbiddenException);
-  });
-
-  it('blocks deactivating yourself', () => {
     expect(() => assertNotSelf('s1', superAdmin, 'deactivate')).toThrow(/your own account/);
     expect(() => assertNotSelf('c1', superAdmin, 'deactivate')).not.toThrow();
   });
@@ -52,10 +49,9 @@ describe('who may delete or deactivate an account', () => {
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
-  it('keeps the orders of a deleted customer, with their contact details', async () => {
+  it('refuses when an order arrives between the check and the delete', async () => {
     const tx = {
-      order: { updateMany: jest.fn() },
-      address: { updateMany: jest.fn() },
+      order: { count: jest.fn().mockResolvedValue(1) },
       review: { deleteMany: jest.fn() },
       user: { delete: jest.fn() },
     };
@@ -65,26 +61,35 @@ describe('who may delete or deactivate an account', () => {
           id: 'c1',
           email: 'c@x.com',
           role: 'CUSTOMER',
-          firstName: 'Rahim',
-          lastName: 'Uddin',
-          phone: '01700000000',
-          _count: { orders: 3 },
+          _count: { orders: 0 },
         }),
       },
       $transaction: jest.fn((fn) => fn(tx)),
     };
     const service = new AdminUsersService(prisma as any);
-    await service.remove('c1', superAdmin);
-    expect(tx.order.updateMany).toHaveBeenCalledWith({
-      where: { userId: 'c1', guestEmail: null },
-      data: { guestEmail: 'c@x.com' },
-    });
-    expect(tx.order.updateMany).toHaveBeenCalledWith({
-      where: { userId: 'c1', guestFullName: null },
-      data: { guestFullName: 'Rahim Uddin' },
-    });
-    expect(tx.address.updateMany).toHaveBeenCalled();
+    await expect(service.remove('c1', superAdmin)).rejects.toThrow(/can’t be deleted/);
+    expect(tx.user.delete).not.toHaveBeenCalled();
+  });
+
+  it('deletes an account without orders', async () => {
+    const tx = {
+      order: { count: jest.fn().mockResolvedValue(0) },
+      review: { deleteMany: jest.fn() },
+      user: { delete: jest.fn() },
+    };
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'c1',
+          email: 'c@x.com',
+          role: 'CUSTOMER',
+          _count: { orders: 0 },
+        }),
+      },
+      $transaction: jest.fn((fn) => fn(tx)),
+    };
+    const service = new AdminUsersService(prisma as any);
+    await expect(service.remove('c1', superAdmin)).resolves.toEqual({ deleted: true, id: 'c1' });
     expect(tx.user.delete).toHaveBeenCalledWith({ where: { id: 'c1' } });
-    expect(JSON.stringify(tx)).not.toContain('order.deleteMany');
   });
 });

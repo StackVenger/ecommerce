@@ -49,18 +49,21 @@ export function assertNotSelf(targetId: string, actor: UserActor, action: string
 }
 
 /**
- * Who may delete whom: a super admin may delete anyone but themselves; an
- * admin only accounts without orders (deactivate the rest instead).
+ * Who may delete an account: only a super admin, never their own, and never
+ * one with orders (orders, invoices and returns must keep their customer);
+ * deactivate those instead.
  */
 export function assertCanDeleteUser(
   target: { id: string; role?: string; orderCount: number },
   actor: UserActor,
 ): void {
   assertNotSelf(target.id, actor, 'delete');
-  assertCanManageUser(target.role, actor);
-  if (target.orderCount > 0 && actor.role !== 'SUPER_ADMIN') {
+  if (actor.role !== 'SUPER_ADMIN') {
+    throw new ForbiddenException('Only a super admin can delete accounts. Deactivate it instead.');
+  }
+  if (target.orderCount > 0) {
     throw new ForbiddenException(
-      `This customer has ${target.orderCount} order${target.orderCount === 1 ? '' : 's'}, so only a super admin can delete the account. Deactivate it instead.`,
+      `This account has ${target.orderCount} order${target.orderCount === 1 ? '' : 's'}, so it can’t be deleted. Deactivate it instead.`,
     );
   }
 }
@@ -312,12 +315,7 @@ export class AdminUsersService {
   }
 
   /**
-   * Delete a user account (see assertCanDeleteUser for who may).
-   *
-   * Their orders are kept: they are sales, invoice and return records. The
-   * orders lose the link to the account (Order.userId is SET NULL) but keep
-   * the customer's name, email and phone, and the addresses they shipped to
-   * are detached from the account instead of deleted with it. Reviews need
+   * Delete an account without orders (see assertCanDeleteUser). Reviews need
    * a user, so they go; audit-log entries stay (userId is SET NULL), so what
    * a deleted admin did is still on record. Addresses, cart, wishlist and
    * notifications cascade.
@@ -325,56 +323,22 @@ export class AdminUsersService {
   async remove(id: string, actor: UserActor = {}) {
     const user = await this.prisma.user.findUnique({
       where: { id },
-      select: {
-        id: true,
-        email: true,
-        role: true,
-        firstName: true,
-        lastName: true,
-        phone: true,
-        _count: { select: { orders: true } },
-      },
+      select: { id: true, email: true, role: true, _count: { select: { orders: true } } },
     });
     if (!user) {
       throw new NotFoundException('User not found');
     }
     assertCanDeleteUser({ id, role: user.role, orderCount: user._count.orders }, actor);
 
-    const fullName = `${user.firstName} ${user.lastName}`.trim();
     await this.prisma.$transaction(async (tx) => {
-      if (user._count.orders > 0) {
-        await tx.order.updateMany({
-          where: { userId: id, guestEmail: null },
-          data: { guestEmail: user.email },
-        });
-        if (fullName) {
-          await tx.order.updateMany({
-            where: { userId: id, guestFullName: null },
-            data: { guestFullName: fullName },
-          });
-        }
-        if (user.phone) {
-          await tx.order.updateMany({
-            where: { userId: id, guestPhone: null },
-            data: { guestPhone: user.phone },
-          });
-        }
-        // Keep the addresses the orders point at (they would cascade away).
-        await tx.address.updateMany({
-          where: {
-            userId: id,
-            OR: [{ shippingOrders: { some: {} } }, { billingOrders: { some: {} } }],
-          },
-          data: { userId: null },
-        });
-      }
+      // Again inside the transaction: an order placed a moment ago still blocks it.
+      const orders = await tx.order.count({ where: { userId: id } });
+      assertCanDeleteUser({ id, role: user.role, orderCount: orders }, actor);
       await tx.review.deleteMany({ where: { userId: id } });
       await tx.user.delete({ where: { id } });
     });
 
-    this.logger.log(
-      `User deleted: ${id} (${user.email}); ${user._count.orders} order(s) kept, unlinked`,
-    );
+    this.logger.log(`User deleted: ${id} (${user.email})`);
     return { deleted: true, id };
   }
 }
