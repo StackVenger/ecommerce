@@ -1,7 +1,8 @@
-import DealsCategoryView from './deals-category-view';
 
 import { allProducts } from '@/lib/deals';
 import { serverGetRaw } from '@/lib/server-api';
+
+import DealsCategoryView from './deals-category-view';
 
 /** Built on first visit, then cached and refreshed every 5 minutes. */
 export const revalidate = 300;
