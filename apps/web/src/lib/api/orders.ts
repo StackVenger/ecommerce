@@ -126,6 +126,8 @@ export function getStatusLabel(status: string): string {
     SHIPPED: 'Shipped',
     DELIVERED: 'Delivered',
     CANCELLED: 'Cancelled',
+    RETURNED: 'Returned',
+    REFUNDED: 'Refunded',
   };
 
   return labels[status] || status;
