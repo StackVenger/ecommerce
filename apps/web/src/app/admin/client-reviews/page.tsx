@@ -228,7 +228,7 @@ export default function AdminClientReviewsPage() {
                 <img
                   src={review.imageUrl}
                   alt={review.caption || `Review photo ${i + 1}`}
-                  className="aspect-[4/5] w-full object-contain"
+                  className="aspect-[4/5] w-full object-cover object-center"
                 />
                 <span className="absolute left-2 top-2 bg-black/60 px-1.5 py-0.5 text-xs font-semibold text-white">
                   {i + 1}
