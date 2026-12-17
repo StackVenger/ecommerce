@@ -6,7 +6,7 @@ export interface AccountViewer {
 
 /**
  * What the signed-in admin may do to an account. Mirrors the API rules:
- * nobody deactivates or deletes themselves; only a super admin touches a
+ * nobody deactivates or deletes themselves; an admin deactivates customers only; only a super admin touches a
  * super admin; only a super admin deletes, and never an account with orders
  * (deactivate it instead).
  */
@@ -16,7 +16,6 @@ export function accountActions(
 ): { isSelf: boolean; canToggle: boolean; canDelete: boolean; deleteBlocked: string | null } {
   const isSelf = Boolean(viewer?.id) && viewer?.id === target.id;
   const isSuper = viewer?.role === 'SUPER_ADMIN';
-  const protectedTarget = target.role === 'SUPER_ADMIN' && !isSuper;
   let deleteBlocked: string | null = null;
   if (isSelf) {
     deleteBlocked = 'You can’t delete your own account';
@@ -27,7 +26,7 @@ export function accountActions(
   }
   return {
     isSelf,
-    canToggle: !isSelf && !protectedTarget,
+    canToggle: !isSelf && (isSuper || target.role === 'CUSTOMER'),
     canDelete: deleteBlocked === null,
     deleteBlocked,
   };

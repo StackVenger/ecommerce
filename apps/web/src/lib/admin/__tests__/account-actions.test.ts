@@ -19,6 +19,19 @@ describe('accountActions', () => {
     ).toBe(true);
   });
 
+  it('admins deactivate customers only; super admins anyone but themselves', () => {
+    expect(accountActions({ id: 'c1', role: 'CUSTOMER', orderCount: 0 }, admin).canToggle).toBe(
+      true,
+    );
+    expect(accountActions({ id: 'a2', role: 'ADMIN', orderCount: 0 }, admin).canToggle).toBe(false);
+    expect(accountActions({ id: 'v1', role: 'VENDOR', orderCount: 0 }, admin).canToggle).toBe(
+      false,
+    );
+    expect(accountActions({ id: 'a2', role: 'ADMIN', orderCount: 0 }, superAdmin).canToggle).toBe(
+      true,
+    );
+  });
+
   it('nobody deletes an account with orders', () => {
     const r = accountActions({ id: 'c1', role: 'CUSTOMER', orderCount: 3 }, superAdmin);
     expect(r).toMatchObject({ canDelete: false, canToggle: true });

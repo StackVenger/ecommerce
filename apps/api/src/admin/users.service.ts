@@ -49,6 +49,20 @@ export function assertNotSelf(targetId: string, actor: UserActor, action: string
 }
 
 /**
+ * Who may deactivate or reactivate an account: a super admin anyone but
+ * themselves; an admin customers only.
+ */
+export function assertCanChangeStatus(
+  target: { id: string; role?: string },
+  actor: UserActor,
+): void {
+  assertNotSelf(target.id, actor, 'deactivate');
+  if (actor.role !== 'SUPER_ADMIN' && target.role !== 'CUSTOMER') {
+    throw new ForbiddenException('Admins can deactivate customer accounts only.');
+  }
+}
+
+/**
  * Who may delete an account: only a super admin, never their own, and never
  * one with orders (orders, invoices and returns must keep their customer);
  * deactivate those instead.
@@ -215,7 +229,7 @@ export class AdminUsersService {
     assertCanManageUser((current as { role?: string }).role, actor);
     const cur = current as { role?: string; status?: string };
     if (dto.status !== undefined && dto.status !== cur.status) {
-      assertNotSelf(id, actor, 'deactivate');
+      assertCanChangeStatus({ id, role: cur.role }, actor);
     }
     if (dto.role !== undefined && dto.role !== cur.role) {
       assertNotSelf(id, actor, 'change the role of');
@@ -305,6 +319,7 @@ export class AdminUsersService {
     assertNotSelf(id, actor, 'deactivate');
     const user = await this.findById(id);
     assertCanManageUser((user as { role?: string }).role, actor);
+    assertCanChangeStatus({ id, role: (user as { role?: string }).role }, actor);
     const newStatus = user.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
 
     return this.prisma.user.update({
