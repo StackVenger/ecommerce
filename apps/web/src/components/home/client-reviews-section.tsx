@@ -50,7 +50,7 @@ export function ClientReviewsSection({
                 alt={alt(review, i)}
                 loading="lazy"
                 draggable={false}
-                className="aspect-[4/5] w-full object-contain transition-transform duration-500 group-hover:scale-[1.03]"
+                className="aspect-[4/5] h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
               />
             </button>
             {review.caption && (
