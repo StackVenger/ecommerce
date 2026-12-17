@@ -7,8 +7,8 @@ export interface AccountViewer {
 /**
  * What the signed-in admin may do to an account. Mirrors the API rules:
  * nobody deactivates or deletes themselves; only a super admin touches a
- * super admin; an admin deletes only accounts without orders (deactivate
- * the rest); a super admin deletes anyone else.
+ * super admin; only a super admin deletes, and never an account with orders
+ * (deactivate it instead).
  */
 export function accountActions(
   target: { id: string; role?: string; orderCount: number },
@@ -20,10 +20,10 @@ export function accountActions(
   let deleteBlocked: string | null = null;
   if (isSelf) {
     deleteBlocked = 'You can’t delete your own account';
-  } else if (protectedTarget) {
-    deleteBlocked = 'Only a super admin can delete a super admin';
-  } else if (target.orderCount > 0 && !isSuper) {
-    deleteBlocked = `Has ${target.orderCount} order${target.orderCount === 1 ? '' : 's'}, so only a super admin can delete it. Deactivate it instead.`;
+  } else if (!isSuper) {
+    deleteBlocked = 'Only a super admin can delete accounts. Deactivate it instead.';
+  } else if (target.orderCount > 0) {
+    deleteBlocked = `Has ${target.orderCount} order${target.orderCount === 1 ? '' : 's'}, so it can’t be deleted. Deactivate it instead.`;
   }
   return {
     isSelf,
@@ -33,10 +33,7 @@ export function accountActions(
   };
 }
 
-/** The confirm-dialog text for deleting an account. */
-export function deleteAccountDescription(orderCount: number): string {
-  const removed = 'Removes the account with its saved addresses, cart, wishlist and reviews.';
-  return orderCount > 0
-    ? `${removed} Their ${orderCount} order${orderCount === 1 ? '' : 's'} stay in Orders with their name, email and phone. This can’t be undone.`
-    : `${removed} This can’t be undone.`;
+/** The confirm-dialog text for deleting an account (only ones without orders can be). */
+export function deleteAccountDescription(_orderCount = 0): string {
+  return 'Removes the account with its saved addresses, cart, wishlist and reviews. This can’t be undone.';
 }
