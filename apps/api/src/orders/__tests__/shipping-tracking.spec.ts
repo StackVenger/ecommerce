@@ -6,6 +6,7 @@ describe('OrdersService.updateStatus — courier tracking', () => {
   function build(status: string) {
     const tx: any = {
       order: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         update: jest.fn().mockResolvedValue({ id: 'o1', shippingCost: 60, items: [] }),
       },
       orderShipping: { upsert: jest.fn(), updateMany: jest.fn() },
