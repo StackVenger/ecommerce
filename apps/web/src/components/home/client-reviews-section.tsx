@@ -40,7 +40,7 @@ export function ClientReviewsSection({
         />
         <ScrollRail
           label={heading}
-          autoPlayMs={4000}
+          autoPlayMs={3000}
           itemClassName="w-[72%] sm:w-[40%] md:w-[31%] lg:w-[23.5%]"
         >
           {reviews.map((review, i) => (
