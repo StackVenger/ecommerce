@@ -16,10 +16,10 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 
+import { accountDeactivatedError } from './account-deactivated';
 import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
-import { DeleteAccountDto } from './dto/delete-account.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
@@ -234,11 +234,6 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    // Check if the account is active
-    if (user.status !== 'ACTIVE') {
-      throw new UnauthorizedException('Your account has been deactivated. Please contact support.');
-    }
-
     // Social/phone users don't have a password — they must use their provider
     if (!user.password) {
       throw new UnauthorizedException(
@@ -251,6 +246,12 @@ export class AuthService {
 
     if (!isPasswordValid) {
       throw new UnauthorizedException('Invalid email or password');
+    }
+
+    // Only after the right password, so a stranger can't tell the account
+    // is deactivated.
+    if (user.status !== 'ACTIVE') {
+      throw await accountDeactivatedError(this.prisma);
     }
 
     // Generate tokens (extend refresh token for "remember me")
@@ -576,8 +577,9 @@ export class AuthService {
       return { message: successMessage };
     }
 
+    // The shop owner wants a deactivated customer told why no link comes.
     if (user.status !== 'ACTIVE') {
-      return { message: successMessage };
+      throw await accountDeactivatedError(this.prisma);
     }
 
     // Rate limit: don't allow reset requests within 60 seconds
@@ -635,6 +637,7 @@ export class AuthService {
         id: true,
         email: true,
         password: true,
+        status: true,
       },
     });
 
@@ -642,6 +645,10 @@ export class AuthService {
       throw new BadRequestException(
         'Invalid or expired reset token. Please request a new password reset.',
       );
+    }
+
+    if (user.status !== 'ACTIVE') {
+      throw await accountDeactivatedError(this.prisma);
     }
 
     // Ensure the new password is different from the current one (if they have one)
@@ -929,43 +936,5 @@ export class AuthService {
     this.logger.log(`Profile updated for user: ${updatedUser.email}`);
 
     return { ...updatedUser, ...(await this.staffAccess(updatedUser.id, updatedUser.role)) };
-  }
-
-  /**
-   * Permanently delete the authenticated user's account. The Prisma schema
-   * cascade-deletes most owned rows (accounts, addresses, carts, wishlists,
-   * notifications, audit logs); orders are preserved with userId set to null
-   * (Order.userId is nullable). Reviews have a non-nullable userId without
-   * a cascade rule, so we delete them explicitly inside a transaction.
-   */
-  async deleteAccount(userId: string, dto: DeleteAccountDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, email: true, password: true },
-    });
-
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    // Password-backed accounts must confirm their current password before
-    // deletion. Social-only accounts (no password) skip this — possessing
-    // a valid JWT for the user is the proof of identity.
-    if (user.password) {
-      if (!dto.password) {
-        throw new BadRequestException('Password is required to delete this account');
-      }
-      const ok = await bcrypt.compare(dto.password, user.password);
-      if (!ok) {
-        throw new UnauthorizedException('Incorrect password');
-      }
-    }
-
-    await this.prisma.$transaction([
-      this.prisma.review.deleteMany({ where: { userId } }),
-      this.prisma.user.delete({ where: { id: userId } }),
-    ]);
-
-    this.logger.log(`Account deleted: ${user.email}`);
   }
 }

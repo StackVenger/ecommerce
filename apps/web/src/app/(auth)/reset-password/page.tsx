@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { resetPassword } from '@/lib/api/auth';
@@ -102,7 +103,10 @@ function ResetPasswordContent() {
       setIsSuccess(true);
     } catch (error) {
       if (error instanceof ApiClientError) {
-        if (error.status === 400 && error.code === 'TOKEN_EXPIRED') {
+        if (error.status === 403) {
+          toast.error('Account deactivated', { description: error.message, duration: 12000 });
+          setServerError(error.message);
+        } else if (error.status === 400 && error.code === 'TOKEN_EXPIRED') {
           setServerError('This reset link has expired. Please request a new one.');
         } else if (error.details) {
           Object.entries(error.details).forEach(([field, messages]) => {

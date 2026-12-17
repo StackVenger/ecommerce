@@ -8,6 +8,7 @@ import * as bcrypt from 'bcrypt';
 import * as admin from 'firebase-admin';
 import { OAuth2Client } from 'google-auth-library';
 
+import { accountDeactivatedError } from './account-deactivated';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -416,7 +417,7 @@ export class SocialAuthService {
 
   private async loginSocialUser(user: any) {
     if (user.status !== 'ACTIVE') {
-      throw new UnauthorizedException('Your account has been deactivated. Please contact support.');
+      throw await accountDeactivatedError(this.prisma);
     }
 
     const tokens = await this.authService.generateTokens(user.id, user.email, user.role);

@@ -1,19 +1,7 @@
 'use client';
 
-import {
-  User,
-  Camera,
-  Save,
-  Phone,
-  Mail,
-  Loader2,
-  CheckCircle,
-  Trash2,
-  AlertTriangle,
-} from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { User, Camera, Save, Phone, Mail, Loader2, CheckCircle } from 'lucide-react';
 import { useState, useRef } from 'react';
-import { toast } from 'sonner';
 
 import { PageHeader } from '@/components/ui/bento';
 import { useAuth } from '@/hooks/use-auth';
@@ -21,8 +9,7 @@ import { updateProfile as updateProfileApi } from '@/lib/api/auth';
 import { apiClient, ApiClientError } from '@/lib/api/client';
 
 export default function ProfilePage() {
-  const { user, refreshUser, deleteAccount } = useAuth();
-  const router = useRouter();
+  const { user, refreshUser } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [formData, setFormData] = useState({
@@ -34,34 +21,6 @@ export default function ProfilePage() {
   const [isSaving, setIsSaving] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [error, setError] = useState('');
-
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [deletePassword, setDeletePassword] = useState('');
-  const [deleteConfirmation, setDeleteConfirmation] = useState('');
-  const [deleteError, setDeleteError] = useState('');
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  const handleDeleteAccount = async () => {
-    setDeleteError('');
-    if (deleteConfirmation !== 'DELETE') {
-      setDeleteError('Type DELETE in capital letters to confirm.');
-      return;
-    }
-    setIsDeleting(true);
-    try {
-      await deleteAccount(deletePassword || undefined);
-      toast.success('Your account has been deleted.');
-      router.push('/');
-      router.refresh();
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        setDeleteError(err.message || 'Could not delete account.');
-      } else {
-        setDeleteError('Could not delete account. Please try again.');
-      }
-      setIsDeleting(false);
-    }
-  };
 
   const handleAvatarClick = () => {
     fileInputRef.current?.click();
@@ -310,125 +269,6 @@ export default function ProfilePage() {
           </div>
         </form>
       </div>
-
-      {/* Danger Zone */}
-      <section className="bento-card flex flex-col gap-5 border-rose-100 p-6 sm:flex-row sm:items-center sm:p-8">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-500">
-          <AlertTriangle className="h-6 w-6" strokeWidth={2.25} />
-        </div>
-        <div className="flex-1">
-          <p className="eyebrow text-rose-500">Danger zone</p>
-          <h3 className="mt-1 text-base font-black tracking-tight text-gray-900">Delete account</h3>
-          <p className="mt-1 text-xs font-medium text-gray-500">
-            Permanently delete your account and personal data. Past orders are kept for our records
-            but will no longer be linked to you. This cannot be undone.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            setShowDeleteDialog(true);
-            setDeletePassword('');
-            setDeleteConfirmation('');
-            setDeleteError('');
-          }}
-          className="btn btn-danger-soft shrink-0"
-        >
-          <Trash2 className="h-4 w-4" strokeWidth={2.5} />
-          Delete my account
-        </button>
-      </section>
-
-      {/* Delete confirmation dialog */}
-      {showDeleteDialog && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
-          onClick={() => !isDeleting && setShowDeleteDialog(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-[2rem] border border-foreground/[0.04] bg-card p-6 shadow-2xl sm:p-8"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-account-title"
-          >
-            <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-500">
-              <AlertTriangle className="h-7 w-7" strokeWidth={2.25} />
-            </div>
-            <h3
-              id="delete-account-title"
-              className="text-xl font-black tracking-tight text-gray-900"
-            >
-              Delete account permanently?
-            </h3>
-            <p className="mb-5 mt-2 text-sm font-medium text-gray-500">
-              This will remove your profile, addresses, cart, wishlist, reviews and notifications.
-              Orders you placed will be kept but disconnected from your account.
-            </p>
-
-            <div className="space-y-4">
-              <div>
-                <label htmlFor="delete-password" className="field-label">
-                  Current password{' '}
-                  <span className="font-medium text-gray-400">
-                    (leave blank if you signed up with Google)
-                  </span>
-                </label>
-                <input
-                  id="delete-password"
-                  type="password"
-                  value={deletePassword}
-                  onChange={(e) => setDeletePassword(e.target.value)}
-                  placeholder="Your password"
-                  className="field-input focus:border-rose-300 focus:ring-rose-500/10"
-                  disabled={isDeleting}
-                />
-              </div>
-              <div>
-                <label htmlFor="delete-confirm" className="field-label">
-                  Type <span className="font-mono font-black text-rose-600">DELETE</span> to confirm
-                </label>
-                <input
-                  id="delete-confirm"
-                  type="text"
-                  value={deleteConfirmation}
-                  onChange={(e) => setDeleteConfirmation(e.target.value)}
-                  placeholder="DELETE"
-                  className="field-input focus:border-rose-300 focus:ring-rose-500/10"
-                  disabled={isDeleting}
-                  autoComplete="off"
-                />
-              </div>
-            </div>
-
-            {deleteError && <p className="field-error mt-3">{deleteError}</p>}
-
-            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                onClick={() => setShowDeleteDialog(false)}
-                disabled={isDeleting}
-                className="btn btn-soft"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleDeleteAccount}
-                disabled={isDeleting || deleteConfirmation !== 'DELETE'}
-                className="btn btn-danger"
-              >
-                {isDeleting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Trash2 className="h-4 w-4" strokeWidth={2.5} />
-                )}
-                {isDeleting ? 'Deleting...' : 'Delete account'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

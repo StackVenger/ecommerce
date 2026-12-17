@@ -27,6 +27,8 @@ import {
   SectionHeader,
   StatCard,
 } from '@/components/ui/bento';
+import { useAuth } from '@/hooks/use-auth';
+import { accountActions, deleteAccountDescription } from '@/lib/admin/account-actions';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
 
@@ -72,6 +74,7 @@ export default function AdminCustomerDetailPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const { confirm, dialog } = useConfirm();
+  const { user: viewer } = useAuth();
 
   const load = useCallback(async () => {
     if (!id) {
@@ -106,7 +109,7 @@ export default function AdminCustomerDetailPage() {
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('Toggle active failed:', err);
-      toast.error('Action failed');
+      toast.error(getApiErrorMessage(err, 'Action failed'));
     } finally {
       setBusy(false);
     }
@@ -118,7 +121,7 @@ export default function AdminCustomerDetailPage() {
     }
     const ok = await confirm({
       title: 'Delete this customer?',
-      description: `${user.email} will be removed permanently along with their saved addresses. Their orders stay in the system with the email kept for reference.`,
+      description: deleteAccountDescription(user._count?.orders ?? user.orders?.length ?? 0),
       confirmLabel: 'Delete customer',
       tone: 'danger',
     });
@@ -133,7 +136,7 @@ export default function AdminCustomerDetailPage() {
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('Delete failed:', err);
-      toast.error('Delete failed');
+      toast.error(getApiErrorMessage(err, 'Delete failed'));
       setBusy(false);
     }
   };
@@ -156,6 +159,10 @@ export default function AdminCustomerDetailPage() {
     );
   }
 
+  const can = accountActions(
+    { id: user.id, role: user.role, orderCount: user._count?.orders ?? user.orders?.length ?? 0 },
+    viewer,
+  );
   const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ') || 'Unnamed customer';
   const initials =
     [user.firstName, user.lastName]
@@ -179,23 +186,28 @@ export default function AdminCustomerDetailPage() {
         description={user.email}
         actions={
           <>
-            <button
-              type="button"
-              onClick={toggleActive}
-              disabled={busy}
-              className="btn btn-secondary"
-            >
-              {user.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-            </button>
-            <button
-              type="button"
-              onClick={deleteCustomer}
-              disabled={busy}
-              className="btn btn-danger"
-            >
-              <UserX className="h-4 w-4" strokeWidth={2.5} />
-              Delete
-            </button>
+            {can.canToggle && (
+              <button
+                type="button"
+                onClick={toggleActive}
+                disabled={busy}
+                className="btn btn-secondary"
+              >
+                {user.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+              </button>
+            )}
+            {!can.isSelf && (
+              <button
+                type="button"
+                onClick={deleteCustomer}
+                disabled={busy || !can.canDelete}
+                title={can.deleteBlocked ?? undefined}
+                className="btn btn-danger"
+              >
+                <UserX className="h-4 w-4" strokeWidth={2.5} />
+                Delete
+              </button>
+            )}
           </>
         }
       />

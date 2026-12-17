@@ -1,5 +1,6 @@
 import {
   Controller,
+  ForbiddenException,
   Get,
   Post,
   Patch,
@@ -17,7 +18,6 @@ import { Request } from 'express';
 import { AuthService } from './auth.service';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
-import { DeleteAccountDto } from './dto/delete-account.dto';
 import { FacebookAuthDto } from './dto/facebook-auth.dto';
 import { FirebaseAuthDto } from './dto/firebase-auth.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
@@ -357,18 +357,15 @@ export class AuthController {
 
   /**
    * DELETE /auth/me
-   * Permanently delete the authenticated user's account.
-   * Requires the current password for password-backed accounts.
+   * Customers can't delete their own account: orders, invoices and returns
+   * must stay linked to a real customer. An admin can deactivate it, and a
+   * super admin can delete it.
    */
   @Delete('me')
   @UseGuards(JwtAuthGuard)
-  @HttpCode(HttpStatus.OK)
-  async deleteAccount(@CurrentUser('id') userId: string, @Body() dto: DeleteAccountDto) {
-    await this.authService.deleteAccount(userId, dto);
-
-    return {
-      statusCode: HttpStatus.OK,
-      message: 'Account deleted successfully',
-    };
+  deleteAccount(): never {
+    throw new ForbiddenException(
+      'Accounts can’t be deleted from the profile. Please contact us if you want your account closed.',
+    );
   }
 }

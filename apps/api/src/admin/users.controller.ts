@@ -25,7 +25,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 /** The signed-in admin as the users service needs it (role and any staff-role limits). */
 function actorOf(user: AuthenticatedUser): UserActor {
   const u = user as AuthenticatedUser & { staffPermissions?: string[] | null };
-  return { role: u.role, staffPermissions: u.staffPermissions ?? null };
+  return { id: u.id, role: u.role, staffPermissions: u.staffPermissions ?? null };
 }
 
 @Controller('admin/users')
@@ -75,6 +75,6 @@ export class AdminUsersController {
 
   @Delete(':id')
   async remove(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
-    return { data: await this.usersService.remove(id, user.id, actorOf(user)) };
+    return { data: await this.usersService.remove(id, actorOf(user)) };
   }
 }

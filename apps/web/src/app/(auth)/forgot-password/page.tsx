@@ -15,6 +15,7 @@ import { ArrowLeft, Mail } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { forgotPassword } from '@/lib/api/auth';
@@ -59,7 +60,10 @@ export default function ForgotPasswordPage() {
       if (error instanceof ApiClientError) {
         // Don't reveal whether the email exists — show success anyway
         // unless it's a rate-limit or server error
-        if (error.status === 429) {
+        if (error.status === 403) {
+          toast.error('Account deactivated', { description: error.message, duration: 12000 });
+          setServerError(error.message);
+        } else if (error.status === 429) {
           setServerError('Too many requests. Please wait a few minutes before trying again.');
         } else if (error.isServerError) {
           setServerError('Something went wrong on our end. Please try again later.');

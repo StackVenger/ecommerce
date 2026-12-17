@@ -12,6 +12,7 @@ import { AccountStatusPill, RolePill } from '@/components/admin/users/user-pills
 import { EmptyState, LoadingState, PageHeader, SectionHeader } from '@/components/ui/bento';
 import { PasswordInput } from '@/components/ui/password-input';
 import { useAuth } from '@/hooks/use-auth';
+import { accountActions, deleteAccountDescription } from '@/lib/admin/account-actions';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
 
@@ -155,7 +156,7 @@ export default function AdminUserDetailPage() {
   const handleDelete = async () => {
     const ok = await confirm({
       title: 'Delete this user?',
-      description: 'This permanently removes the account and all of their data.',
+      description: deleteAccountDescription(user?._count?.orders ?? 0),
       confirmLabel: 'Delete',
       tone: 'danger',
     });
@@ -188,6 +189,11 @@ export default function AdminUserDetailPage() {
       />
     );
   }
+
+  const can = accountActions(
+    { id: user.id, role: user.role, orderCount: user._count?.orders ?? 0 },
+    viewer as { id?: string; role?: string } | null,
+  );
 
   return (
     <div>
@@ -223,9 +229,17 @@ export default function AdminUserDetailPage() {
             >
               {editing ? 'Cancel' : 'Edit'}
             </button>
-            <button type="button" onClick={handleDelete} className="btn btn-danger-soft">
-              Delete
-            </button>
+            {!can.isSelf && (
+              <button
+                type="button"
+                onClick={handleDelete}
+                className="btn btn-danger-soft"
+                disabled={!can.canDelete}
+                title={can.deleteBlocked ?? undefined}
+              >
+                Delete
+              </button>
+            )}
           </>
         }
       />

@@ -8,6 +8,8 @@ import { toast } from 'sonner';
 import { ListPagination } from '@/components/admin/list-pagination';
 import { RolePill } from '@/components/admin/users/user-pills';
 import { EmptyState, LoadingState, PageHeader } from '@/components/ui/bento';
+import { useAuth } from '@/hooks/use-auth';
+import { accountActions } from '@/lib/admin/account-actions';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
 
@@ -31,6 +33,7 @@ interface Pagination {
 }
 
 export default function AdminUsersPage() {
+  const { user: viewer } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [pagination, setPagination] = useState<Pagination | null>(null);
   const [search, setSearch] = useState('');
@@ -187,16 +190,30 @@ export default function AdminUsersPage() {
                       {user._count.orders}
                     </td>
                     <td className="text-center">
-                      <button
-                        type="button"
-                        onClick={() => toggleActive(user.id)}
-                        title="Toggle active status"
-                        className={`pill transition-transform hover:scale-105 ${
-                          user.status === 'ACTIVE' ? 'pill-success' : 'pill-danger'
-                        }`}
-                      >
-                        {user.status === 'ACTIVE' ? 'Active' : 'Inactive'}
-                      </button>
+                      {accountActions(
+                        { id: user.id, role: user.role, orderCount: user._count.orders },
+                        viewer,
+                      ).canToggle ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleActive(user.id)}
+                          title="Toggle active status"
+                          className={`pill transition-transform hover:scale-105 ${
+                            user.status === 'ACTIVE' ? 'pill-success' : 'pill-danger'
+                          }`}
+                        >
+                          {user.status === 'ACTIVE' ? 'Active' : 'Inactive'}
+                        </button>
+                      ) : (
+                        <span
+                          className={`pill transition-transform hover:scale-105 ${
+                            user.status === 'ACTIVE' ? 'pill-success' : 'pill-danger'
+                          }`}
+                          title="This account’s status can’t be changed by you"
+                        >
+                          {user.status === 'ACTIVE' ? 'Active' : 'Inactive'}
+                        </span>
+                      )}
                     </td>
                     <td className="pr-4 text-right">
                       <Link href={`/admin/users/${user.id}`} className="btn btn-soft btn-sm">

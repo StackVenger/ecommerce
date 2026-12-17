@@ -8,6 +8,8 @@ import { ListPagination } from '@/components/admin/list-pagination';
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
 import { AccountStatusPill, RolePill } from '@/components/admin/users/user-pills';
 import { EmptyState, LoadingState, PageHeader } from '@/components/ui/bento';
+import { useAuth } from '@/hooks/use-auth';
+import { accountActions, deleteAccountDescription } from '@/lib/admin/account-actions';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
 
@@ -43,6 +45,7 @@ export default function AdminCustomersPage() {
     pages: 0,
   });
   const { confirm, dialog: confirmDialog } = useConfirm();
+  const { user: viewer } = useAuth();
 
   const fetchCustomers = useCallback(async () => {
     setLoading(true);
@@ -104,11 +107,10 @@ export default function AdminCustomersPage() {
     }
   };
 
-  const handleDelete = async (id: string, name: string) => {
+  const handleDelete = async (id: string, name: string, orderCount: number) => {
     const ok = await confirm({
       title: `Delete ${name}?`,
-      description:
-        'Permanently removes the account and all of their orders, reviews, addresses, cart, wishlist, and audit history. This cannot be undone.',
+      description: deleteAccountDescription(orderCount),
       confirmLabel: 'Delete',
       tone: 'danger',
     });
@@ -269,33 +271,47 @@ export default function AdminCustomersPage() {
                     </td>
                     <td className="pr-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => toggleStatus(customer.id)}
-                          className={`btn btn-sm ${
-                            customer.status === 'ACTIVE'
-                              ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
-                              : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                          }`}
-                        >
-                          {customer.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-                        </button>
-                        {customer.role !== 'SUPER_ADMIN' && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleDelete(
-                                customer.id,
-                                `${customer.firstName} ${customer.lastName}`.trim() ||
-                                  customer.email,
-                              )
-                            }
-                            className="btn btn-danger-soft btn-sm"
-                            title="Permanently delete this customer and all their data"
-                          >
-                            Delete
-                          </button>
-                        )}
+                        {(() => {
+                          const can = accountActions(
+                            { id: customer.id, role: customer.role, orderCount: customer.orders },
+                            viewer,
+                          );
+                          return (
+                            <>
+                              {can.canToggle && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleStatus(customer.id)}
+                                  className={`btn btn-sm ${
+                                    customer.status === 'ACTIVE'
+                                      ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                                      : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                  }`}
+                                >
+                                  {customer.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+                                </button>
+                              )}
+                              {!can.isSelf && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleDelete(
+                                      customer.id,
+                                      `${customer.firstName} ${customer.lastName}`.trim() ||
+                                        customer.email,
+                                      customer.orders,
+                                    )
+                                  }
+                                  className="btn btn-danger-soft btn-sm"
+                                  disabled={!can.canDelete}
+                                  title={can.deleteBlocked ?? 'Delete this account'}
+                                >
+                                  Delete
+                                </button>
+                              )}
+                            </>
+                          );
+                        })()}
                       </div>
                     </td>
                   </tr>
