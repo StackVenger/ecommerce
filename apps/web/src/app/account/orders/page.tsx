@@ -6,6 +6,7 @@ import {
   CheckCircle,
   Truck,
   XCircle,
+  RotateCcw,
   Settings,
   ChevronLeft,
   ChevronRight,
@@ -31,6 +32,7 @@ const statusTabs = [
   { key: 'SHIPPED', label: 'Shipped', icon: Truck },
   { key: 'DELIVERED', label: 'Delivered', icon: CheckCircle },
   { key: 'CANCELLED', label: 'Cancelled', icon: XCircle },
+  { key: 'RETURNED', label: 'Returned', icon: RotateCcw },
 ];
 
 // Lives inside the order-card <Link>, so the click handler must stop
@@ -119,7 +121,7 @@ export default function OrderHistoryPage() {
       {/* Status filter, phones / tablets: every status visible at once as tiles
           (a sideways-scrolling row hid the later ones). */}
       <div
-        className="grid grid-cols-4 gap-2 sm:grid-cols-7 lg:hidden"
+        className="grid grid-cols-4 gap-2 sm:grid-cols-8 lg:hidden"
         role="group"
         aria-label="Filter orders by status"
       >

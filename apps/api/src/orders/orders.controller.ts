@@ -119,7 +119,7 @@ export class OrdersController {
   /**
    * Get the authenticated user's orders (paginated).
    *
-   * GET /orders?page=1&limit=10
+   * GET /orders?page=1&limit=10&status=RETURNED
    */
   @Get('orders')
   @UseGuards(JwtAuthGuard)
@@ -127,8 +127,9 @@ export class OrdersController {
     @CurrentUser() user: AuthenticatedUser,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+    @Query('status') status?: string,
   ) {
-    return this.ordersService.findUserOrders(user.id, { page, limit });
+    return this.ordersService.findUserOrders(user.id, { page, limit, status });
   }
 
   /**

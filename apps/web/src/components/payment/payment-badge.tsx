@@ -75,6 +75,12 @@ const statusConfig: Record<string, { label: string; bg: string; text: string; do
     text: 'text-gray-600',
     dot: 'bg-gray-500',
   },
+  RETURNED: {
+    label: 'Returned',
+    bg: 'bg-amber-50',
+    text: 'text-amber-700',
+    dot: 'bg-amber-500',
+  },
 };
 
 const sizeClasses = {

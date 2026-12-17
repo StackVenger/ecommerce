@@ -91,6 +91,8 @@ interface CheckoutValidation {
 interface PaginationOptions {
   page: number;
   limit: number;
+  /** Only orders in this status; unknown values are ignored. */
+  status?: string;
 }
 
 /**
@@ -902,10 +904,16 @@ export class OrdersService {
   async findUserOrders(userId: string, options: PaginationOptions) {
     const { page, limit } = options;
     const skip = (page - 1) * limit;
+    // The status tabs on the customer's order list send ?status=; it used to
+    // be ignored, so every tab listed every order.
+    const status = (Object.values(OrderStatus) as string[]).includes(options.status ?? '')
+      ? (options.status as OrderStatus)
+      : undefined;
+    const where = { userId, ...(status ? { status } : {}) };
 
     const [orders, total] = await Promise.all([
       this.prisma.order.findMany({
-        where: { userId },
+        where,
         include: {
           items: {
             select: {
@@ -923,7 +931,7 @@ export class OrdersService {
         skip,
         take: limit,
       }),
-      this.prisma.order.count({ where: { userId } }),
+      this.prisma.order.count({ where }),
     ]);
 
     return {

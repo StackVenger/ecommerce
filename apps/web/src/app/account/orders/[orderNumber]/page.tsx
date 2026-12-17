@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, CreditCard, MapPin, Receipt, Truck, XCircle } from 'lucide-react';
+import { CheckCircle2, CreditCard, MapPin, Receipt, RotateCcw, Truck, XCircle } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 
 import { EmptyState, LoadingState } from '@/components/ui/bento';
 import { getApiErrorMessage } from '@/lib/api/errors';
-import { getOrderByNumber, cancelOrder, type OrderDetail } from '@/lib/api/orders';
+import { getOrderByNumber, cancelOrder, getStatusLabel, type OrderDetail } from '@/lib/api/orders';
 
 // ──────────────────────────────────────────────────────────
 // Order Status Timeline
@@ -24,6 +24,16 @@ const STATUS_STEPS = [
 ];
 
 const CANCELLED_STATUS = { key: 'CANCELLED', label: 'Cancelled' };
+const RETURNED_STATUS = { key: 'RETURNED', label: 'Returned' };
+
+const PAYMENT_STATUS_LABELS: Record<string, string> = {
+  PENDING: 'Pending',
+  PAID: 'Paid',
+  REFUNDED: 'Refunded',
+  PARTIALLY_REFUNDED: 'Partially refunded',
+  FAILED: 'Failed',
+  CANCELLED: 'Cancelled',
+};
 
 function getReachedStatuses(currentStatus: string): string[] {
   if (currentStatus === 'CANCELLED' || currentStatus === 'REFUNDED') {
@@ -54,8 +64,18 @@ function StatusTimeline({
   cancelledAt,
 }: StatusTimelineProps) {
   const isCancelled = currentStatus === 'CANCELLED' || currentStatus === 'REFUNDED';
-  const reached = getReachedStatuses(currentStatus);
-  const steps = isCancelled ? [...STATUS_STEPS.slice(0, 1), CANCELLED_STATUS] : STATUS_STEPS;
+  // A returned order went out (and was delivered, if it has a delivery
+  // date) and then came back: those steps, then "Returned".
+  const isReturned = currentStatus === 'RETURNED';
+  const returnedAfter = STATUS_STEPS.findIndex(
+    (s) => s.key === (deliveredAt ? 'DELIVERED' : 'SHIPPED'),
+  );
+  const steps = isCancelled
+    ? [...STATUS_STEPS.slice(0, 1), CANCELLED_STATUS]
+    : isReturned
+      ? [...STATUS_STEPS.slice(0, returnedAfter + 1), RETURNED_STATUS]
+      : STATUS_STEPS;
+  const reached = isReturned ? steps.map((s) => s.key) : getReachedStatuses(currentStatus);
 
   const getTimestamp = (key: string): string | null => {
     switch (key) {
@@ -85,7 +105,7 @@ function StatusTimeline({
       {steps.map((step, index) => {
         const isReached = reached.includes(step.key);
         const isCurrent = step.key === currentStatus;
-        const isCancelledStep = step.key === 'CANCELLED';
+        const isCancelledStep = step.key === 'CANCELLED' || step.key === 'RETURNED';
         const timestamp = getTimestamp(step.key);
         const isLast = index === steps.length - 1;
 
@@ -106,7 +126,11 @@ function StatusTimeline({
                 {isReached && !isCurrent && !isCancelledStep ? (
                   <CheckCircle2 className="h-5 w-5" strokeWidth={2} />
                 ) : isCancelledStep ? (
-                  <XCircle className="h-5 w-5" strokeWidth={2} />
+                  step.key === 'RETURNED' ? (
+                    <RotateCcw className="h-5 w-5" strokeWidth={2} />
+                  ) : (
+                    <XCircle className="h-5 w-5" strokeWidth={2} />
+                  )
                 ) : (
                   index + 1
                 )}
@@ -170,6 +194,8 @@ function getStatusBadgeColor(status: string): string {
       return 'pill-danger';
     case 'REFUNDED':
       return 'pill-neutral';
+    case 'RETURNED':
+      return 'pill-warning';
     default:
       return 'pill-neutral';
   }
@@ -370,7 +396,9 @@ export default function OrderDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <span className={`pill ${getStatusBadgeColor(order.status)}`}>{order.status}</span>
+          <span className={`pill ${getStatusBadgeColor(order.status)}`}>
+            {getStatusLabel(order.status)}
+          </span>
 
           {canCancel && (
             <button
@@ -399,6 +427,16 @@ export default function OrderDetailPage() {
         {order.cancellationReason && (
           <div className="mt-6 border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
             <span className="font-semibold">Cancellation reason:</span> {order.cancellationReason}
+          </div>
+        )}
+        {order.status === 'RETURNED' && (
+          <div className="mt-6 border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            This order was returned.
+            {paymentStatus === 'REFUNDED'
+              ? ' Your payment has been refunded.'
+              : paymentStatus === 'PARTIALLY_REFUNDED'
+                ? ' Part of your payment has been refunded.'
+                : ''}
           </div>
         )}
       </section>
@@ -520,7 +558,10 @@ export default function OrderDetailPage() {
               </p>
               {paymentStatus && (
                 <p className="mt-1">
-                  Status: <span className="font-medium text-gray-900">{paymentStatus}</span>
+                  Status:{' '}
+                  <span className="font-medium text-gray-900">
+                    {PAYMENT_STATUS_LABELS[paymentStatus] ?? paymentStatus}
+                  </span>
                 </p>
               )}
             </div>
