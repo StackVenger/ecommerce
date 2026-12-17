@@ -207,6 +207,22 @@ export class CartService {
       });
     }
 
+    // Kept for Admin → Analytics: cart rows disappear at checkout or removal.
+    // Never lets a logging problem fail the add itself.
+    try {
+      await this.prisma.cartAddEvent.create({
+        data: {
+          productId: dto.productId,
+          variantId: dto.variantId || null,
+          quantity: dto.quantity,
+          userId: userId ?? null,
+          sessionId: userId ? null : (sessionId ?? null),
+        },
+      });
+    } catch {
+      // analytics only
+    }
+
     return this.getCartByIdSummary(cartSummary.id);
   }
 

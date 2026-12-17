@@ -41,15 +41,7 @@ export class SearchController {
       inStock: inStock === 'true',
     });
 
-    // Log search term for analytics (fire-and-forget). Admin staff browsing
-    // the storefront never count toward "Most Searched Terms".
-    const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
-    if (q?.trim() && !isAdmin) {
-      this.searchService
-        .logSearch(q, result.pagination?.total ?? 0)
-        // eslint-disable-next-line @typescript-eslint/no-empty-function
-        .catch(() => {});
-    }
+    // Searches are counted by the shop's browser (POST /track/search).
 
     return { data: result };
   }

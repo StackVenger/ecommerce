@@ -8,6 +8,7 @@ import { ProductCard, ProductCardSkeleton, ProductGrid } from '@/components/prod
 import { Breadcrumbs, EmptyState } from '@/components/ui/bento';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
+import { trackSearch } from '@/lib/analytics-track';
 import { apiClient } from '@/lib/api/client';
 import { listingVariant } from '@/lib/listing-variant';
 
@@ -124,6 +125,15 @@ export default function SearchView({
   // The server already loaded the first page for this query.
   const skipFirstFetch = useRef(initialRaw !== null);
   const { wishlist, toggleWishlist } = useWishlist();
+
+  // Log each new search once its results are known (for Admin → Analytics).
+  const trackedQuery = useRef('');
+  useEffect(() => {
+    if (q && !loading && pagination && trackedQuery.current !== q) {
+      trackedQuery.current = q;
+      trackSearch(q, pagination.total);
+    }
+  }, [q, loading, pagination]);
 
   const fetchResults = useCallback(async () => {
     if (!q) {

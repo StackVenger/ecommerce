@@ -243,6 +243,7 @@ model Product {
   questions   ProductQuestion[]
   wishlists   Wishlist[]
   viewEvents  ProductViewEvent[]
+  cartAddEvents CartAddEvent[]
   slugAliases ProductSlugAlias[]
 
   @@index([slug])
@@ -1000,6 +1001,25 @@ model ProductViewEvent {
   @@index([createdAt])
   @@index([productId, createdAt])
   @@map("product_view_events")
+}
+
+/// A product put in a cart. Kept after checkout or removal (cart rows are
+/// deleted then), so "added to cart" analytics see every add.
+model CartAddEvent {
+  id        String   @id @default(cuid())
+  productId String
+  variantId String?
+  quantity  Int      @default(1)
+  userId    String?
+  sessionId String?
+  createdAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([createdAt])
+  @@index([productId, createdAt])
+  @@map("cart_add_events")
 }
 
 model SearchLog {
