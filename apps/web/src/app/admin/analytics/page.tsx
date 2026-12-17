@@ -14,7 +14,11 @@ import {
 import { useEffect, useState, useCallback } from 'react';
 
 import { ConversionFunnel } from '@/components/admin/analytics/conversion-funnel';
-import { DateRangePicker, type DateRange } from '@/components/admin/analytics/date-range-picker';
+import {
+  DateRangePicker,
+  getPresetRange,
+  type DateRange,
+} from '@/components/admin/analytics/date-range-picker';
 import { MostSearchedChart } from '@/components/admin/analytics/most-searched-chart';
 import { MostViewedChart } from '@/components/admin/analytics/most-viewed-chart';
 import {
@@ -114,14 +118,13 @@ function RankTable<T>({
 // Analytics Page
 // ──────────────────────────────────────────────────────────
 
+/** Last month, in Bangladesh dates. */
 function getDefaultDateRange(): DateRange {
-  const now = new Date();
-  const start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-  return {
-    startDate: start.toISOString().slice(0, 10),
-    endDate: now.toISOString().slice(0, 10),
-  };
+  return getPresetRange('1m');
 }
+
+/** The page refreshes itself this often while it is open. */
+const REFRESH_MS = 60_000;
 
 export default function AnalyticsPage() {
   const [dateRange, setDateRange] = useState(getDefaultDateRange);
@@ -129,26 +132,50 @@ export default function AnalyticsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-      const result = await fetchAnalyticsOverview({
-        startDate: dateRange.startDate,
-        endDate: dateRange.endDate,
-        limit: 10,
-      });
-      setData(result);
-    } catch (err) {
-      setError('Failed to load analytics data');
-      console.error('Analytics error:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [dateRange]);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+
+  // `quiet`: a background refresh keeps the figures on screen.
+  const loadData = useCallback(
+    async (quiet = false) => {
+      try {
+        if (!quiet) {
+          setIsLoading(true);
+        }
+        setError(null);
+        const result = await fetchAnalyticsOverview({
+          startDate: dateRange.startDate,
+          endDate: dateRange.endDate,
+          limit: 10,
+        });
+        setData(result);
+        setUpdatedAt(new Date());
+      } catch (err) {
+        setError('Failed to load analytics data');
+        console.error('Analytics error:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [dateRange],
+  );
 
   useEffect(() => {
     loadData();
+  }, [loadData]);
+
+  // Live: refresh every minute while the tab is visible, and on return to it.
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState === 'visible') {
+        void loadData(true);
+      }
+    };
+    const timer = window.setInterval(tick, REFRESH_MS);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
   }, [loadData]);
 
   // ─── Loading State ──────────────────────────────────────────────────────
@@ -187,7 +214,7 @@ export default function AnalyticsPage() {
             <AlertTriangle className="h-6 w-6" strokeWidth={2.25} />
           </div>
           <p className="text-sm font-black text-gray-900">{error ?? 'Something went wrong'}</p>
-          <button type="button" onClick={loadData} className="btn btn-dark btn-sm">
+          <button type="button" onClick={() => loadData()} className="btn btn-dark btn-sm">
             Retry
           </button>
         </div>
@@ -197,13 +224,15 @@ export default function AnalyticsPage() {
 
   // ─── Main Content ───────────────────────────────────────────────────────
 
-  const totalSearches = data.mostSearched.reduce((sum, t) => sum + t.searchCount, 0);
-
   return (
     <div>
       <PageHeader
         title="Product Analytics"
-        description="Track product performance and customer behavior — values in BDT (৳)"
+        description={`Track product performance and customer behavior — values in BDT (৳)${
+          updatedAt
+            ? ` · Live, updated ${updatedAt.toLocaleTimeString('en-GB', { timeZone: 'Asia/Dhaka' })}`
+            : ''
+        }`}
         actions={<DateRangePicker value={dateRange} onChange={setDateRange} />}
         className="xl:items-end"
       />
@@ -238,14 +267,14 @@ export default function AnalyticsPage() {
         />
         <StatCard
           label="Total Searches"
-          value={totalSearches.toLocaleString()}
+          value={data.totalSearches.toLocaleString()}
           icon={Search}
           tone="purple"
           className="md:col-span-2 xl:col-span-3"
         />
         <StatCard
           label="Total Orders"
-          value={data.funnel.totalOrders.toLocaleString()}
+          value={data.totalOrders.toLocaleString()}
           icon={ShoppingBag}
           tone="emerald"
           className="col-span-2 md:col-span-2 xl:col-span-3"

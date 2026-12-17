@@ -2,10 +2,11 @@
 
 import { ArrowRight, Eye, ShoppingCart, ShoppingBag, Filter } from 'lucide-react';
 
-import type { ConversionFunnel as ConversionFunnelData } from '@/lib/api/admin';
 
 import { SectionHeader } from '@/components/ui/bento';
 import { cn } from '@/lib/utils';
+
+import type { ConversionFunnel as ConversionFunnelData } from '@/lib/api/admin';
 
 interface ConversionFunnelProps {
   data: ConversionFunnelData;
@@ -64,7 +65,21 @@ function FunnelArrow({ rate, label }: { rate: number; label: string }) {
 export function ConversionFunnel({ data }: ConversionFunnelProps) {
   return (
     <div className="bento-card p-6 sm:p-8">
-      <SectionHeader title="Conversion Funnel" caption="Product views to orders" icon={Filter} />
+      <SectionHeader
+        title="Conversion Funnel"
+        caption={
+          data.since
+            ? `Product views to orders · since ${new Date(data.since).toLocaleString('en-GB', {
+                timeZone: 'Asia/Dhaka',
+                day: 'numeric',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+              })}, when view tracking began`
+            : 'Product views to orders'
+        }
+        icon={Filter}
+      />
 
       {/* Horizontal funnel: stacks on mobile, lays out left-to-right on sm+ */}
       <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">

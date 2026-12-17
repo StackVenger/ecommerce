@@ -29,8 +29,9 @@ const presets: { key: PresetKey; label: string }[] = [
   { key: '1y', label: '1 Year' },
 ];
 
+/** YYYY-MM-DD in Bangladesh time (the UTC date is yesterday until 6 AM). */
 function toDateString(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(date);
 }
 
 export function getPresetRange(key: PresetKey): DateRange {

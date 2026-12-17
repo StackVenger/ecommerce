@@ -12,11 +12,12 @@ import {
   Cell,
 } from 'recharts';
 
-import type { MostSearchedTerm } from '@/lib/api/admin';
 
 import { EmptyState, SectionHeader } from '@/components/ui/bento';
 import { chartNeutrals } from '@/lib/theme/chart-colors';
 import { useIsDark } from '@/lib/theme/color-mode';
+
+import type { MostSearchedTerm } from '@/lib/api/admin';
 
 // ──────────────────────────────────────────────────────────
 // Colors

@@ -21,7 +21,6 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
-
 import { ImageLightbox } from '@/components/products/image-lightbox';
 import { ProductQuestions } from '@/components/products/product-questions';
 import { ReviewForm } from '@/components/reviews/review-form';
@@ -32,6 +31,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { notifyAlreadyInCart } from '@/lib/already-in-cart';
+import { trackProductView } from '@/lib/analytics-track';
 import { apiClient } from '@/lib/api/client';
 import { listingVariant } from '@/lib/listing-variant';
 
@@ -100,6 +100,12 @@ export default function ProductView({
   const { wishlist, toggleWishlist } = useWishlist();
 
   const [product, setProduct] = useState<Product | null>(initialProduct);
+  // Count this visit for Admin → Analytics (the page itself comes from a cache).
+  useEffect(() => {
+    if (product?.id) {
+      trackProductView(product.id);
+    }
+  }, [product?.id]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedImage, setSelectedImage] = useState(0);

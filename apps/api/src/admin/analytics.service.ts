@@ -2,6 +2,9 @@ import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/prisma.service';
 
+import type { OrderStatus } from '@prisma/client';
+
+
 // ──────────────────────────────────────────────────────────
 // Types
 // ──────────────────────────────────────────────────────────
@@ -47,6 +50,12 @@ export interface ConversionFunnel {
   viewToCartRate: number;
   cartToOrderRate: number;
   overallConversionRate: number;
+  /**
+   * Set when the funnel starts later than the chosen range: views are only
+   * known since the shop's browser began reporting them, and comparing them
+   * with older cart adds and orders would give rates over 100%.
+   */
+  since: string | null;
 }
 
 export interface AnalyticsOverview {
@@ -56,11 +65,18 @@ export interface AnalyticsOverview {
   mostCarted: MostCartedProduct[];
   mostWishlisted: MostWishlistedProduct[];
   funnel: ConversionFunnel;
+  /** Orders placed in the whole chosen range (the funnel may start later). */
+  totalOrders: number;
+  /** Every search in the range (the chart only lists the top terms). */
+  totalSearches: number;
 }
 
 // ──────────────────────────────────────────────────────────
 // Service
 // ──────────────────────────────────────────────────────────
+
+/** Orders that did not end in a sale. */
+const NOT_A_SALE: OrderStatus[] = ['CANCELLED', 'REFUNDED', 'RETURNED'];
 
 @Injectable()
 export class AnalyticsService {
@@ -68,11 +84,12 @@ export class AnalyticsService {
 
   // ─── Date Helpers ───────────────────────────────────────────────────────────
 
+  /** Dates are shop days in Bangladesh (UTC+6), not UTC days. */
   private getDateRange(startDate?: string, endDate?: string) {
     const now = new Date();
-    const end = endDate ? new Date(endDate + 'T23:59:59.999Z') : now;
+    const end = endDate ? new Date(endDate + 'T23:59:59.999+06:00') : now;
     const start = startDate
-      ? new Date(startDate + 'T00:00:00.000Z')
+      ? new Date(startDate + 'T00:00:00.000+06:00')
       : new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     return { start, end };
   }
@@ -84,17 +101,48 @@ export class AnalyticsService {
     endDate?: string,
     limit = 10,
   ): Promise<AnalyticsOverview> {
-    const [mostViewed, mostSearched, mostOrdered, mostCarted, mostWishlisted, funnel] =
-      await Promise.all([
-        this.getMostViewedProducts(startDate, endDate, limit),
-        this.getMostSearchedTerms(startDate, endDate, limit),
-        this.getMostOrderedProducts(startDate, endDate, limit),
-        this.getMostCartedProducts(startDate, endDate, limit),
-        this.getMostWishlistedProducts(startDate, endDate, limit),
-        this.getConversionFunnel(startDate, endDate),
-      ]);
+    const [
+      mostViewed,
+      mostSearched,
+      mostOrdered,
+      mostCarted,
+      mostWishlisted,
+      funnel,
+      totalOrders,
+      totalSearches,
+    ] = await Promise.all([
+      this.getMostViewedProducts(startDate, endDate, limit),
+      this.getMostSearchedTerms(startDate, endDate, limit),
+      this.getMostOrderedProducts(startDate, endDate, limit),
+      this.getMostCartedProducts(startDate, endDate, limit),
+      this.getMostWishlistedProducts(startDate, endDate, limit),
+      this.getConversionFunnel(startDate, endDate),
+      this.countOrders(startDate, endDate),
+      this.countSearches(startDate, endDate),
+    ]);
 
-    return { mostViewed, mostSearched, mostOrdered, mostCarted, mostWishlisted, funnel };
+    return {
+      mostViewed,
+      mostSearched,
+      mostOrdered,
+      mostCarted,
+      mostWishlisted,
+      funnel,
+      totalOrders,
+      totalSearches,
+    };
+  }
+
+  private countSearches(startDate?: string, endDate?: string): Promise<number> {
+    const { start, end } = this.getDateRange(startDate, endDate);
+    return this.prisma.searchLog.count({ where: { createdAt: { gte: start, lte: end } } });
+  }
+
+  private countOrders(startDate?: string, endDate?: string): Promise<number> {
+    const { start, end } = this.getDateRange(startDate, endDate);
+    return this.prisma.order.count({
+      where: { createdAt: { gte: start, lte: end }, status: { notIn: NOT_A_SALE } },
+    });
   }
 
   // ─── Most Viewed Products ──────────────────────────────────────────────────
@@ -186,7 +234,7 @@ export class AnalyticsService {
       where: {
         order: {
           createdAt: { gte: start, lte: end },
-          status: { notIn: ['CANCELLED', 'REFUNDED'] },
+          status: { notIn: NOT_A_SALE },
         },
       },
       orderBy: { _sum: { quantity: 'desc' } },
@@ -233,7 +281,7 @@ export class AnalyticsService {
   ): Promise<MostCartedProduct[]> {
     const { start, end } = this.getDateRange(startDate, endDate);
 
-    const grouped = await this.prisma.cartItem.groupBy({
+    const grouped = await this.prisma.cartAddEvent.groupBy({
       by: ['productId'],
       _count: { productId: true },
       where: {
@@ -325,19 +373,33 @@ export class AnalyticsService {
   // ─── Conversion Funnel ────────────────────────────────────────────────────
 
   async getConversionFunnel(startDate?: string, endDate?: string): Promise<ConversionFunnel> {
-    const { start, end } = this.getDateRange(startDate, endDate);
+    const range = this.getDateRange(startDate, endDate);
+    const { end } = range;
+    // Views reported by shoppers' browsers carry a visitor or user id; older
+    // server-side rows don't. The funnel starts at the first reported view.
+    const firstView = await this.prisma.productViewEvent.findFirst({
+      where: { OR: [{ sessionId: { not: null } }, { userId: { not: null } }] },
+      orderBy: { createdAt: 'asc' },
+      select: { createdAt: true },
+    });
+    const trackedFrom = firstView?.createdAt ?? new Date();
+    const start = trackedFrom > range.start ? trackedFrom : range.start;
+    const since = start > range.start ? start.toISOString() : null;
 
     const [totalViews, totalCartAdds, totalOrders] = await Promise.all([
       this.prisma.productViewEvent.count({
-        where: { createdAt: { gte: start, lte: end } },
+        where: {
+          createdAt: { gte: start, lte: end },
+          OR: [{ sessionId: { not: null } }, { userId: { not: null } }],
+        },
       }),
-      this.prisma.cartItem.count({
+      this.prisma.cartAddEvent.count({
         where: { createdAt: { gte: start, lte: end } },
       }),
       this.prisma.order.count({
         where: {
           createdAt: { gte: start, lte: end },
-          status: { notIn: ['CANCELLED', 'REFUNDED'] },
+          status: { notIn: NOT_A_SALE },
         },
       }),
     ]);
@@ -356,6 +418,7 @@ export class AnalyticsService {
       viewToCartRate,
       cartToOrderRate,
       overallConversionRate,
+      since,
     };
   }
 }

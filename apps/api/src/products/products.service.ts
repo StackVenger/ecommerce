@@ -517,18 +517,6 @@ export class ProductsService {
       this.prisma.product.count({ where }),
     ]);
 
-    // Log search term for analytics (fire-and-forget). Skip when an admin
-    // is the actor so internal product browsing/searching from the admin
-    // panel never pollutes "Most Searched Terms" or other customer-facing
-    // analytics widgets.
-    if (search?.trim() && !isAdminActor(actorRole)) {
-      this.prisma.searchLog
-        .create({
-          data: { term: search.trim().toLowerCase(), resultsCount: total },
-        }) // eslint-disable-next-line @typescript-eslint/no-empty-function
-        .catch(() => {});
-    }
-
     const totalPages = Math.ceil(total / limit);
 
     return {
@@ -734,14 +722,6 @@ export class ProductsService {
       _count: { rating: true },
     });
 
-    // Admin PDP views (e.g. a staff member opening the storefront preview)
-    // shouldn't count toward customer-facing view analytics.
-    if (!isAdminActor(actorRole)) {
-      this.logProductView(product.id).catch((err) => {
-        this.logger.warn(`Failed to log view for product ${product.id}: ${err.message}`);
-      });
-    }
-
     return {
       ...(isAdminActor(actorRole) ? product : toPublicProduct(product)),
       reviewSummary: {
@@ -756,17 +736,6 @@ export class ProductsService {
         ),
       },
     };
-  }
-
-  private async logProductView(productId: string): Promise<void> {
-    // Product.viewCount is the SOT for view analytics. ProductViewEvent has
-    // no reader anywhere in the codebase; previously it was double-written
-    // here, which only wasted storage. Re-introduce the event write if/when
-    // a per-event analytics view is added.
-    await this.prisma.product.update({
-      where: { id: productId },
-      data: { viewCount: { increment: 1 } },
-    });
   }
 
   /**

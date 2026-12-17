@@ -167,6 +167,8 @@ export interface ConversionFunnel {
   viewToCartRate: number;
   cartToOrderRate: number;
   overallConversionRate: number;
+  /** ISO time the funnel starts from, when later than the chosen range. */
+  since: string | null;
 }
 
 export interface AnalyticsOverview {
@@ -176,6 +178,10 @@ export interface AnalyticsOverview {
   mostCarted: MostCartedProduct[];
   mostWishlisted: MostWishlistedProduct[];
   funnel: ConversionFunnel;
+  /** Orders in the whole chosen range. */
+  totalOrders: number;
+  /** Every search in the range. */
+  totalSearches: number;
 }
 
 // ──────────────────────────────────────────────────────────

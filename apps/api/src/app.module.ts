@@ -38,6 +38,7 @@ import { SearchModule } from './search/search.module';
 import { SettingsModule } from './settings/settings.module';
 import { ShippingMethodsModule } from './shipping-methods/shipping-methods.module';
 import { ThemeModule } from './theme/theme.module';
+import { TrackingModule } from './tracking/tracking.module';
 import { UploadModule } from './upload/upload.module';
 import { UsersModule } from './users/users.module';
 import { WishlistModule } from './wishlist/wishlist.module';
@@ -98,6 +99,7 @@ import { WishlistModule } from './wishlist/wishlist.module';
     ShippingMethodsModule,
     ThemeModule,
     UploadModule,
+    TrackingModule,
     UsersModule,
     WishlistModule,
   ],
