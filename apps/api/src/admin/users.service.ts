@@ -20,6 +20,8 @@ const STAFF_ROLES = new Set(['ADMIN', 'SUPER_ADMIN']);
 
 /** Who is making an admin change: their role and, if limited, their staff permissions. */
 export interface UserActor {
+  /** The signed-in admin's own user id. */
+  id?: string;
   role?: string;
   staffPermissions?: string[] | null;
 }
@@ -36,6 +38,30 @@ export function assertCanManageUser(targetRole: string | undefined, actor: UserA
   }
   if (targetRole === 'ADMIN' && actor.role === 'ADMIN' && Array.isArray(actor.staffPermissions)) {
     throw new ForbiddenException('Your role cannot change admin accounts');
+  }
+}
+
+/** No one can deactivate, demote or delete their own account. */
+export function assertNotSelf(targetId: string, actor: UserActor, action: string): void {
+  if (actor.id && actor.id === targetId) {
+    throw new ForbiddenException(`You can’t ${action} your own account`);
+  }
+}
+
+/**
+ * Who may delete whom: a super admin may delete anyone but themselves; an
+ * admin only accounts without orders (deactivate the rest instead).
+ */
+export function assertCanDeleteUser(
+  target: { id: string; role?: string; orderCount: number },
+  actor: UserActor,
+): void {
+  assertNotSelf(target.id, actor, 'delete');
+  assertCanManageUser(target.role, actor);
+  if (target.orderCount > 0 && actor.role !== 'SUPER_ADMIN') {
+    throw new ForbiddenException(
+      `This customer has ${target.orderCount} order${target.orderCount === 1 ? '' : 's'}, so only a super admin can delete the account. Deactivate it instead.`,
+    );
   }
 }
 
@@ -184,6 +210,13 @@ export class AdminUsersService {
     const actorRole = actor.role;
     const current = await this.findById(id);
     assertCanManageUser((current as { role?: string }).role, actor);
+    const cur = current as { role?: string; status?: string };
+    if (dto.status !== undefined && dto.status !== cur.status) {
+      assertNotSelf(id, actor, 'deactivate');
+    }
+    if (dto.role !== undefined && dto.role !== cur.role) {
+      assertNotSelf(id, actor, 'change the role of');
+    }
     if (dto.role !== undefined && dto.role !== (current as { role?: string }).role) {
       assertCanGrantRole(dto.role, actorRole);
     }
@@ -266,6 +299,7 @@ export class AdminUsersService {
   }
 
   async toggleActive(id: string, actor: UserActor = {}) {
+    assertNotSelf(id, actor, 'deactivate');
     const user = await this.findById(id);
     assertCanManageUser((user as { role?: string }).role, actor);
     const newStatus = user.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
@@ -278,42 +312,69 @@ export class AdminUsersService {
   }
 
   /**
-   * Hard-delete a user and all their traces from the database.
+   * Delete a user account (see assertCanDeleteUser for who may).
    *
-   * Several relations default to ON DELETE RESTRICT (Order, Review) so a
-   * naked `user.delete` fails for any account with order or review history.
-   * We explicitly clear those, plus AuditLog rows authored by this user
-   * (the schema defaults to SetNull, but "all trace" means the rows go too).
-   * Account, Address, Cart, Wishlist, Notification cascade automatically.
-   * Pages keep their content with authorId nulled (they aren't customer data).
+   * Their orders are kept: they are sales, invoice and return records. The
+   * orders lose the link to the account (Order.userId is SET NULL) but keep
+   * the customer's name, email and phone, and the addresses they shipped to
+   * are detached from the account instead of deleted with it. Reviews need
+   * a user, so they go; audit-log entries stay (userId is SET NULL), so what
+   * a deleted admin did is still on record. Addresses, cart, wishlist and
+   * notifications cascade.
    */
-  async remove(id: string, currentUserId?: string, actor: UserActor = {}) {
-    if (currentUserId && id === currentUserId) {
-      throw new ForbiddenException('You cannot delete your own account');
-    }
-
+  async remove(id: string, actor: UserActor = {}) {
     const user = await this.prisma.user.findUnique({
       where: { id },
-      select: { id: true, email: true, role: true },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        _count: { select: { orders: true } },
+      },
     });
     if (!user) {
       throw new NotFoundException('User not found');
     }
-    if (user.role === 'SUPER_ADMIN') {
-      throw new ForbiddenException('Cannot delete a SUPER_ADMIN account');
-    }
-    assertCanManageUser(user.role, actor);
+    assertCanDeleteUser({ id, role: user.role, orderCount: user._count.orders }, actor);
 
+    const fullName = `${user.firstName} ${user.lastName}`.trim();
     await this.prisma.$transaction(async (tx) => {
-      await tx.auditLog.deleteMany({ where: { userId: id } });
+      if (user._count.orders > 0) {
+        await tx.order.updateMany({
+          where: { userId: id, guestEmail: null },
+          data: { guestEmail: user.email },
+        });
+        if (fullName) {
+          await tx.order.updateMany({
+            where: { userId: id, guestFullName: null },
+            data: { guestFullName: fullName },
+          });
+        }
+        if (user.phone) {
+          await tx.order.updateMany({
+            where: { userId: id, guestPhone: null },
+            data: { guestPhone: user.phone },
+          });
+        }
+        // Keep the addresses the orders point at (they would cascade away).
+        await tx.address.updateMany({
+          where: {
+            userId: id,
+            OR: [{ shippingOrders: { some: {} } }, { billingOrders: { some: {} } }],
+          },
+          data: { userId: null },
+        });
+      }
       await tx.review.deleteMany({ where: { userId: id } });
-      // Order children (OrderItem, Payment, OrderShipping) all cascade on the
-      // Order FK, so deleting the orders is enough.
-      await tx.order.deleteMany({ where: { userId: id } });
       await tx.user.delete({ where: { id } });
     });
 
-    this.logger.log(`User hard-deleted: ${id} (${user.email})`);
+    this.logger.log(
+      `User deleted: ${id} (${user.email}); ${user._count.orders} order(s) kept, unlinked`,
+    );
     return { deleted: true, id };
   }
 }

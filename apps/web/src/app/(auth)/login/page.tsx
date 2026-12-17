@@ -82,8 +82,9 @@ function LoginContent() {
           toast.error('Invalid email or password');
           setServerError('Invalid email or password. Please try again.');
         } else if (error.status === 403) {
-          toast.error('Account suspended');
-          setServerError('Your account has been suspended. Please contact support.');
+          // Deactivated by the shop; the message says how to reach them.
+          toast.error('Account deactivated', { description: error.message, duration: 12000 });
+          setServerError(error.message);
         } else if (error.details) {
           Object.entries(error.details).forEach(([field, messages]) => {
             form.setError(field as keyof LoginFormValues, {
