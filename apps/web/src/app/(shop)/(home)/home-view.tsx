@@ -15,6 +15,10 @@ import {
 import Link from 'next/link';
 import { useEffect, useState, useCallback } from 'react';
 
+import {
+  ClientReviewsSection,
+  type ClientReviewPhoto,
+} from '@/components/home/client-reviews-section';
 import { ProductCard, ProductCardSkeleton, ProductGrid } from '@/components/products/product-card';
 import {
   BentoGlow,
@@ -293,6 +297,7 @@ function bannersToPromos(payload: unknown): PromoBanner[] {
  * What the server page loaded (raw API items). null = it couldn't be
  * loaded on the server; the browser then loads everything itself.
  */
+
 export interface HomeInitial {
   featured: unknown[] | null;
   newArrivals: unknown[] | null;
@@ -301,6 +306,8 @@ export interface HomeInitial {
   sidebarBanners: unknown[] | null;
   /** Biggest real discount in Electronics, in whole percent (0 = none). */
   electronicsDiscount?: number;
+  /** Client review photos (Admin → Content → Client reviews). */
+  clientReviews?: ClientReviewPhoto[] | null;
 }
 
 export default function HomeView({ initial }: { initial: HomeInitial }) {
@@ -791,6 +798,8 @@ export default function HomeView({ initial }: { initial: HomeInitial }) {
           </ProductGrid>
         </div>
       </section>
+
+      <ClientReviewsSection heading="Client Reviews" reviews={initial.clientReviews ?? []} />
     </div>
   );
 }

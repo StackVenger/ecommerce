@@ -1035,3 +1035,18 @@ model SearchLog {
   @@index([term, createdAt])
   @@map("search_logs")
 }
+
+/// Photos of customer reviews (chat screenshots, etc.) for the home page slider.
+model ClientReview {
+  id        String   @id @default(cuid())
+  imageUrl  String
+  /// Optional line under the photo, e.g. the customer's name.
+  caption   String?
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+  @@map("client_reviews")
+}

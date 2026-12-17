@@ -16,6 +16,7 @@ import { BrandsModule } from './brands/brands.module';
 import { CartModule } from './cart/cart.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ChatModule } from './chat/chat.module';
+import { ClientReviewsModule } from './client-reviews/client-reviews.module';
 import { AuditInterceptor } from './common/audit/audit.interceptor';
 import { PermissionsInterceptor } from './common/auth/permissions.interceptor';
 import { ClientThrottlerGuard } from './common/http/client-throttler.guard';
@@ -78,6 +79,7 @@ import { WishlistModule } from './wishlist/wishlist.module';
     AuditModule,
     AuthModule,
     BannersModule,
+    ClientReviewsModule,
     BrandsModule,
     CartModule,
     ChatModule,

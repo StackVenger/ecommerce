@@ -3,6 +3,8 @@ import { serverGetRaw } from '@/lib/server-api';
 
 import HomeView, { type HomeInitial } from './home-view';
 
+import type { ClientReviewPhoto } from '@/components/home/client-reviews-section';
+
 /** Home is cached and refreshed every 5 minutes (or on admin edits via tags). */
 export const revalidate = 300;
 
@@ -28,16 +30,24 @@ async function listOf(path: string, tag: string): Promise<unknown[] | null> {
  * showing skeletons (and the default slides) until the browser loads them.
  */
 export default async function Page() {
-  const [featured, newArrivals, categories, heroBanners, sidebarBanners, electronicsDiscount] =
-    await Promise.all([
-      listOf('/products?limit=8&sortBy=viewCount&sortOrder=desc&isFeatured=true', 'products'),
-      listOf('/products?limit=8&sortBy=createdAt&sortOrder=desc', 'products'),
-      listOf('/categories', 'categories'),
-      listOf('/banners?position=HERO', 'banners'),
-      listOf('/banners?position=SIDEBAR', 'banners'),
-      // The Flash Sale tile promises only the discount Electronics really has.
-      maxDiscountPercent('categorySlug=electronics'),
-    ]);
+  const [
+    featured,
+    newArrivals,
+    categories,
+    heroBanners,
+    sidebarBanners,
+    electronicsDiscount,
+    clientReviews,
+  ] = await Promise.all([
+    listOf('/products?limit=8&sortBy=viewCount&sortOrder=desc&isFeatured=true', 'products'),
+    listOf('/products?limit=8&sortBy=createdAt&sortOrder=desc', 'products'),
+    listOf('/categories', 'categories'),
+    listOf('/banners?position=HERO', 'banners'),
+    listOf('/banners?position=SIDEBAR', 'banners'),
+    // The Flash Sale tile promises only the discount Electronics really has.
+    maxDiscountPercent('categorySlug=electronics'),
+    listOf('/client-reviews', 'client-reviews'),
+  ]);
   const initial: HomeInitial = {
     featured,
     newArrivals,
@@ -45,6 +55,7 @@ export default async function Page() {
     heroBanners,
     sidebarBanners,
     electronicsDiscount,
+    clientReviews: (clientReviews ?? []) as ClientReviewPhoto[],
   };
   return <HomeView initial={initial} />;
 }

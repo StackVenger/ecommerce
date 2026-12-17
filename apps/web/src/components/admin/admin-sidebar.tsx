@@ -79,6 +79,7 @@ const navigation: NavItem[] = [
     children: [
       // { label: 'Pages', href: '/admin/pages' },
       { label: 'Banners', href: '/admin/banners' },
+      { label: 'Client reviews', href: '/admin/client-reviews' },
       { label: 'Coupons', href: '/admin/coupons' },
     ],
   },

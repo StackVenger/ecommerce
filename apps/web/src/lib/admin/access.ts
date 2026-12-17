@@ -23,6 +23,7 @@ const PAGE_RULES: Array<{ prefix: string; exact?: boolean; permission: string }>
   { prefix: '/admin/reviews', permission: 'reviews:view' },
   { prefix: '/admin/pages', permission: 'pages:view' },
   { prefix: '/admin/banners', permission: 'pages:view' },
+  { prefix: '/admin/client-reviews', permission: 'pages:view' },
   { prefix: '/admin/menus', permission: 'pages:view' },
   { prefix: '/admin/coupons', permission: 'coupons:view' },
   { prefix: '/admin/settings', permission: 'settings:view' },

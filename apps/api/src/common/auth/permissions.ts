@@ -45,6 +45,8 @@ const RULES: Record<string, Rule> = {
   reviews: { view: Permission.REVIEWS_VIEW, edit: Permission.REVIEWS_MODERATE },
   pages: { view: Permission.PAGES_VIEW, edit: Permission.PAGES_EDIT },
   banners: { view: Permission.PAGES_VIEW, edit: Permission.BANNERS_EDIT },
+  // Client review photos are banner-like content.
+  'client-reviews': { view: Permission.PAGES_VIEW, edit: Permission.BANNERS_EDIT },
   menus: { view: Permission.PAGES_VIEW, edit: Permission.MENUS_EDIT },
   coupons: { view: Permission.COUPONS_VIEW, edit: Permission.COUPONS_EDIT },
   dashboard: { view: Permission.REPORTS_VIEW, edit: Permission.REPORTS_VIEW },
