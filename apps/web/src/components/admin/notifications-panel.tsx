@@ -1,9 +1,10 @@
 'use client';
 
-import { Bell, CheckCheck, MessageCircleQuestion, Star } from 'lucide-react';
+import { Bell, CheckCheck, MessageCircleQuestion, ShoppingBag, Star } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { ADMIN_NOTIFICATION_EVENT } from '@/components/admin/live-order-alerts';
 import { apiClient } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 
@@ -45,6 +46,13 @@ function timeAgo(iso: string): string {
 }
 
 function TypeIcon({ type }: { type: string }) {
+  if (type === 'ORDER_UPDATE') {
+    return (
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+        <ShoppingBag className="h-4 w-4" strokeWidth={2} />
+      </span>
+    );
+  }
   if (type === 'PRODUCT_QUESTION') {
     return (
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
@@ -68,7 +76,7 @@ function TypeIcon({ type }: { type: string }) {
 
 /**
  * The bell in the admin top bar: an unread badge, and a drop-down list of
- * the latest notifications (new reviews and product questions). Clicking a
+ * the latest notifications (new orders, reviews and product questions). Clicking a
  * notification marks it read and opens the page where it can be handled.
  */
 export function NotificationsPanel() {
@@ -117,6 +125,18 @@ export function NotificationsPanel() {
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [refreshCount]);
+
+  // A live alert (new order) arrived: update the badge, and the list if open.
+  useEffect(() => {
+    const onLive = () => {
+      void refreshCount();
+      if (open) {
+        void load();
+      }
+    };
+    window.addEventListener(ADMIN_NOTIFICATION_EVENT, onLive);
+    return () => window.removeEventListener(ADMIN_NOTIFICATION_EVENT, onLive);
+  }, [open, load, refreshCount]);
 
   // Close on outside click or Escape.
   useEffect(() => {

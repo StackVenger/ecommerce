@@ -7,6 +7,7 @@ import { useState, useCallback, useEffect } from 'react';
 
 import { AdminSidebar } from '@/components/admin/admin-sidebar';
 import { AdminTopbar } from '@/components/admin/admin-topbar';
+import { LiveOrderAlerts } from '@/components/admin/live-order-alerts';
 import { useAuth } from '@/hooks/use-auth';
 import { canOpenAdminPage, firstAllowedAdminPage } from '@/lib/admin/access';
 import { cn } from '@/lib/utils';
@@ -78,6 +79,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           onClick={closeMobileSidebar}
         />
       )}
+
+      {/* New-order alerts on every admin page */}
+      <LiveOrderAlerts />
 
       {/* Sidebar */}
       <AdminSidebar

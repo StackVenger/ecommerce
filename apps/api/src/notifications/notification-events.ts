@@ -17,3 +17,14 @@ export interface QuestionCreatedEvent {
   question: string;
   authorName: string;
 }
+
+/** Raised for every order a customer places (guest or signed in, any payment). */
+export const ORDER_PLACED = 'order.placed';
+export interface OrderPlacedEvent {
+  orderId: string;
+  orderNumber: string;
+  customerName: string;
+  itemCount: number;
+  total: number;
+  paymentMethod: string | null;
+}

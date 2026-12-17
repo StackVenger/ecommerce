@@ -1,5 +1,16 @@
-import { Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 
+import { NotificationsStreamService } from './notifications-stream.service';
 import { NotificationsService } from './notifications.service';
 import { AuthenticatedUser, CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -11,7 +22,20 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN', 'SUPER_ADMIN')
 export class AdminNotificationsController {
-  constructor(private readonly notifications: NotificationsService) {}
+  constructor(
+    private readonly notifications: NotificationsService,
+    private readonly stream: NotificationsStreamService,
+  ) {}
+
+  /**
+   * POST /admin/notifications/stream-ticket — a one-time ticket (valid 60 s)
+   * for opening the live stream, which a browser can't send a token to.
+   */
+  @Post('stream-ticket')
+  @HttpCode(HttpStatus.OK)
+  streamTicket(@CurrentUser() user: AuthenticatedUser) {
+    return { data: { ticket: this.stream.issueTicket(user.id) } };
+  }
 
   /** GET /admin/notifications?limit=20 — newest first, with the unread count */
   @Get()

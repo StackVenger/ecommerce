@@ -3,11 +3,14 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { NotificationType, Prisma } from '@prisma/client';
 
 import {
+  ORDER_PLACED,
+  type OrderPlacedEvent,
   QUESTION_CREATED,
   type QuestionCreatedEvent,
   REVIEW_CREATED,
   type ReviewCreatedEvent,
 } from './notification-events';
+import { NotificationsStreamService } from './notifications-stream.service';
 import { Permission } from '../admin/dto/role.dto';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -37,7 +40,72 @@ function truncate(text: string, max: number): string {
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly stream: NotificationsStreamService,
+  ) {}
+
+  /** A new order: a bell notification for staff who may see orders, pushed live. */
+  @OnEvent(ORDER_PLACED, { async: true })
+  async onOrderPlaced(event: OrderPlacedEvent): Promise<void> {
+    const link = `/admin/orders/${event.orderId}`;
+    const payment =
+      event.paymentMethod === 'COD'
+        ? 'Cash on Delivery'
+        : event.paymentMethod === 'BKASH'
+          ? 'bKash'
+          : event.paymentMethod === 'CARD'
+            ? 'Card'
+            : null;
+    const title = `New order ${event.orderNumber}`;
+    const message = [
+      truncate(event.customerName || 'Customer', 60),
+      `${event.itemCount} item${event.itemCount === 1 ? '' : 's'}`,
+      `৳${Math.round(event.total).toLocaleString('en-IN')}`,
+      payment,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const staffIds = await this.staffIds(Permission.ORDERS_VIEW);
+    await this.notifyStaff(
+      Permission.ORDERS_VIEW,
+      {
+        type: NotificationType.ORDER_UPDATE,
+        title,
+        message,
+        data: { link, orderId: event.orderId },
+      },
+      staffIds,
+    );
+    this.stream.send(staffIds, 'order', {
+      orderId: event.orderId,
+      orderNumber: event.orderNumber,
+      title,
+      message,
+      link,
+    });
+  }
+
+  /** Active staff allowed to see something guarded by this permission. */
+  private async staffIds(permission: Permission): Promise<string[]> {
+    try {
+      const staff = await this.prisma.user.findMany({
+        where: {
+          status: 'ACTIVE',
+          OR: [
+            { role: 'SUPER_ADMIN' },
+            { role: 'ADMIN', staffRoleId: null },
+            { role: 'ADMIN', staffRole: { permissions: { has: permission } } },
+          ],
+        },
+        select: { id: true },
+      });
+      return staff.map((s) => s.id);
+    } catch (err) {
+      this.logger.error(`Could not look up staff: ${(err as Error).message}`);
+      return [];
+    }
+  }
 
   @OnEvent(REVIEW_CREATED, { async: true })
   async onReviewCreated(event: ReviewCreatedEvent): Promise<void> {
@@ -63,28 +131,20 @@ export class NotificationsService {
   async notifyStaff(
     permission: Permission,
     note: { type: NotificationType; title: string; message: string; data: Prisma.InputJsonValue },
+    /** Already looked up by the caller. */
+    knownStaffIds?: string[],
   ): Promise<number> {
     try {
-      const staff = await this.prisma.user.findMany({
-        where: {
-          status: 'ACTIVE',
-          OR: [
-            { role: 'SUPER_ADMIN' },
-            { role: 'ADMIN', staffRoleId: null },
-            { role: 'ADMIN', staffRole: { permissions: { has: permission } } },
-          ],
-        },
-        select: { id: true },
-      });
+      const staff = knownStaffIds ?? (await this.staffIds(permission));
       if (staff.length === 0) {
         return 0;
       }
       const { count } = await this.prisma.notification.createMany({
-        data: staff.map((s) => ({ userId: s.id, ...note })),
+        data: staff.map((userId) => ({ userId, ...note })),
       });
       return count;
     } catch (err) {
-      // A notification must never break the customer's review or question.
+      // A notification must never break the customer's order, review or question.
       this.logger.error(`Could not create notifications: ${(err as Error).message}`);
       return 0;
     }
