@@ -1571,6 +1571,23 @@ export class OrdersService {
         );
       }
 
+      // A returned order's items are back on the shelf. stockCommitted is
+      // cleared so the stock can never be restored twice.
+      if (dto.status === OrderStatus.RETURNED && order.stockCommitted) {
+        const items = await tx.orderItem.findMany({
+          where: { orderId },
+          select: { productId: true, variantId: true, quantity: true },
+        });
+        const touchedProductIds = await this.restoreOrderStock(tx, items);
+        for (const productId of touchedProductIds) {
+          await recomputeProductStatus(tx, productId);
+        }
+        updateData.stockCommitted = false;
+        this.logger.log(
+          `Order ${order.orderNumber}: stock restored on return (${items.length} items).`,
+        );
+      }
+
       const next = await tx.order.update({
         where: { id: orderId },
         data: updateData,
@@ -1608,6 +1625,26 @@ export class OrdersService {
           await tx.payment.update({
             where: { id: latestPayment.id },
             data: { status: 'PAID', paidAt: new Date() },
+          });
+        }
+      }
+
+      // Cash collected on delivery goes back to the customer on a return:
+      // record it as refunded so sales figures stop counting it. Only a
+      // status change; no payment provider is called.
+      if (dto.status === OrderStatus.RETURNED) {
+        const latestPayment = await tx.payment.findFirst({
+          where: { orderId },
+          orderBy: { createdAt: 'desc' },
+        });
+        if (
+          latestPayment &&
+          latestPayment.method === 'CASH_ON_DELIVERY' &&
+          latestPayment.status === 'PAID'
+        ) {
+          await tx.payment.update({
+            where: { id: latestPayment.id },
+            data: { status: 'REFUNDED', refundedAt: new Date() },
           });
         }
       }

@@ -6,8 +6,9 @@ import { IsNotEmpty, IsString, IsEnum, IsOptional, IsBoolean, MaxLength } from '
  * PENDING     → CONFIRMED, CANCELLED
  * CONFIRMED   → PROCESSING, CANCELLED
  * PROCESSING  → SHIPPED, CANCELLED
- * SHIPPED     → DELIVERED
- * DELIVERED   → (terminal state)
+ * SHIPPED     → DELIVERED, RETURNED
+ * DELIVERED   → RETURNED
+ * RETURNED    → (terminal state)
  * CANCELLED   → (terminal state)
  * REFUNDED    → (terminal state)
  */
@@ -19,6 +20,7 @@ export enum OrderStatus {
   DELIVERED = 'DELIVERED',
   CANCELLED = 'CANCELLED',
   REFUNDED = 'REFUNDED',
+  RETURNED = 'RETURNED',
 }
 
 /**
@@ -30,8 +32,11 @@ export const ORDER_STATUS_TRANSITIONS: Record<string, string[]> = {
   [OrderStatus.PENDING]: [OrderStatus.CONFIRMED, OrderStatus.CANCELLED],
   [OrderStatus.CONFIRMED]: [OrderStatus.PROCESSING, OrderStatus.CANCELLED],
   [OrderStatus.PROCESSING]: [OrderStatus.SHIPPED, OrderStatus.CANCELLED],
-  [OrderStatus.SHIPPED]: [OrderStatus.DELIVERED],
-  [OrderStatus.DELIVERED]: [],
+  // RETURNED: the courier brings it back (refused or undeliverable) or the
+  // customer returns it after delivery.
+  [OrderStatus.SHIPPED]: [OrderStatus.DELIVERED, OrderStatus.RETURNED],
+  [OrderStatus.DELIVERED]: [OrderStatus.RETURNED],
+  [OrderStatus.RETURNED]: [],
   [OrderStatus.CANCELLED]: [],
   [OrderStatus.REFUNDED]: [],
 };
