@@ -13,6 +13,7 @@ import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '@prisma/client';
 
+import { ShippingService } from './shipping.service';
 import { checkDistrictDivision } from '../common/bd-geography';
 import { calculateCouponDiscount } from '../coupons/coupon-discount';
 import { EmailService } from '../email/email.service';
@@ -25,7 +26,7 @@ import {
   ORDER_STATUS_TRANSITIONS,
 } from './dto/update-order-status.dto';
 import { customerOrderUrl } from './order-links';
-import { ShippingService } from './shipping.service';
+import { ORDER_PLACED, type OrderPlacedEvent } from '../notifications/notification-events';
 import { SettingsService } from '../settings/settings.service';
 
 /**
@@ -861,6 +862,17 @@ export class OrdersService {
       customerEmail = dto.guestEmail ?? '';
       customerName = dto.guestFullName ?? 'Guest';
     }
+
+    // Tell the admin panel at once (live alert + bell), for every order:
+    // the confirmation email below only goes out when there is an address.
+    this.eventEmitter.emit(ORDER_PLACED, {
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      customerName,
+      itemCount: order.items.reduce((n, item) => n + item.quantity, 0),
+      total: Number(validation.total),
+      paymentMethod: dto.paymentMethod ?? null,
+    } satisfies OrderPlacedEvent);
 
     if (customerEmail) {
       // FRONTEND_URL is the public URL customers see in emails.

@@ -14,7 +14,7 @@ describe('NotificationsService', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     };
-    return { service: new NotificationsService(prisma as any), prisma };
+    return { service: new NotificationsService(prisma as any, { send: jest.fn() } as any), prisma };
   }
 
   it('notifies every staff member who may see reviews about a new review', async () => {
