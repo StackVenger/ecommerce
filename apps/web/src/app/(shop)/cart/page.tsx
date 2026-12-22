@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 
+import { CouponSignInPrompt, useCouponNeedsSignIn } from '@/components/cart/coupon-sign-in';
 import { FreeShippingProgress, useStorePolicy } from '@/components/cart/store-policy';
 import { EmptyState, PageHeader, SkeletonBlock } from '@/components/ui/bento';
 import { useCart } from '@/hooks/use-cart';
@@ -230,6 +231,7 @@ function CouponInput() {
   const { cart, applyCoupon, removeCoupon, isUpdating } = useCart();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const needsSignIn = useCouponNeedsSignIn();
 
   const handleApply = async () => {
     if (!code.trim()) {
@@ -244,6 +246,10 @@ function CouponInput() {
       setError(err.message || 'Failed to apply coupon');
     }
   };
+
+  if (needsSignIn) {
+    return <CouponSignInPrompt />;
+  }
 
   if (cart?.couponCode) {
     return (

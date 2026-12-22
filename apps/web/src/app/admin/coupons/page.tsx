@@ -16,6 +16,10 @@ import {
 import { useEffect, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 
+import {
+  CouponProductPicker,
+  type CouponProduct,
+} from '@/components/admin/coupons/coupon-product-picker';
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
 import { formatBDT } from '@/lib/api/admin';
 import { apiClient } from '@/lib/api/client';
@@ -42,6 +46,9 @@ interface Coupon {
   endDate: string | null;
   isActive: boolean;
   createdAt: string;
+  /** Empty = every product. */
+  applicableProducts?: string[];
+  products?: CouponProduct[];
 }
 
 interface CouponFormData {
@@ -56,6 +63,9 @@ interface CouponFormData {
   startDate: string;
   endDate: string;
   isActive: boolean;
+  /** 'all' = store-wide; 'products' = only the picked products. */
+  appliesTo: 'all' | 'products';
+  products: CouponProduct[];
 }
 
 // ──────────────────────────────────────────────────────────
@@ -145,6 +155,8 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
     startDate: new Date().toISOString().split('T')[0] ?? '',
     endDate: '',
     isActive: true,
+    appliesTo: 'all',
+    products: [],
   });
   const [isSaving, setIsSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -163,6 +175,8 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
         startDate: editCoupon.startDate.split('T')[0] ?? '',
         endDate: editCoupon.endDate?.split('T')[0] ?? '',
         isActive: editCoupon.isActive,
+        appliesTo: (editCoupon.applicableProducts?.length ?? 0) > 0 ? 'products' : 'all',
+        products: editCoupon.products ?? [],
       });
     } else if (isOpen) {
       setFormData({
@@ -177,6 +191,8 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
         startDate: new Date().toISOString().split('T')[0] ?? '',
         endDate: '',
         isActive: true,
+        appliesTo: 'all',
+        products: [],
       });
     }
     setErrors({});
@@ -202,6 +218,9 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
     if (formData.discountType === 'PERCENTAGE' && formData.discountValue > 100) {
       newErrors.discountValue = 'Percentage cannot exceed 100%';
     }
+    if (formData.appliesTo === 'products' && formData.products.length === 0) {
+      newErrors.products = 'Pick at least one product';
+    }
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -210,8 +229,10 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
 
     try {
       setIsSaving(true);
+      const { appliesTo, products, ...rest } = formData;
       const payload = {
-        ...formData,
+        ...rest,
+        applicableProducts: appliesTo === 'products' ? products.map((p) => p.id) : [],
         code: formData.code.toUpperCase(),
         endDate: formData.endDate || undefined,
         minimumOrderAmount: formData.minimumOrderAmount ?? undefined,
@@ -302,6 +323,43 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
               placeholder="e.g., 20% off on all electronics"
               className="field-input w-full"
             />
+          </div>
+
+          {/* Applies to: whole store or specific products */}
+          <div>
+            <p className="field-label">Applies to</p>
+            <div className="flex flex-wrap gap-4">
+              {(
+                [
+                  ['all', 'All products'],
+                  ['products', 'Specific products'],
+                ] as const
+              ).map(([value, label]) => (
+                <label key={value} className="flex items-center gap-2 text-sm text-gray-700">
+                  <input
+                    type="radio"
+                    name="coupon-applies-to"
+                    checked={formData.appliesTo === value}
+                    onChange={() => setFormData((prev) => ({ ...prev, appliesTo: value }))}
+                    className="h-4 w-4 border-gray-300 text-brand-600 focus:ring-brand-500"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+            {formData.appliesTo === 'products' && (
+              <div className="mt-3">
+                <CouponProductPicker
+                  value={formData.products}
+                  onChange={(products) => setFormData((prev) => ({ ...prev, products }))}
+                />
+                <p className="mt-1.5 text-xs text-gray-500">
+                  The discount comes off these products only (a fixed amount once per order). The
+                  coupon is shown on these products&apos; cards and pages.
+                </p>
+                {errors.products && <p className="field-error">{errors.products}</p>}
+              </div>
+            )}
           </div>
 
           {/* Discount Type & Value */}
@@ -682,6 +740,18 @@ export default function AdminCouponsPage() {
                           <span>Min. order: {formatBDT(coupon.minimumOrderAmount)}</span>
                         ) : (
                           <span className="text-gray-400">No minimum</span>
+                        )}
+                        {(coupon.products?.length ?? 0) > 0 ? (
+                          <p
+                            className="max-w-[16rem] truncate text-xs text-emerald-700"
+                            title={coupon.products?.map((p) => p.name).join(', ')}
+                          >
+                            Only: {coupon.products?.[0]?.name}
+                            {(coupon.products?.length ?? 0) > 1 &&
+                              ` +${(coupon.products?.length ?? 0) - 1} more`}
+                          </p>
+                        ) : (
+                          <p className="text-xs text-gray-400">All products</p>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-6 py-3 text-sm text-gray-600">

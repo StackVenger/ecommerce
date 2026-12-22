@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Fragment, useState, useEffect } from 'react';
 
+import { CouponSignInPrompt, useCouponNeedsSignIn } from '@/components/cart/coupon-sign-in';
 import { FreeShippingProgress } from '@/components/cart/store-policy';
 import { useCart } from '@/hooks/use-cart';
 import { getApiErrorMessage } from '@/lib/api/errors';
@@ -236,9 +237,14 @@ function DrawerCoupon() {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const needsSignIn = useCouponNeedsSignIn();
 
   if (!cart) {
     return null;
+  }
+
+  if (needsSignIn) {
+    return <CouponSignInPrompt className="text-[13px]" />;
   }
 
   if (cart.couponCode) {

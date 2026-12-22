@@ -4,6 +4,7 @@ import { Check, Heart, Package, ShoppingCart, Star } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { ProductCouponTag } from '@/components/products/product-coupon';
 import { notifyAlreadyInCart } from '@/lib/already-in-cart';
 import { cn } from '@/lib/utils';
 
@@ -281,6 +282,7 @@ export function ProductCard({
           {isList && description && (
             <p className="mt-1.5 line-clamp-2 text-sm font-medium text-gray-500">{description}</p>
           )}
+          {!compact && <ProductCouponTag href={href} className="rounded-full" />}
           {rating !== null && rating !== undefined && (
             <div className="mt-1.5 flex items-center gap-1.5">
               <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
