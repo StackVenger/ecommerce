@@ -375,6 +375,31 @@ function EmptyCartState() {
 export function CartDrawer() {
   const { cart, isOpen, closeCart, isLoading, itemCount } = useCart();
 
+  // Freeze the page behind the open drawer so scrolling the drawer never
+  // scrolls the site. Pad by the scrollbar width so the page doesn't shift.
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const { body, documentElement: html } = document;
+    const prev = {
+      body: body.style.overflow,
+      html: html.style.overflow,
+      pad: body.style.paddingRight,
+    };
+    const scrollbar = window.innerWidth - html.clientWidth;
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    if (scrollbar > 0) {
+      body.style.paddingRight = `${scrollbar}px`;
+    }
+    return () => {
+      html.style.overflow = prev.html;
+      body.style.overflow = prev.body;
+      body.style.paddingRight = prev.pad;
+    };
+  }, [isOpen]);
+
   return (
     <Fragment>
       {/* Backdrop overlay */}
@@ -439,7 +464,7 @@ export function CartDrawer() {
         ) : (
           <Fragment>
             {/* Items list (scrollable) */}
-            <div className="scrollbar-thin flex-1 overflow-y-auto px-6">
+            <div className="scrollbar-thin flex-1 overflow-y-auto overscroll-contain px-6">
               {cart.items.map((item) => (
                 <CartItemRow key={item.id} item={item} />
               ))}

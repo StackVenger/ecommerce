@@ -203,7 +203,7 @@ function OrderSummary({
       </div>
 
       {/* What is being ordered */}
-      <ul className="mb-6 max-h-64 space-y-3 overflow-y-auto border-b border-foreground/[0.05] pb-6">
+      <ul className="mb-6 max-h-64 space-y-3 overflow-y-auto overscroll-contain border-b border-foreground/[0.05] pb-6">
         {items.map((item) => {
           const options = item.variant ? Object.values(item.variant.options ?? {}).join(' · ') : '';
           return (
