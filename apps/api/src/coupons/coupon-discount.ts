@@ -70,6 +70,30 @@ export function couponEligibleAmount(coupon: ScopedCoupon, lines: CouponLine[]):
   return Math.round(total * 100) / 100;
 }
 
+/**
+ * Why the order doesn't reach the coupon's minimum, or null when it does.
+ * For a product coupon the minimum counts only that coupon's products
+ * (other items in the cart don't help reach it).
+ */
+export function couponMinimumError(
+  coupon: ScopedCoupon & { minOrderAmount?: unknown },
+  subtotal: number,
+  eligible: number,
+): string | null {
+  const minimum = Number(coupon.minOrderAmount ?? 0);
+  if (!(minimum > 0)) {
+    return null;
+  }
+  const scoped = isScopedCoupon(coupon);
+  if ((scoped ? eligible : subtotal) >= minimum) {
+    return null;
+  }
+  const amount = `৳${minimum.toLocaleString('en-US')}`;
+  return scoped
+    ? `This coupon needs ${amount} or more of its own products in your cart.`
+    : `Minimum order of ${amount} required for this coupon.`;
+}
+
 /** Message shown when the cart has none of a product coupon's products. */
 export const COUPON_NOT_FOR_CART =
   'This coupon is only for specific products, and none of them are in your cart.';

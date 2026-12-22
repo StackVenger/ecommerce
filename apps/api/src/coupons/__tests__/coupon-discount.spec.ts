@@ -1,6 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
 
-import { calculateCouponDiscount, couponEligibleAmount, isScopedCoupon } from '../coupon-discount';
+import {
+  calculateCouponDiscount,
+  couponEligibleAmount,
+  couponMinimumError,
+  isScopedCoupon,
+} from '../coupon-discount';
 import { CouponsService } from '../coupons.service';
 
 /** A 150% coupon used to be accepted and bring the items total to ৳0. */
@@ -79,5 +84,24 @@ describe('couponEligibleAmount', () => {
   it('caps a fixed product coupon at that product total', () => {
     const amount = couponEligibleAmount({ applicableProducts: ['b'] }, lines);
     expect(calculateCouponDiscount({ type: 'FIXED_AMOUNT', value: 800 }, amount)).toBe(500);
+  });
+});
+
+describe('couponMinimumError', () => {
+  it('counts only the coupon products for a product coupon', () => {
+    const coupon = { applicableProducts: ['a'], minOrderAmount: 50000 };
+    // ৳40,000 of the product + ৳10,000 of something else is not enough
+    expect(couponMinimumError(coupon, 50000, 40000)).toMatch(/৳50,000 or more of its own products/);
+    expect(couponMinimumError(coupon, 60000, 50000)).toBeNull();
+  });
+
+  it('counts the whole cart for a store-wide coupon', () => {
+    const coupon = { minOrderAmount: 50000 };
+    expect(couponMinimumError(coupon, 50000, 50000)).toBeNull();
+    expect(couponMinimumError(coupon, 49000, 49000)).toMatch(/Minimum order of ৳50,000/);
+  });
+
+  it('is fine without a minimum', () => {
+    expect(couponMinimumError({ applicableProducts: ['a'] }, 10, 0)).toBeNull();
   });
 });

@@ -51,7 +51,9 @@ export function ProductCouponBox({ productId }: { productId: string }) {
 
   const conditions = [
     offer.type === 'PERCENTAGE' && offer.maxDiscount ? `up to ৳${offer.maxDiscount}` : null,
-    offer.minOrderAmount ? `on orders of ৳${offer.minOrderAmount} or more` : null,
+    offer.minOrderAmount
+      ? `when you buy ৳${offer.minOrderAmount.toLocaleString('en-US')} or more of this product`
+      : null,
     offer.expiresAt
       ? `until ${new Date(offer.expiresAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
       : null,

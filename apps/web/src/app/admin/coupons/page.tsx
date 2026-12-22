@@ -354,8 +354,9 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
                   onChange={(products) => setFormData((prev) => ({ ...prev, products }))}
                 />
                 <p className="mt-1.5 text-xs text-gray-500">
-                  The discount comes off these products only (a fixed amount once per order). The
-                  coupon is shown on these products&apos; cards and pages.
+                  The discount comes off these products only (a fixed amount once per order), and
+                  the minimum order counts only these products. The coupon is shown on their cards
+                  and pages.
                 </p>
                 {errors.products && <p className="field-error">{errors.products}</p>}
               </div>

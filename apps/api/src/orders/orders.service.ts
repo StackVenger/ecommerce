@@ -20,6 +20,7 @@ import {
   COUPON_SIGN_IN_REQUIRED,
   calculateCouponDiscount,
   couponEligibleAmount,
+  couponMinimumError,
   isScopedCoupon,
 } from '../coupons/coupon-discount';
 import { EmailService } from '../email/email.service';
@@ -452,8 +453,6 @@ export class OrdersService {
         errors.push('This coupon has expired');
       } else if (coupon.usageLimit && coupon.usageCount >= coupon.usageLimit) {
         errors.push('This coupon has reached its usage limit');
-      } else if (coupon.minOrderAmount && subtotal < Number(coupon.minOrderAmount)) {
-        errors.push(`Minimum order of ৳${String(coupon.minOrderAmount)} required for this coupon`);
       } else if (
         coupon.perUserLimit &&
         (await this.countCustomerCouponUses(coupon.code, dto, userId)) >= coupon.perUserLimit
@@ -469,8 +468,12 @@ export class OrdersService {
             lineTotal: Number(item.price) * item.quantity,
           })),
         );
+        // The minimum of a product coupon counts only its own products.
+        const minimumError = couponMinimumError(coupon, subtotal, eligible);
         if (isScopedCoupon(coupon) && eligible <= 0) {
           errors.push(COUPON_NOT_FOR_CART);
+        } else if (minimumError) {
+          errors.push(minimumError);
         } else {
           discount = calculateCouponDiscount(coupon, eligible);
         }
