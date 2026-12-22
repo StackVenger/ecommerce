@@ -1,4 +1,6 @@
 import {
+  IsArray,
+  ArrayMaxSize,
   IsString,
   IsNotEmpty,
   IsOptional,
@@ -90,4 +92,14 @@ export class CreateCouponDto {
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;
+
+  /**
+   * Products the coupon is limited to. Empty or missing = every product.
+   * The discount is then taken only off those products in the cart.
+   */
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  @IsOptional()
+  applicableProducts?: string[];
 }

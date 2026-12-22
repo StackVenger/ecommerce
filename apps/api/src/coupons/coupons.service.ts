@@ -6,7 +6,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 
-import { MAX_COUPON_PERCENT, calculateCouponDiscount } from './coupon-discount';
+import { MAX_COUPON_PERCENT, calculateCouponDiscount, isScopedCoupon } from './coupon-discount';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCouponDto } from './dto/create-coupon.dto';
 import { UpdateCouponDto } from './dto/update-coupon.dto';
@@ -77,9 +77,89 @@ export class CouponsService {
       isActive: c.isActive,
       startDate: c.startsAt,
       endDate: c.expiresAt,
+      applicableProducts: c.applicableProducts ?? [],
+      products: c.products ?? [],
       createdAt: c.createdAt,
       updatedAt: c.updatedAt,
     } as T extends null ? null : Record<string, unknown>;
+  }
+
+  /** Keep only ids of products that exist, without duplicates. */
+  private async cleanProductIds(ids?: string[]): Promise<string[]> {
+    const unique = [...new Set((ids ?? []).map((id) => id.trim()).filter(Boolean))];
+    if (unique.length === 0) {
+      return [];
+    }
+    const found = await this.prisma.product.findMany({
+      where: { id: { in: unique } },
+      select: { id: true },
+    });
+    const known = new Set(found.map((p) => p.id));
+    return unique.filter((id) => known.has(id));
+  }
+
+  /** Adds `products: [{id, name, slug}]` for coupons limited to products. */
+  private async attachProducts<T extends { applicableProducts: string[] }>(
+    coupons: T[],
+  ): Promise<(T & { products: { id: string; name: string; slug: string }[] })[]> {
+    const ids = [...new Set(coupons.flatMap((c) => c.applicableProducts ?? []))];
+    const rows = ids.length
+      ? await this.prisma.product.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, name: true, slug: true },
+        })
+      : [];
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return coupons.map((c) => ({
+      ...c,
+      products: (c.applicableProducts ?? []).flatMap((id) => byId.get(id) ?? []),
+    }));
+  }
+
+  // ─── Shop: product coupons ─────────────────────────────────────────
+
+  /**
+   * Coupons limited to specific products that a shopper can use right now,
+   * so product cards and pages can show them. Store-wide coupons stay
+   * private (they are never listed here).
+   */
+  async productOffers() {
+    const now = new Date();
+    const coupons = await this.prisma.coupon.findMany({
+      where: {
+        isActive: true,
+        startsAt: { lte: now },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+        NOT: { applicableProducts: { isEmpty: true } },
+      },
+      orderBy: { value: 'desc' },
+      take: 200,
+    });
+    const usable = coupons.filter(
+      (c) =>
+        isScopedCoupon(c) &&
+        c.type !== 'FREE_SHIPPING' &&
+        (!c.usageLimit || c.usageCount < c.usageLimit),
+    );
+    const ids = [...new Set(usable.flatMap((c) => c.applicableProducts))];
+    const products = ids.length
+      ? await this.prisma.product.findMany({
+          where: { id: { in: ids }, status: 'ACTIVE' },
+          select: { id: true, slug: true },
+        })
+      : [];
+    const byId = new Map(products.map((p) => [p.id, p]));
+    return usable
+      .map((c) => ({
+        code: c.code,
+        type: c.type,
+        value: Number(c.value),
+        maxDiscount: c.maxDiscount ? Number(c.maxDiscount) : null,
+        minOrderAmount: c.minOrderAmount ? Number(c.minOrderAmount) : null,
+        expiresAt: c.expiresAt,
+        products: c.applicableProducts.flatMap((id) => byId.get(id) ?? []),
+      }))
+      .filter((o) => o.products.length > 0);
   }
 
   // ─── Create ─────────────────────────────────────────────────────────
@@ -112,6 +192,7 @@ export class CouponsService {
         startsAt: new Date(dto.startDate),
         expiresAt: dto.endDate ? new Date(dto.endDate) : null,
         isActive: dto.isActive ?? true,
+        applicableProducts: await this.cleanProductIds(dto.applicableProducts),
       },
     });
     return this.toResponse(created);
@@ -154,8 +235,9 @@ export class CouponsService {
       this.prisma.coupon.count({ where }),
     ]);
 
+    const withProducts = await this.attachProducts(coupons);
     return {
-      data: coupons.map((c) => this.toResponse(c)),
+      data: withProducts.map((c) => this.toResponse(c)),
       meta: {
         total,
         page,
@@ -179,7 +261,8 @@ export class CouponsService {
       throw new NotFoundException('Coupon not found');
     }
 
-    return this.toResponse(coupon);
+    const [withProducts] = await this.attachProducts([coupon]);
+    return this.toResponse(withProducts ?? coupon);
   }
 
   // ─── Update ─────────────────────────────────────────────────────────
@@ -234,6 +317,9 @@ export class CouponsService {
     }
     if (dto.isActive !== undefined) {
       data.isActive = dto.isActive;
+    }
+    if (dto.applicableProducts !== undefined) {
+      data.applicableProducts = await this.cleanProductIds(dto.applicableProducts);
     }
     if (dto.startDate) {
       data.startsAt = new Date(dto.startDate);

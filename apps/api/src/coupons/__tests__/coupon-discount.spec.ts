@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 
-import { calculateCouponDiscount } from '../coupon-discount';
+import { calculateCouponDiscount, couponEligibleAmount, isScopedCoupon } from '../coupon-discount';
 import { CouponsService } from '../coupons.service';
 
 /** A 150% coupon used to be accepted and bring the items total to ৳0. */
@@ -49,5 +49,35 @@ describe('coupon discount rules', () => {
     );
     expect(prisma.coupon.create).not.toHaveBeenCalled();
     expect(prisma.coupon.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('couponEligibleAmount', () => {
+  const lines = [
+    { productId: 'a', categoryId: 'c1', lineTotal: 1000 },
+    { productId: 'b', categoryId: 'c2', lineTotal: 500 },
+  ];
+
+  it('uses the whole cart for a store-wide coupon', () => {
+    expect(couponEligibleAmount({}, lines)).toBe(1500);
+    expect(isScopedCoupon({ applicableProducts: [], applicableCategories: [] })).toBe(false);
+  });
+
+  it('uses only the coupon products', () => {
+    expect(couponEligibleAmount({ applicableProducts: ['b'] }, lines)).toBe(500);
+    expect(isScopedCoupon({ applicableProducts: ['b'] })).toBe(true);
+  });
+
+  it('counts category matches too', () => {
+    expect(couponEligibleAmount({ applicableCategories: ['c1'] }, lines)).toBe(1000);
+  });
+
+  it('is 0 when none of the products are in the cart', () => {
+    expect(couponEligibleAmount({ applicableProducts: ['z'] }, lines)).toBe(0);
+  });
+
+  it('caps a fixed product coupon at that product total', () => {
+    const amount = couponEligibleAmount({ applicableProducts: ['b'] }, lines);
+    expect(calculateCouponDiscount({ type: 'FIXED_AMOUNT', value: 800 }, amount)).toBe(500);
   });
 });

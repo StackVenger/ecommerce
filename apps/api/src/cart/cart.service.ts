@@ -1,6 +1,12 @@
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 
-import { calculateCouponDiscount } from '../coupons/coupon-discount';
+import {
+  COUPON_NOT_FOR_CART,
+  COUPON_SIGN_IN_REQUIRED,
+  calculateCouponDiscount,
+  couponEligibleAmount,
+  isScopedCoupon,
+} from '../coupons/coupon-discount';
 import { PrismaService } from '../prisma/prisma.service';
 import { AddCartItemDto } from './dto/add-cart-item.dto';
 import { ApplyCouponDto } from './dto/apply-coupon.dto';
@@ -82,7 +88,7 @@ export class CartService {
     let cart = await this.findCartRaw(userId, sessionId);
 
     if (cart) {
-      return this.buildCartSummary(cart);
+      return this.summarize(cart);
     }
 
     cart = await this.prisma.cart.create({
@@ -116,7 +122,7 @@ export class CartService {
       return this.getOrCreateCart(userId, sessionId);
     }
 
-    return this.buildCartSummary(cart);
+    return this.summarize(cart);
   }
 
   // ─── Item Operations ─────────────────────────────────────────────────────────
@@ -319,6 +325,11 @@ export class CartService {
     userId?: string,
     sessionId?: string,
   ): Promise<CartSummary> {
+    // Coupons are for signed-in customers only (guest orders can't use one).
+    if (!userId) {
+      throw new BadRequestException(COUPON_SIGN_IN_REQUIRED);
+    }
+
     const cart = await this.findCartRaw(userId, sessionId);
 
     if (!cart) {
@@ -363,8 +374,12 @@ export class CartService {
       );
     }
 
-    // Calculate discount
-    const discount = calculateCouponDiscount(coupon, cartSummary.subtotal);
+    // A product coupon only discounts its own products in the cart.
+    const eligible = couponEligibleAmount(coupon, this.couponLines(cartSummary.items));
+    if (isScopedCoupon(coupon) && eligible <= 0) {
+      throw new BadRequestException(COUPON_NOT_FOR_CART);
+    }
+    const discount = calculateCouponDiscount(coupon, eligible);
 
     // Apply coupon to cart
     await this.prisma.cart.update({
@@ -486,7 +501,7 @@ export class CartService {
     }
 
     const cart = await this.purgeInvalidItems(rawCart);
-    return this.buildCartSummary(cart);
+    return this.summarize(cart);
   }
 
   // ─── Private Helpers ────────────────────────────────────────────────────────
@@ -571,6 +586,7 @@ export class CartService {
         quantity: true,
         images: true,
         status: true,
+        categoryId: true,
       },
     };
   }
@@ -592,6 +608,58 @@ export class CartService {
           },
         },
       },
+    };
+  }
+
+  private couponLines(items: CartItemWithProduct[]) {
+    return items.map((i) => ({
+      productId: i.productId,
+      categoryId: (i.product as { categoryId?: string | null }).categoryId ?? null,
+      lineTotal: i.lineTotal,
+    }));
+  }
+
+  /**
+   * Cart summary with the coupon discount worked out again from what is in
+   * the cart now, so removing a coupon's product (or changing quantities)
+   * updates the discount. Guest carts never keep a coupon.
+   */
+  private async summarize(cart: any): Promise<CartSummary> {
+    const summary = this.buildCartSummary(cart);
+    if (!cart.couponCode) {
+      return summary;
+    }
+    let discount = 0;
+    let couponCode: string | null = cart.couponCode;
+    if (!cart.userId) {
+      couponCode = null;
+    } else {
+      const coupon = await this.prisma.coupon.findUnique({ where: { code: cart.couponCode } });
+      const now = new Date();
+      const usable =
+        coupon &&
+        coupon.isActive &&
+        coupon.startsAt <= now &&
+        (!coupon.expiresAt || coupon.expiresAt > now) &&
+        (!coupon.minOrderAmount || summary.subtotal >= Number(coupon.minOrderAmount));
+      if (usable) {
+        discount = calculateCouponDiscount(
+          coupon,
+          couponEligibleAmount(coupon, this.couponLines(summary.items)),
+        );
+      }
+    }
+    if (couponCode !== cart.couponCode || Math.abs(discount - Number(cart.discount || 0)) > 0.004) {
+      await this.prisma.cart.update({
+        where: { id: cart.id },
+        data: { couponCode, discount },
+      });
+    }
+    return {
+      ...summary,
+      couponCode,
+      discount,
+      total: Math.max(0, summary.subtotal - discount),
     };
   }
 

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 
+import { CouponSignInPrompt, useCouponNeedsSignIn } from '@/components/cart/coupon-sign-in';
 import { useCheckoutSettings } from '@/components/checkout/checkout-settings';
 import { Breadcrumbs, EmptyState, PageHeader } from '@/components/ui/bento';
 import { useAuth } from '@/hooks/use-auth';
@@ -308,6 +309,7 @@ function CheckoutCouponInput() {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const needsSignIn = useCouponNeedsSignIn();
 
   const handleApply = async () => {
     const trimmed = code.trim();
@@ -329,6 +331,10 @@ function CheckoutCouponInput() {
       setBusy(false);
     }
   };
+
+  if (needsSignIn) {
+    return <CouponSignInPrompt />;
+  }
 
   if (cart?.couponCode) {
     return (
@@ -1295,7 +1301,8 @@ export default function CheckoutPage() {
       };
 
       const appliedCoupon = cart?.couponCode ?? checkoutData.couponCode;
-      if (appliedCoupon) {
+      // Guest orders never carry a coupon (coupons need an account).
+      if (appliedCoupon && !isGuest) {
         payload.couponCode = appliedCoupon;
       }
 

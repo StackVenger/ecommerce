@@ -31,3 +31,48 @@ export function calculateCouponDiscount(
 
   return Math.round(Math.min(discount, amount) * 100) / 100;
 }
+
+/** What a coupon's product/category limits are checked against. */
+export interface CouponLine {
+  productId: string;
+  categoryId?: string | null;
+  lineTotal: number;
+}
+
+interface ScopedCoupon {
+  applicableProducts?: string[] | null;
+  applicableCategories?: string[] | null;
+}
+
+/** True when the coupon only works for certain products or categories. */
+export function isScopedCoupon(coupon: ScopedCoupon): boolean {
+  return (
+    (coupon.applicableProducts?.length ?? 0) > 0 || (coupon.applicableCategories?.length ?? 0) > 0
+  );
+}
+
+/**
+ * The part of the order a coupon can discount: the whole subtotal for a
+ * store-wide coupon, otherwise only the lines for its products/categories.
+ */
+export function couponEligibleAmount(coupon: ScopedCoupon, lines: CouponLine[]): number {
+  const products = new Set(coupon.applicableProducts ?? []);
+  const categories = new Set(coupon.applicableCategories ?? []);
+  const scoped = products.size > 0 || categories.size > 0;
+  const total = lines
+    .filter(
+      (l) =>
+        !scoped ||
+        products.has(l.productId) ||
+        (l.categoryId !== null && l.categoryId !== undefined && categories.has(l.categoryId)),
+    )
+    .reduce((sum, l) => sum + l.lineTotal, 0);
+  return Math.round(total * 100) / 100;
+}
+
+/** Message shown when the cart has none of a product coupon's products. */
+export const COUPON_NOT_FOR_CART =
+  'This coupon is only for specific products, and none of them are in your cart.';
+
+/** Message shown when a guest tries to use a coupon. */
+export const COUPON_SIGN_IN_REQUIRED = 'Please sign in to use a coupon.';

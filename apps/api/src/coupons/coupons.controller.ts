@@ -129,6 +129,18 @@ export class CouponsController {
     };
   }
 
+  // ─── Shop: Product Coupons ────────────────────────────────────────
+
+  /**
+   * Coupons limited to specific products, shown on product cards and pages.
+   *
+   * GET /coupons/product-offers
+   */
+  @Get('coupons/product-offers')
+  async productOffers() {
+    return { data: await this.couponsService.productOffers() };
+  }
+
   // ─── Customer: Validate Coupon ────────────────────────────────────
 
   /**

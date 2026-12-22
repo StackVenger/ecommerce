@@ -15,7 +15,13 @@ import { Prisma } from '@prisma/client';
 
 import { ShippingService } from './shipping.service';
 import { checkDistrictDivision } from '../common/bd-geography';
-import { calculateCouponDiscount } from '../coupons/coupon-discount';
+import {
+  COUPON_NOT_FOR_CART,
+  COUPON_SIGN_IN_REQUIRED,
+  calculateCouponDiscount,
+  couponEligibleAmount,
+  isScopedCoupon,
+} from '../coupons/coupon-discount';
 import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { stockUpdateFor } from '../products/stock';
@@ -428,7 +434,10 @@ export class OrdersService {
 
     let discount = 0;
 
-    if (dto.couponCode) {
+    if (dto.couponCode && isGuest) {
+      // Guest orders can't use a coupon: sign in first.
+      errors.push(COUPON_SIGN_IN_REQUIRED);
+    } else if (dto.couponCode) {
       const coupon = await this.prisma.coupon.findUnique({
         where: { code: dto.couponCode.toUpperCase() },
       });
@@ -451,7 +460,20 @@ export class OrdersService {
       ) {
         errors.push('You have already used this coupon the maximum number of times');
       } else {
-        discount = calculateCouponDiscount(coupon, subtotal);
+        // A product coupon only discounts its own products in the cart.
+        const eligible = couponEligibleAmount(
+          coupon,
+          cart.items.map((item) => ({
+            productId: item.productId,
+            categoryId: item.product.categoryId,
+            lineTotal: Number(item.price) * item.quantity,
+          })),
+        );
+        if (isScopedCoupon(coupon) && eligible <= 0) {
+          errors.push(COUPON_NOT_FOR_CART);
+        } else {
+          discount = calculateCouponDiscount(coupon, eligible);
+        }
       }
     }
 
