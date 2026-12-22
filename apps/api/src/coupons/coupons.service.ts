@@ -84,7 +84,11 @@ export class CouponsService {
     } as T extends null ? null : Record<string, unknown>;
   }
 
-  /** Keep only ids of products that exist, without duplicates. */
+  /**
+   * Product ids without duplicates. Every id must be a real product: an
+   * unknown id is refused rather than dropped, so a product coupon can
+   * never silently turn into a store-wide one.
+   */
   private async cleanProductIds(ids?: string[]): Promise<string[]> {
     const unique = [...new Set((ids ?? []).map((id) => id.trim()).filter(Boolean))];
     if (unique.length === 0) {
@@ -95,7 +99,13 @@ export class CouponsService {
       select: { id: true },
     });
     const known = new Set(found.map((p) => p.id));
-    return unique.filter((id) => known.has(id));
+    const unknown = unique.filter((id) => !known.has(id));
+    if (unknown.length > 0) {
+      throw new BadRequestException(
+        `${unknown.length} of the chosen products no longer exist. Remove them and save again.`,
+      );
+    }
+    return unique;
   }
 
   /** Adds `products: [{id, name, slug}]` for coupons limited to products. */
