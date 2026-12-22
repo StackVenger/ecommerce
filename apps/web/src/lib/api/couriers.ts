@@ -8,10 +8,18 @@ export const COURIER_LABELS: Record<CourierName, string> = {
   STEADFAST: 'Steadfast',
 };
 
+/** The couriers' own logo marks. */
+export const COURIER_LOGOS: Record<CourierName, string> = {
+  PATHAO: '/couriers/pathao.png',
+  STEADFAST: '/couriers/steadfast.png',
+};
+
 /** One customer's record at one courier. Null figures were not given by the courier. */
 export interface CourierHistory {
   courier: CourierName;
   status: 'ok' | 'no_history' | 'unavailable' | 'not_checked' | 'off';
+  /** Keys are saved. With status off: connected, but not switched on. */
+  hasKeys: boolean;
   successRate: number | null;
   level: DeliveryLevel | null;
   totalParcels: number | null;

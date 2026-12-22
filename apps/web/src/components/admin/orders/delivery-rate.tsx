@@ -52,7 +52,9 @@ export function courierExplanation(c: CourierHistory): string {
     case 'unavailable':
       return c.error ?? `${name} could not be checked.`;
     case 'off':
-      return `${name} is turned off in Settings > Couriers.`;
+      return c.hasKeys
+        ? `${name} is connected but turned off. Turn it on in Settings > Couriers.`
+        : `${name} is not connected. Add its keys in Settings > Couriers.`;
     default:
       return `Not checked with ${name} yet. Open the order to check.`;
   }
