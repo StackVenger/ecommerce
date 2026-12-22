@@ -19,6 +19,7 @@ import {
   type DateRange,
 } from '@/components/admin/analytics/date-range-picker';
 import { ActivityFeed } from '@/components/admin/dashboard/activity-feed';
+import { CourierSummaryCard } from '@/components/admin/dashboard/courier-summary';
 import {
   CategoryRevenueCard,
   SalesFlowCard,
@@ -204,6 +205,8 @@ function DashboardGrid({
         <LowStockWidget data={activity.data} loading={activity.isLoading} className="flex-1" />
         <QuickActions />
       </div>
+
+      <CourierSummaryCard className="col-span-2 md:col-span-6 xl:col-span-12" />
 
       {charts.error && (
         <p className="col-span-2 text-xs font-bold text-rose-500 md:col-span-6 xl:col-span-12">

@@ -1,0 +1,224 @@
+'use client';
+
+import { useState } from 'react';
+import { toast } from 'sonner';
+
+import { StatusPill } from '@/components/ui/bento';
+import { PasswordInput } from '@/components/ui/password-input';
+import {
+  COURIER_LABELS,
+  testCourierConnection,
+  updateCourierConfig,
+  type CourierConfig,
+  type CourierName,
+} from '@/lib/api/couriers';
+import { getApiErrorMessage } from '@/lib/api/errors';
+
+const FIELDS: Record<CourierName, Array<{ key: string; label: string; secret?: boolean }>> = {
+  PATHAO: [
+    { key: 'clientId', label: 'Client ID' },
+    { key: 'clientSecret', label: 'Client Secret', secret: true },
+  ],
+  STEADFAST: [
+    { key: 'apiKey', label: 'API Key' },
+    { key: 'secretKey', label: 'Secret Key', secret: true },
+  ],
+};
+
+const HELP: Record<CourierName, string> = {
+  PATHAO:
+    'Find both in the Pathao merchant panel under Developer API. Customer history may also need to be enabled for your account by Pathao.',
+  STEADFAST:
+    'Find both in the Steadfast portal under API. Steadfast allows a limited number of customer lookups.',
+};
+
+const CONNECTION = {
+  CONNECTED: { tone: 'success', label: 'Connected' },
+  FAILED: { tone: 'danger', label: 'Connection failed' },
+  NOT_TESTED: { tone: 'neutral', label: 'Not tested' },
+} as const;
+
+const LOOKUP_TEXT = {
+  SUCCESS: 'history received',
+  NO_HISTORY: 'answered, customer had no history',
+  FAILED: 'failed',
+} as const;
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('en-BD', { dateStyle: 'medium', timeStyle: 'short' });
+
+export function CourierSettingsCard({
+  config,
+  canEdit,
+  onChange,
+}: {
+  config: CourierConfig;
+  canEdit: boolean;
+  onChange: (next: CourierConfig) => void;
+}) {
+  const { courier } = config;
+  const name = COURIER_LABELS[courier];
+  const [keys, setKeys] = useState<Record<string, string>>({});
+  const [enabled, setEnabled] = useState(config.isEnabled);
+  const [cacheHours, setCacheHours] = useState(String(config.cacheHours));
+  const [busy, setBusy] = useState<'save' | 'test' | null>(null);
+  const connection = CONNECTION[config.hasCredentials ? config.connectionStatus : 'NOT_TESTED'];
+
+  const report = (next: CourierConfig, okText: string) => {
+    onChange(next);
+    if (next.connectionStatus === 'FAILED') {
+      toast.error(next.connectionMessage ?? `${name}: connection failed`);
+    } else {
+      toast.success(okText);
+    }
+  };
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy('save');
+    try {
+      const next = await updateCourierConfig(courier, {
+        ...keys,
+        isEnabled: enabled,
+        cacheHours: Number(cacheHours),
+      });
+      setKeys({});
+      report(next, `${name} settings saved`);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, `Could not save the ${name} settings`));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const test = async () => {
+    setBusy('test');
+    try {
+      report(await testCourierConnection(courier), `${name}: connection works`);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, `Could not test the ${name} connection`));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const locked = !canEdit || busy !== null;
+
+  return (
+    <form
+      onSubmit={save}
+      autoComplete="off"
+      className="space-y-5 rounded-xl border border-gray-200 p-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 className="font-heading text-base font-semibold text-gray-900">{name}</h3>
+          <StatusPill tone={connection.tone}>{connection.label}</StatusPill>
+        </div>
+        <label className="flex items-center gap-2 text-sm text-gray-600">
+          <input
+            type="checkbox"
+            checked={enabled}
+            disabled={locked}
+            onChange={(e) => setEnabled(e.target.checked)}
+            className="rounded border-gray-300 text-brand-600"
+          />
+          Use {name} for customer checks
+        </label>
+      </div>
+
+      <p className="text-sm text-gray-600">{HELP[courier]}</p>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {FIELDS[courier].map((field) => {
+          const id = `${courier}-${field.key}`;
+          const props = {
+            id,
+            name: id,
+            disabled: locked,
+            autoComplete: field.secret ? 'new-password' : 'off',
+            placeholder: config.maskedKeys[field.key] ?? '',
+            value: keys[field.key] ?? '',
+          };
+          const set = (value: string) => setKeys((prev) => ({ ...prev, [field.key]: value }));
+          return (
+            <div key={field.key}>
+              <label className="field-label" htmlFor={id}>
+                {field.label}
+              </label>
+              {field.secret ? (
+                <PasswordInput {...props} onChange={set} />
+              ) : (
+                <input
+                  {...props}
+                  type="text"
+                  spellCheck={false}
+                  onChange={(e) => set(e.target.value)}
+                  className="field-input"
+                />
+              )}
+            </div>
+          );
+        })}
+        <div>
+          <label className="field-label" htmlFor={`${courier}-cache`}>
+            Reuse a result for (hours)
+          </label>
+          <input
+            id={`${courier}-cache`}
+            type="number"
+            min={1}
+            max={720}
+            required
+            value={cacheHours}
+            disabled={locked}
+            onChange={(e) => setCacheHours(e.target.value)}
+            className="field-input"
+          />
+        </div>
+      </div>
+      {config.hasCredentials && (
+        <p className="text-xs text-gray-500">
+          Keys are saved. Leave a key empty to keep the saved one.
+        </p>
+      )}
+
+      <div className="space-y-1 text-xs text-gray-500">
+        {config.connectionStatus === 'FAILED' && config.connectionMessage && (
+          <p className="text-rose-600" role="alert">
+            {config.connectionMessage}
+          </p>
+        )}
+        {config.lastTestedAt && <p>Last tested: {when(config.lastTestedAt)}</p>}
+        {config.lastLookup && (
+          <p>
+            Last customer lookup: {LOOKUP_TEXT[config.lastLookup.requestStatus]} (
+            {when(config.lastLookup.createdAt)})
+            {config.lastLookup.errorMessage && `. ${config.lastLookup.errorMessage}`}
+          </p>
+        )}
+        {config.cooldownUntil && (
+          <p className="text-amber-700">
+            Lookup limit reached. Paused until {when(config.cooldownUntil)}.
+          </p>
+        )}
+      </div>
+
+      {canEdit && (
+        <div className="flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            onClick={test}
+            disabled={busy !== null || !config.hasCredentials}
+            className="btn btn-secondary"
+          >
+            {busy === 'test' ? 'Testing…' : 'Test API Connection'}
+          </button>
+          <button type="submit" disabled={busy !== null} className="btn btn-primary">
+            {busy === 'save' ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      )}
+    </form>
+  );
+}

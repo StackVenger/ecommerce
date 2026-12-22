@@ -6,10 +6,11 @@ import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 import { ShippingService } from './shipping.service';
 import { TaxService } from './tax.service';
+import { CouriersModule } from '../couriers/couriers.module';
 import { SettingsModule } from '../settings/settings.module';
 
 @Module({
-  imports: [EventEmitterModule, SettingsModule],
+  imports: [EventEmitterModule, SettingsModule, CouriersModule],
   controllers: [OrdersController],
   providers: [OrdersService, ShippingService, TaxService, InvoiceService],
   exports: [OrdersService, ShippingService, TaxService],

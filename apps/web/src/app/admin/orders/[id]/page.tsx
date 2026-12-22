@@ -18,6 +18,7 @@ import { useParams } from 'next/navigation';
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 
+import { CourierOverview } from '@/components/admin/orders/courier-overview';
 import { OrderStatusPill, PaymentStatusPill } from '@/components/admin/orders/order-status';
 import StatusUpdateDialog from '@/components/admin/orders/status-update-dialog';
 import { EmptyState, LoadingState, PageHeader, SectionHeader } from '@/components/ui/bento';
@@ -307,6 +308,8 @@ export default function AdminOrderDetailPage() {
           )}
         </div>
       </div>
+
+      <CourierOverview orderId={orderId} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Main Content */}

@@ -5,9 +5,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 
 import { ListPagination } from '@/components/admin/list-pagination';
+import { CourierRatePill, OverallRatePill } from '@/components/admin/orders/delivery-rate';
 import { OrderStatusPill, PaymentStatusPill } from '@/components/admin/orders/order-status';
 import { EmptyState, LoadingState, PageHeader } from '@/components/ui/bento';
 import { apiClient } from '@/lib/api/client';
+import { type CourierName, type DeliveryOverview } from '@/lib/api/couriers';
 import { getApiErrorMessage } from '@/lib/api/errors';
 
 interface Order {
@@ -18,6 +20,9 @@ interface Order {
     email: string;
     phone: string;
   };
+  /** The number the parcel goes to. */
+  deliveryPhone: string;
+  delivery?: DeliveryOverview;
   items: number;
   totalAmount: number;
   status: OrderStatus;
@@ -74,6 +79,9 @@ const PAYMENT_BADGES: Record<PaymentStatus, { label: string }> = {
   REFUNDED: { label: 'Refunded' },
   PARTIALLY_REFUNDED: { label: 'Partial Refund' },
 };
+
+const courierOf = (order: Order, courier: CourierName) =>
+  order.delivery?.couriers.find((c) => c.courier === courier);
 
 function formatBDT(amount: number): string {
   return `৳ ${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -144,6 +152,8 @@ export default function AdminOrdersPage() {
           email: o.user?.email ?? '',
           phone: o.user?.phone ?? '',
         },
+        deliveryPhone: o.deliveryPhone ?? '',
+        delivery: o.delivery,
         items: typeof o.items === 'number' ? o.items : (o._count?.items ?? o.items?.length ?? 0),
         totalAmount: o.totalAmount ?? o.total ?? 0,
         status: o.status,
@@ -443,7 +453,7 @@ export default function AdminOrdersPage() {
       {/* Orders Table */}
       <div className="bento-card overflow-hidden p-2 sm:p-4">
         <div className="overflow-x-auto">
-          <table className="bento-table min-w-[1040px]">
+          <table className="bento-table min-w-[1280px]">
             <thead>
               <tr>
                 <th className="w-10 pl-4">
@@ -457,10 +467,13 @@ export default function AdminOrdersPage() {
                 </th>
                 <th>Order</th>
                 <th>Customer</th>
-                <th>Items</th>
+                <th>Phone</th>
                 <th className="text-right">Total</th>
                 <th className="text-center">Status</th>
                 <th className="text-center">Payment</th>
+                <th className="text-center">Pathao</th>
+                <th className="text-center">Steadfast</th>
+                <th className="text-center">Overall success</th>
                 <th>Date</th>
                 <th className="pr-4 text-right">Actions</th>
               </tr>
@@ -468,13 +481,13 @@ export default function AdminOrdersPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={9}>
+                  <td colSpan={12}>
                     <LoadingState label="Loading orders" />
                   </td>
                 </tr>
               ) : orders.length === 0 ? (
                 <tr>
-                  <td colSpan={9}>
+                  <td colSpan={12}>
                     <EmptyState
                       bare
                       icon={ShoppingBag}
@@ -502,6 +515,10 @@ export default function AdminOrdersPage() {
                       >
                         #{order.orderNumber}
                       </a>
+                      {/* The rate column needs scrolling to on anything but wide screens. */}
+                      <div className="mt-1 2xl:hidden">
+                        <OverallRatePill overall={order.delivery?.overall} />
+                      </div>
                     </td>
                     <td>
                       <div className="flex items-center gap-3">
@@ -518,19 +535,29 @@ export default function AdminOrdersPage() {
                         </div>
                       </div>
                     </td>
-                    <td>
-                      <span className="whitespace-nowrap bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
-                        {order.items} item{order.items !== 1 ? 's' : ''}
-                      </span>
+                    <td className="whitespace-nowrap text-sm tabular-nums text-gray-600">
+                      {order.deliveryPhone || order.customer.phone || '—'}
                     </td>
                     <td className="whitespace-nowrap text-right text-sm font-semibold tabular-nums text-gray-900">
                       {formatBDT(order.totalAmount)}
+                      <div className="text-xs font-normal text-gray-500">
+                        {order.items} item{order.items !== 1 ? 's' : ''}
+                      </div>
                     </td>
                     <td className="text-center">
                       <OrderStatusPill status={order.status} />
                     </td>
                     <td className="text-center">
                       <PaymentStatusPill status={order.paymentStatus} />
+                    </td>
+                    <td className="text-center">
+                      <CourierRatePill history={courierOf(order, 'PATHAO')} />
+                    </td>
+                    <td className="text-center">
+                      <CourierRatePill history={courierOf(order, 'STEADFAST')} />
+                    </td>
+                    <td className="text-center">
+                      <OverallRatePill overall={order.delivery?.overall} />
                     </td>
                     <td className="whitespace-nowrap text-xs text-gray-500">
                       {new Date(order.createdAt).toLocaleDateString('en-BD', {

@@ -1,0 +1,99 @@
+import { Injectable } from '@nestjs/common';
+
+import {
+  CourierReply,
+  courierFetch,
+  rateFromCounts,
+  toCount,
+  toPercent,
+  toText,
+} from './courier-http';
+import {
+  CourierApiError,
+  CourierCredentials,
+  CourierLookupResult,
+  CustomerHistoryProvider,
+} from './courier-types';
+
+const BASE_URL = 'https://portal.packzy.com/api/v1';
+
+/**
+ * Steadfast customer history: GET /fraud_check/score/{phone}.
+ *
+ * The older GET /fraud_check/{phone} must not be used: Steadfast retired it on
+ * 27 September 2026 and it now answers 0 for every count. The score endpoint
+ * reports percentages and a volume band; parcel counts are usually null.
+ * Lookups have a small quota of their own (429 once used up).
+ */
+@Injectable()
+export class SteadfastCustomerHistoryService implements CustomerHistoryProvider {
+  readonly courier = 'STEADFAST' as const;
+
+  /** The balance endpoint needs valid keys and does not use the lookup quota. */
+  async testConnection(credentials: CourierCredentials): Promise<void> {
+    const reply = await this.get('/get_balance', credentials);
+    this.assertAnswered(reply);
+  }
+
+  async lookup(phone: string, credentials: CourierCredentials): Promise<CourierLookupResult> {
+    const reply = await this.get(`/fraud_check/score/${encodeURIComponent(phone)}`, credentials);
+    this.assertAnswered(reply);
+    return parseSteadfastScore(reply.json ?? {});
+  }
+
+  private get(path: string, credentials: CourierCredentials): Promise<CourierReply> {
+    return courierFetch({
+      courier: 'Steadfast',
+      url: `${BASE_URL}${path}`,
+      headers: { 'Api-Key': credentials.apiKey ?? '', 'Secret-Key': credentials.secretKey ?? '' },
+    });
+  }
+
+  private assertAnswered({ status, json }: CourierReply): void {
+    // Steadfast can also report the failure in the body.
+    const code = status === 200 ? (toCount(json?.status) ?? 200) : status;
+    if (code === 401) {
+      throw new CourierApiError('AUTH', 'Steadfast rejected the API key or secret key.');
+    }
+    if (code === 403) {
+      throw new CourierApiError(
+        'NOT_PERMITTED',
+        'Steadfast does not allow this for your account. Check that the account is active.',
+      );
+    }
+    if (code === 429 || json?.error) {
+      throw new CourierApiError('RATE_LIMITED', 'The Steadfast lookup limit has been reached.');
+    }
+    if (code !== 200 || !json) {
+      throw new CourierApiError('BAD_RESPONSE', 'Steadfast sent an answer we could not read.');
+    }
+  }
+}
+
+export function parseSteadfastScore(json: Record<string, unknown>): CourierLookupResult {
+  if (!('delivery_ratio' in json)) {
+    throw new CourierApiError('BAD_RESPONSE', 'Steadfast sent an answer we could not read.');
+  }
+  const delivered = toCount(json.delivered_count);
+  const returned = toCount(json.cancelled_count);
+  const ratio = toPercent(json.delivery_ratio);
+  const cancelRatio = toPercent(json.cancellation_ratio) ?? toPercent(json.return_ratio);
+  // 0% delivered and 0% cancelled is "no parcels", not a 0% customer.
+  const hasRate = ratio !== null && ratio + (cancelRatio ?? 0) > 0;
+  const successRate = hasRate ? ratio : rateFromCounts(delivered, returned);
+
+  return {
+    hasHistory: successRate !== null,
+    stats: {
+      totalParcels: delivered !== null && returned !== null ? delivered + returned : null,
+      deliveredParcels: delivered,
+      returnedParcels: returned,
+      successRate,
+      volumeRange: toText(json.volume_range),
+      riskLevel: toText(json.level),
+      riskScore: json.score === null || json.score === undefined ? null : toPercent(json.score),
+      customerRating: null,
+      fraudReports: toCount(json.total_reports),
+    },
+  };
+}

@@ -8,6 +8,7 @@ const SETTINGS_TABS = [
   { label: 'General', href: '/admin/settings/general' },
   { label: 'Shipping', href: '/admin/settings/shipping' },
   { label: 'Payment', href: '/admin/settings/payment' },
+  { label: 'Couriers', href: '/admin/settings/couriers' },
   { label: 'SEO', href: '/admin/settings/seo' },
   { label: 'Social media', href: '/admin/settings/social' },
 ];

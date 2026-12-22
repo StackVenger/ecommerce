@@ -483,6 +483,7 @@ model Order {
   items           OrderItem[]
   payments        Payment[]
   shipping        OrderShipping?
+  courierLookups  CourierLookupLog[]
 
   @@index([userId])
   @@index([orderNumber])
@@ -1049,4 +1050,93 @@ model ClientReview {
 
   @@index([isActive, sortOrder])
   @@map("client_reviews")
+}
+
+// ─── Courier delivery history ────────────────────────────────────────────────
+
+enum CourierName {
+  PATHAO
+  STEADFAST
+}
+
+enum CourierConnectionStatus {
+  NOT_TESTED
+  CONNECTED
+  FAILED
+}
+
+/// Result of one lookup. FAILED means the courier gave no answer (never "0%").
+enum CourierLookupStatus {
+  SUCCESS
+  NO_HISTORY
+  FAILED
+}
+
+/// API access for one courier (Admin > Settings > Couriers).
+model CourierConfiguration {
+  id                String                  @id @default(cuid())
+  courier           CourierName             @unique
+  /// AES-256-GCM encrypted JSON. Never returned by the API.
+  credentials       String?
+  isEnabled         Boolean                 @default(false)
+  connectionStatus  CourierConnectionStatus @default(NOT_TESTED)
+  connectionMessage String?
+  lastTestedAt      DateTime?
+  /// How long a customer's result is reused before a new lookup.
+  cacheHours        Int                     @default(24)
+  /// No calls before this time: the courier said we reached its limit.
+  cooldownUntil     DateTime?
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  @@map("courier_configurations")
+}
+
+/// The latest known delivery record of a phone number at one courier. Counts
+/// stay null when the courier reports only a percentage.
+model CustomerCourierHistory {
+  id               String              @id @default(cuid())
+  /// Normalised: 01XXXXXXXXX.
+  customerPhone    String
+  courier          CourierName
+  totalParcels     Int?
+  deliveredParcels Int?
+  returnedParcels  Int?
+  successRate      Decimal?            @db.Decimal(5, 2)
+  /// The courier's own volume wording when it gives no count, e.g. "10+".
+  volumeRange      String?
+  riskLevel        String?
+  riskScore        Decimal?            @db.Decimal(6, 2)
+  customerRating   String?
+  fraudReports     Int?
+  /// Outcome of the latest attempt; the figures above are from lastCheckedAt.
+  lookupStatus     CourierLookupStatus
+  lookupError      String?
+  /// Last time the courier answered. Null: it never has.
+  lastCheckedAt    DateTime?
+  lastAttemptAt    DateTime
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@unique([customerPhone, courier])
+  @@index([courier])
+  @@map("customer_courier_histories")
+}
+
+/// One row per lookup sent to a courier (cached reads are not logged).
+model CourierLookupLog {
+  id            String              @id @default(cuid())
+  customerPhone String
+  courier       CourierName
+  orderId       String?
+  requestStatus CourierLookupStatus
+  errorMessage  String?
+  createdAt     DateTime            @default(now())
+
+  order Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([customerPhone, courier])
+  @@index([courier, createdAt])
+  @@index([orderId])
+  @@map("courier_lookup_logs")
 }
