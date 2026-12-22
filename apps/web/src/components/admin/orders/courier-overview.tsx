@@ -1,6 +1,6 @@
 'use client';
 
-import { Package, PackageSearch, RefreshCw, Send, type LucideIcon } from 'lucide-react';
+import { PackageSearch, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { SectionHeader, SkeletonBlock } from '@/components/ui/bento';
 import {
   COURIER_LABELS,
+  COURIER_LOGOS,
   getOrderCourierHistory,
   refreshOrderCourierHistory,
   type CourierHistory,
@@ -113,13 +114,7 @@ export function CourierOverview({ orderId }: { orderId: string }) {
           <SkeletonBlock className="h-56" />
         </div>
       ) : allOff ? (
-        <p className="text-sm text-gray-600">
-          No courier is connected yet. Add your Pathao or Steadfast keys in{' '}
-          <Link href="/admin/settings/couriers" className="font-medium text-primary underline">
-            Settings &rarr; Couriers
-          </Link>{' '}
-          to see how often this customer accepts their parcels.
-        </p>
+        <CouriersOff connected={overview.couriers.filter((c) => c.hasKeys)} />
       ) : !overview.phone ? (
         <p className="text-sm text-gray-600">
           This order has no valid Bangladesh mobile number, so couriers cannot be asked about it.
@@ -131,6 +126,23 @@ export function CourierOverview({ orderId }: { orderId: string }) {
   );
 }
 
+/** Shown while no courier is in use: not connected, or connected but off. */
+function CouriersOff({ connected }: { connected: CourierHistory[] }) {
+  const names = connected.map((c) => COURIER_LABELS[c.courier]).join(' and ');
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-sm text-gray-600">
+      <p>
+        {names
+          ? `${names} ${connected.length > 1 ? 'are' : 'is'} connected but turned off, so customers are not checked.`
+          : 'No courier is connected yet. Add your Pathao or Steadfast keys to see how often this customer accepts their parcels.'}
+      </p>
+      <Link href="/admin/settings/couriers" className="btn btn-secondary btn-sm">
+        {names ? 'Turn on in Settings' : 'Connect a courier'}
+      </Link>
+    </div>
+  );
+}
+
 const LEVEL_TEXT = {
   high: 'text-emerald-600',
   medium: 'text-amber-600',
@@ -139,9 +151,9 @@ const LEVEL_TEXT = {
 const LEVEL_BAR = { high: 'bg-emerald-600', medium: 'bg-amber-600', low: 'bg-rose-600' } as const;
 
 /** Each courier's own colour, so the cards are told apart at a glance. */
-const COURIER_LOOK: Record<CourierName, { header: string; icon: LucideIcon }> = {
-  PATHAO: { header: 'bg-[#d92b2b]', icon: Package },
-  STEADFAST: { header: 'bg-[#14806c]', icon: Send },
+const COURIER_HEADER: Record<CourierName, string> = {
+  PATHAO: 'bg-[#d92b2b]',
+  STEADFAST: 'bg-[#14806c]',
 };
 
 function OverviewBody({
@@ -195,7 +207,7 @@ function OverviewBody({
 
 function CourierCard({ history: c }: { history: CourierHistory }) {
   const name = COURIER_LABELS[c.courier];
-  const { header, icon: Icon } = COURIER_LOOK[c.courier];
+  const logo = COURIER_LOGOS[c.courier];
   const risk = [
     c.customerRating && humanize(c.customerRating),
     c.riskLevel && `${humanize(c.riskLevel)} risk`,
@@ -210,15 +222,19 @@ function CourierCard({ history: c }: { history: CourierHistory }) {
         <div
           className={cn(
             'relative flex h-11 items-center justify-center gap-2 overflow-hidden px-4 text-white',
-            header,
+            COURIER_HEADER[c.courier],
           )}
         >
-          <Icon className="h-5 w-5" strokeWidth={2} aria-hidden />
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white p-1">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logo} alt="" className="h-full w-full object-contain" />
+          </span>
           <h4 className="font-heading text-base font-semibold text-white">{name}</h4>
-          <Icon
-            className="absolute -right-2 -top-1 h-14 w-14 text-white/20"
-            strokeWidth={1.5}
-            aria-hidden
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={logo}
+            alt=""
+            className="pointer-events-none absolute -right-2 -top-1 h-14 w-14 object-contain opacity-20 brightness-0 invert"
           />
         </div>
       }

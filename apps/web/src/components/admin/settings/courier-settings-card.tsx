@@ -7,6 +7,7 @@ import { StatusPill } from '@/components/ui/bento';
 import { PasswordInput } from '@/components/ui/password-input';
 import {
   COURIER_LABELS,
+  COURIER_LOGOS,
   testCourierConnection,
   updateCourierConfig,
   type CourierConfig,
@@ -26,8 +27,7 @@ const FIELDS: Record<CourierName, Array<{ key: string; label: string; secret?: b
 };
 
 const HELP: Record<CourierName, string> = {
-  PATHAO:
-    'Find both in the Pathao merchant panel under Developer API. Customer history may also need to be enabled for your account by Pathao.',
+  PATHAO: 'Find both in the Pathao merchant panel under Developer API.',
   STEADFAST:
     'Find both in the Steadfast portal under API. Steadfast allows a limited number of customer lookups.',
 };
@@ -73,6 +73,19 @@ export function CourierSettingsCard({
     }
   };
 
+  const turnOn = async () => {
+    setBusy('save');
+    try {
+      const next = await updateCourierConfig(courier, { isEnabled: true });
+      setEnabled(true);
+      report(next, `${name} is on`);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, `Could not turn ${name} on`));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy('save');
@@ -112,6 +125,8 @@ export function CourierSettingsCard({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={COURIER_LOGOS[courier]} alt="" className="h-8 w-8 object-contain" />
           <h3 className="font-heading text-base font-semibold text-gray-900">{name}</h3>
           <StatusPill tone={connection.tone}>{connection.label}</StatusPill>
         </div>
@@ -127,6 +142,22 @@ export function CourierSettingsCard({
         </label>
       </div>
 
+      {config.hasCredentials && !config.isEnabled && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <p>{name} is turned off: customers are not being checked with it.</p>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={turnOn}
+              disabled={busy !== null}
+              className="btn btn-primary btn-sm"
+            >
+              Turn on {name}
+            </button>
+          )}
+        </div>
+      )}
+
       <p className="text-sm text-gray-600">{HELP[courier]}</p>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -140,7 +171,13 @@ export function CourierSettingsCard({
             placeholder: config.maskedKeys[field.key] ?? '',
             value: keys[field.key] ?? '',
           };
-          const set = (value: string) => setKeys((prev) => ({ ...prev, [field.key]: value }));
+          const set = (value: string) => {
+            setKeys((prev) => ({ ...prev, [field.key]: value }));
+            // Connecting a courier for the first time means you want to use it.
+            if (!config.hasCredentials) {
+              setEnabled(true);
+            }
+          };
           return (
             <div key={field.key}>
               <label className="field-label" htmlFor={id}>

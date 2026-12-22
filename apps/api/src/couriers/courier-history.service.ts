@@ -25,6 +25,8 @@ export interface CourierHistoryView {
    * unavailable: lookup failed. not_checked: never looked up. off: turned off.
    */
   status: 'ok' | 'no_history' | 'unavailable' | 'not_checked' | 'off';
+  /** Keys are saved. With status off: connected, but not switched on. */
+  hasKeys: boolean;
   successRate: number | null;
   level: DeliveryLevel | null;
   totalParcels: number | null;
@@ -353,6 +355,7 @@ function toView(
   return {
     courier,
     status,
+    hasKeys: !!config?.credentials,
     successRate,
     level: deliveryLevel(successRate),
     totalParcels: row?.totalParcels ?? null,

@@ -276,6 +276,11 @@ describe('customer lookups', () => {
     await off.config.update('PATHAO', { isEnabled: false });
     const { outcomes } = await off.history.refreshForOrder('o1');
     expect(outcomes.map((o) => o.result)).toEqual(['off', 'updated']);
+    // Connected but switched off is told apart from never connected.
+    const { couriers } = await off.history.overviewForOrder('o1');
+    expect(couriers[0]).toMatchObject({ status: 'off', hasKeys: true });
+    const none = await setup().history.overviewForOrder('o1');
+    expect(none.couriers[0]).toMatchObject({ status: 'off', hasKeys: false });
   });
 
   it('counts customers for the dashboard', async () => {
