@@ -5,6 +5,7 @@ import {
   COUPON_SIGN_IN_REQUIRED,
   calculateCouponDiscount,
   couponEligibleAmount,
+  couponMinimumError,
   isScopedCoupon,
 } from '../coupons/coupon-discount';
 import { PrismaService } from '../prisma/prisma.service';
@@ -368,16 +369,15 @@ export class CartService {
     // Calculate cart subtotal for minimum order validation
     const cartSummary = this.buildCartSummary(cart);
 
-    if (coupon.minOrderAmount && cartSummary.subtotal < Number(coupon.minOrderAmount)) {
-      throw new BadRequestException(
-        `Minimum order amount of ৳${Number(coupon.minOrderAmount)} required for this coupon`,
-      );
-    }
-
-    // A product coupon only discounts its own products in the cart.
+    // A product coupon only discounts its own products in the cart, and its
+    // minimum counts only those products.
     const eligible = couponEligibleAmount(coupon, this.couponLines(cartSummary.items));
     if (isScopedCoupon(coupon) && eligible <= 0) {
       throw new BadRequestException(COUPON_NOT_FOR_CART);
+    }
+    const minimumError = couponMinimumError(coupon, cartSummary.subtotal, eligible);
+    if (minimumError) {
+      throw new BadRequestException(minimumError);
     }
     const discount = calculateCouponDiscount(coupon, eligible);
 
@@ -636,17 +636,15 @@ export class CartService {
     } else {
       const coupon = await this.prisma.coupon.findUnique({ where: { code: cart.couponCode } });
       const now = new Date();
+      const eligible = coupon ? couponEligibleAmount(coupon, this.couponLines(summary.items)) : 0;
       const usable =
         coupon &&
         coupon.isActive &&
         coupon.startsAt <= now &&
         (!coupon.expiresAt || coupon.expiresAt > now) &&
-        (!coupon.minOrderAmount || summary.subtotal >= Number(coupon.minOrderAmount));
+        !couponMinimumError(coupon, summary.subtotal, eligible);
       if (usable) {
-        discount = calculateCouponDiscount(
-          coupon,
-          couponEligibleAmount(coupon, this.couponLines(summary.items)),
-        );
+        discount = calculateCouponDiscount(coupon, eligible);
       }
     }
     if (couponCode !== cart.couponCode || Math.abs(discount - Number(cart.discount || 0)) > 0.004) {
