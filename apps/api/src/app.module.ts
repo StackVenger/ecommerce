@@ -22,6 +22,7 @@ import { PermissionsInterceptor } from './common/auth/permissions.interceptor';
 import { ClientThrottlerGuard } from './common/http/client-throttler.guard';
 import { RevalidateModule } from './common/revalidate/revalidate.module';
 import { CouponsModule } from './coupons/coupons.module';
+import { CouriersModule } from './couriers/couriers.module';
 import { EmailModule } from './email/email.module';
 import { EmailTemplatesModule } from './email-templates/email-templates.module';
 import { HealthModule } from './health/health.module';
@@ -85,6 +86,7 @@ import { WishlistModule } from './wishlist/wishlist.module';
     ChatModule,
     CategoriesModule,
     CouponsModule,
+    CouriersModule,
     EmailModule,
     EmailTemplatesModule,
     HealthModule,

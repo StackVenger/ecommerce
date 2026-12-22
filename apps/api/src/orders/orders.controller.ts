@@ -29,6 +29,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { OptionalAuthGuard } from '../auth/guards/optional-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { CourierHistoryService } from '../couriers/courier-history.service';
 
 /**
  * Orders controller.
@@ -46,6 +47,7 @@ export class OrdersController {
     private readonly ordersService: OrdersService,
     private readonly shippingService: ShippingService,
     private readonly invoiceService: InvoiceService,
+    private readonly courierHistory: CourierHistoryService,
   ) {}
 
   // ─── Checkout ─────────────────────────────────────────────────────────────────
@@ -233,7 +235,7 @@ export class OrdersController {
       minAmount !== undefined && minAmount !== '' ? Number(minAmount) : undefined;
     const maxAmountNum =
       maxAmount !== undefined && maxAmount !== '' ? Number(maxAmount) : undefined;
-    return this.ordersService.findAllOrders({
+    const result = await this.ordersService.findAllOrders({
       page,
       limit,
       status,
@@ -246,6 +248,14 @@ export class OrdersController {
       sortBy,
       sortOrder: sortOrder === 'asc' ? 'asc' : 'desc',
     });
+    // Saved courier results only: opening the list never calls a courier.
+    const deliveryOf = await this.courierHistory.overviewsFor(
+      result.orders.map((o) => o.deliveryPhone),
+    );
+    return {
+      ...result,
+      orders: result.orders.map((o) => ({ ...o, delivery: deliveryOf(o.deliveryPhone) })),
+    };
   }
 
   /**

@@ -1,0 +1,315 @@
+'use client';
+
+import { Package, PackageSearch, RefreshCw, Send, type LucideIcon } from 'lucide-react';
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
+
+import { SectionHeader, SkeletonBlock } from '@/components/ui/bento';
+import {
+  COURIER_LABELS,
+  getOrderCourierHistory,
+  refreshOrderCourierHistory,
+  type CourierHistory,
+  type CourierName,
+  type CourierRefreshOutcome,
+  type DeliveryLevel,
+  type DeliveryOverview,
+} from '@/lib/api/couriers';
+import { getApiErrorMessage } from '@/lib/api/errors';
+import { cn } from '@/lib/utils';
+
+import { courierExplanation, formatRate, humanize, overallExplanation } from './delivery-rate';
+
+const NOT_GIVEN = 'Not given';
+
+function when(iso: string | null): string {
+  return iso
+    ? new Date(iso).toLocaleString('en-BD', { dateStyle: 'medium', timeStyle: 'short' })
+    : 'Never';
+}
+
+/** Sum over both couriers; null unless every courier with figures gave this count. */
+function sum(
+  couriers: CourierHistory[],
+  key: 'totalParcels' | 'deliveredParcels' | 'returnedParcels',
+): number | null {
+  const counts = couriers.filter((c) => c.status === 'ok').map((c) => c[key]);
+  return counts.length > 0 && counts.every((n) => n !== null)
+    ? counts.reduce<number>((a, b) => a + (b ?? 0), 0)
+    : null;
+}
+
+function announce({ courier, result, message }: CourierRefreshOutcome) {
+  const name = COURIER_LABELS[courier];
+  if (result === 'updated') {
+    toast.success(`${name}: history updated`);
+  } else if (result === 'no_history') {
+    toast.info(`${name}: no parcels for this customer`);
+  } else if (result === 'recent') {
+    toast.info(`${name}: checked less than a minute ago`);
+  } else if (result === 'failed') {
+    toast.error(message ?? `${name} could not be checked`);
+  }
+}
+
+/** "Customer Courier Delivery Overview" on the order page. */
+export function CourierOverview({ orderId }: { orderId: string }) {
+  const [overview, setOverview] = useState<DeliveryOverview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      setOverview(await getOrderCourierHistory(orderId));
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Could not load the courier history'));
+    }
+  }, [orderId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      const { outcomes, overview: next } = await refreshOrderCourierHistory(orderId);
+      setOverview(next);
+      outcomes.forEach(announce);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not refresh the courier history'));
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const allOff = overview?.couriers.every((c) => c.status === 'off') ?? false;
+
+  return (
+    <section className="bento-card mb-6 p-6 sm:p-8">
+      <SectionHeader
+        title="Customer Courier Delivery Overview"
+        caption={overview?.phone ?? 'Past deliveries to this customer'}
+        icon={PackageSearch}
+      />
+
+      {error ? (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-gray-600" role="alert">
+          {error}
+          <button type="button" onClick={load} className="btn btn-soft btn-sm">
+            Try again
+          </button>
+        </div>
+      ) : !overview ? (
+        <div
+          className="grid gap-4 md:grid-cols-3"
+          role="status"
+          aria-label="Loading courier history"
+        >
+          <SkeletonBlock className="h-56" />
+          <SkeletonBlock className="h-56" />
+          <SkeletonBlock className="h-56" />
+        </div>
+      ) : allOff ? (
+        <p className="text-sm text-gray-600">
+          No courier is connected yet. Add your Pathao or Steadfast keys in{' '}
+          <Link href="/admin/settings/couriers" className="font-medium text-primary underline">
+            Settings &rarr; Couriers
+          </Link>{' '}
+          to see how often this customer accepts their parcels.
+        </p>
+      ) : !overview.phone ? (
+        <p className="text-sm text-gray-600">
+          This order has no valid Bangladesh mobile number, so couriers cannot be asked about it.
+        </p>
+      ) : (
+        <OverviewBody overview={overview} refreshing={refreshing} onRefresh={refresh} />
+      )}
+    </section>
+  );
+}
+
+const LEVEL_TEXT = {
+  high: 'text-emerald-600',
+  medium: 'text-amber-600',
+  low: 'text-rose-600',
+} as const;
+const LEVEL_BAR = { high: 'bg-emerald-600', medium: 'bg-amber-600', low: 'bg-rose-600' } as const;
+
+/** Each courier's own colour, so the cards are told apart at a glance. */
+const COURIER_LOOK: Record<CourierName, { header: string; icon: LucideIcon }> = {
+  PATHAO: { header: 'bg-[#d92b2b]', icon: Package },
+  STEADFAST: { header: 'bg-[#14806c]', icon: Send },
+};
+
+function OverviewBody({
+  overview: { couriers, overall },
+  refreshing,
+  onRefresh,
+}: {
+  overview: DeliveryOverview;
+  refreshing: boolean;
+  onRefresh: () => void;
+}) {
+  const lastChecked = couriers
+    .map((c) => c.lastCheckedAt)
+    .filter((d): d is string => !!d)
+    .sort()
+    .at(-1);
+
+  return (
+    <div className="grid gap-4 md:grid-cols-3" aria-busy={refreshing}>
+      <RateCard
+        header={
+          <div className="flex h-11 items-center justify-center gap-2 border-b border-gray-200 px-4 text-gray-900">
+            <h4 className="font-heading text-base font-semibold">Overall</h4>
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={refreshing}
+              aria-label="Refresh Courier History"
+              title="Refresh Courier History"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+            >
+              <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} strokeWidth={2} />
+            </button>
+          </div>
+        }
+        rate={overall.rate}
+        level={overall.level}
+        total={sum(couriers, 'totalParcels')?.toLocaleString()}
+        success={sum(couriers, 'deliveredParcels')?.toLocaleString()}
+        cancelled={sum(couriers, 'returnedParcels')?.toLocaleString()}
+      >
+        <p>{refreshing ? 'Checking both couriers…' : overallExplanation(overall)}</p>
+        <p>Last successful check: {when(lastChecked ?? null)}</p>
+      </RateCard>
+      {couriers.map((c) => (
+        <CourierCard key={c.courier} history={c} />
+      ))}
+    </div>
+  );
+}
+
+function CourierCard({ history: c }: { history: CourierHistory }) {
+  const name = COURIER_LABELS[c.courier];
+  const { header, icon: Icon } = COURIER_LOOK[c.courier];
+  const risk = [
+    c.customerRating && humanize(c.customerRating),
+    c.riskLevel && `${humanize(c.riskLevel)} risk`,
+    c.riskScore !== null && `Risk score ${c.riskScore}`,
+    c.fraudReports !== null &&
+      `${c.fraudReports} merchant report${c.fraudReports === 1 ? '' : 's'}`,
+  ].filter(Boolean);
+
+  return (
+    <RateCard
+      header={
+        <div
+          className={cn(
+            'relative flex h-11 items-center justify-center gap-2 overflow-hidden px-4 text-white',
+            header,
+          )}
+        >
+          <Icon className="h-5 w-5" strokeWidth={2} aria-hidden />
+          <h4 className="font-heading text-base font-semibold text-white">{name}</h4>
+          <Icon
+            className="absolute -right-2 -top-1 h-14 w-14 text-white/20"
+            strokeWidth={1.5}
+            aria-hidden
+          />
+        </div>
+      }
+      rate={c.successRate}
+      level={c.level}
+      total={c.totalParcels?.toLocaleString() ?? c.volumeRange ?? undefined}
+      success={c.deliveredParcels?.toLocaleString()}
+      cancelled={c.returnedParcels?.toLocaleString()}
+    >
+      {c.status === 'ok' ? (
+        <>
+          {risk.length > 0 && <p className="font-medium text-gray-700">{risk.join(' · ')}</p>}
+          {c.error && <p className="text-amber-700">Showing the earlier result. {c.error}</p>}
+        </>
+      ) : (
+        <p>
+          {c.status === 'not_checked'
+            ? `Not checked with ${name} yet. Press the refresh button on the Overall card.`
+            : courierExplanation(c)}
+        </p>
+      )}
+      <p>Last checked: {when(c.lastCheckedAt)}</p>
+    </RateCard>
+  );
+}
+
+function RateCard({
+  header,
+  rate,
+  level,
+  total,
+  success,
+  cancelled,
+  children,
+}: {
+  header: React.ReactNode;
+  rate: number | null;
+  level: DeliveryLevel | null;
+  total?: string;
+  success?: string;
+  cancelled?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col overflow-hidden rounded-xl border border-gray-300 bg-card">
+      {header}
+      <div className="flex flex-1 flex-col p-4">
+        <dl className="space-y-1.5 text-sm">
+          <Row label="Success Rate" className={level ? LEVEL_TEXT[level] : undefined}>
+            {rate === null ? 'N/A' : formatRate(rate)}
+          </Row>
+          <Row label="Total">{total}</Row>
+          <Row label="Success">{success}</Row>
+          <Row label="Cancelled">{cancelled}</Row>
+        </dl>
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-gray-200" aria-hidden>
+          {rate !== null && level && (
+            <div
+              className={cn('h-full rounded-full', LEVEL_BAR[level])}
+              style={{ width: `${rate}%` }}
+            />
+          )}
+        </div>
+        <div className="mt-3 space-y-1 text-xs text-gray-500">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function Row({
+  label,
+  className,
+  children,
+}: {
+  label: string;
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  const known = children !== undefined && children !== 'N/A';
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className="text-gray-600">{label}</dt>
+      <dd
+        className={cn(
+          'tabular-nums',
+          known ? 'font-semibold text-gray-900' : 'text-gray-500',
+          className,
+        )}
+      >
+        {children ?? NOT_GIVEN}
+      </dd>
+    </div>
+  );
+}

@@ -40,6 +40,7 @@ const RULES: Record<string, Rule> = {
   roles: { view: Permission.USERS_VIEW, edit: Permission.USERS_EDIT },
   settings: { view: Permission.SETTINGS_VIEW, edit: Permission.SETTINGS_EDIT },
   theme: { view: Permission.SETTINGS_VIEW, edit: Permission.SETTINGS_EDIT },
+  couriers: { view: Permission.SETTINGS_VIEW, edit: Permission.SETTINGS_EDIT },
   'shipping-methods': { view: Permission.SETTINGS_VIEW, edit: Permission.SETTINGS_EDIT },
   'email-templates': { view: Permission.SETTINGS_VIEW, edit: Permission.SETTINGS_EDIT },
   reviews: { view: Permission.REVIEWS_VIEW, edit: Permission.REVIEWS_MODERATE },
