@@ -468,6 +468,7 @@ export default function OrderDetailPage() {
                             alt={item.productName}
                             fill
                             sizes="56px"
+                            quality={90}
                             className="object-cover"
                           />
                         </div>

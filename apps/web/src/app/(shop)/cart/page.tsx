@@ -154,7 +154,14 @@ function CartItemRow({ item }: CartItemRowProps) {
         href={`/products/${item.product.slug}`}
         className="relative h-20 w-20 flex-shrink-0 overflow-hidden bg-gray-50 sm:h-24 sm:w-24"
       >
-        <Image src={imageUrl} alt={item.product.name} fill sizes="96px" className="object-cover" />
+        <Image
+          src={imageUrl}
+          alt={item.product.name}
+          fill
+          sizes="96px"
+          quality={90}
+          className="object-cover"
+        />
       </Link>
 
       {/* Product info */}

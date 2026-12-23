@@ -152,7 +152,14 @@ function CartItemRow({ item }: CartItemRowProps) {
     <div className="flex gap-4 border-b border-gray-200 py-5 last:border-0">
       {/* Product image */}
       <div className="relative h-20 w-20 flex-shrink-0 overflow-hidden bg-gray-50">
-        <Image src={imageUrl} alt={item.product.name} fill sizes="80px" className="object-cover" />
+        <Image
+          src={imageUrl}
+          alt={item.product.name}
+          fill
+          sizes="80px"
+          quality={90}
+          className="object-cover"
+        />
       </div>
 
       {/* Product details */}
