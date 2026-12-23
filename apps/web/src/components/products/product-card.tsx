@@ -158,6 +158,16 @@ export function ProductCard({
         </div>
       )}
 
+      <ProductCouponTag
+        href={href}
+        price={price}
+        small={compact || isList}
+        className={cn(
+          'pointer-events-none absolute left-3 z-10 max-w-[calc(100%-1.5rem)]',
+          outOfStock ? 'bottom-[3.25rem]' : 'bottom-3',
+        )}
+      />
+
       {outOfStock && (
         <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 rounded-xl bg-ink/85 py-2 text-center text-[10px] font-black uppercase tracking-widest text-white backdrop-blur-sm">
           Sold out
@@ -283,7 +293,6 @@ export function ProductCard({
           {isList && description && (
             <p className="mt-1.5 line-clamp-2 text-sm font-medium text-gray-500">{description}</p>
           )}
-          {!compact && <ProductCouponTag href={href} className="rounded-full" />}
           {rating !== null && rating !== undefined && (
             <div className="mt-1.5 flex items-center gap-1.5">
               <Star className="h-3 w-3 fill-amber-400 text-amber-400" />

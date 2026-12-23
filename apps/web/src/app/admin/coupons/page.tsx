@@ -93,11 +93,17 @@ function formatDiscountValue(coupon: Coupon): string {
   return formatBDT(coupon.discountValue);
 }
 
+/** The Bangladesh day (YYYY-MM-DD) of a moment, as date boxes need it. */
+function shopDay(date: string | Date): string {
+  return new Date(date).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+}
+
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    timeZone: 'Asia/Dhaka',
   });
 }
 
@@ -153,7 +159,7 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
     maximumDiscount: null,
     usageLimit: null,
     usageLimitPerUser: 1,
-    startDate: new Date().toISOString().split('T')[0] ?? '',
+    startDate: shopDay(new Date()),
     endDate: '',
     isActive: true,
     appliesTo: 'all',
@@ -173,8 +179,8 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
         maximumDiscount: editCoupon.maximumDiscount,
         usageLimit: editCoupon.usageLimit,
         usageLimitPerUser: editCoupon.usageLimitPerUser,
-        startDate: editCoupon.startDate.split('T')[0] ?? '',
-        endDate: editCoupon.endDate?.split('T')[0] ?? '',
+        startDate: shopDay(editCoupon.startDate),
+        endDate: editCoupon.endDate ? shopDay(editCoupon.endDate) : '',
         isActive: editCoupon.isActive,
         appliesTo: (editCoupon.applicableProducts?.length ?? 0) > 0 ? 'products' : 'all',
         products: editCoupon.products ?? [],
@@ -189,7 +195,7 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
         maximumDiscount: null,
         usageLimit: null,
         usageLimitPerUser: 1,
-        startDate: new Date().toISOString().split('T')[0] ?? '',
+        startDate: shopDay(new Date()),
         endDate: '',
         isActive: true,
         appliesTo: 'all',
@@ -238,7 +244,7 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
         ...rest,
         applicableProducts: appliesTo === 'products' ? products.map((p) => p.id) : [],
         code: formData.code.toUpperCase(),
-        endDate: formData.endDate || undefined,
+        endDate: formData.endDate || null,
         minimumOrderAmount: formData.minimumOrderAmount ?? undefined,
         maximumDiscount: formData.maximumDiscount ?? undefined,
         usageLimit: formData.usageLimit ?? undefined,

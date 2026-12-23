@@ -6,6 +6,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 
+import { couponEnd, couponStart } from './coupon-dates';
 import { MAX_COUPON_PERCENT, calculateCouponDiscount, isScopedCoupon } from './coupon-discount';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCouponDto } from './dto/create-coupon.dto';
@@ -199,8 +200,8 @@ export class CouponsService {
         maxDiscount: dto.maximumDiscount,
         usageLimit: dto.usageLimit,
         perUserLimit: dto.usageLimitPerUser ?? 1,
-        startsAt: new Date(dto.startDate),
-        expiresAt: dto.endDate ? new Date(dto.endDate) : null,
+        startsAt: couponStart(dto.startDate),
+        expiresAt: dto.endDate ? couponEnd(dto.endDate) : null,
         isActive: dto.isActive ?? true,
         applicableProducts: await this.cleanProductIds(dto.applicableProducts),
       },
@@ -332,10 +333,11 @@ export class CouponsService {
       data.applicableProducts = await this.cleanProductIds(dto.applicableProducts);
     }
     if (dto.startDate) {
-      data.startsAt = new Date(dto.startDate);
+      data.startsAt = couponStart(dto.startDate);
     }
-    if (dto.endDate) {
-      data.expiresAt = new Date(dto.endDate);
+    if (dto.endDate !== undefined) {
+      // An emptied end date means the coupon no longer ends.
+      data.expiresAt = dto.endDate ? couponEnd(dto.endDate) : null;
     }
 
     const updated = await this.prisma.coupon.update({

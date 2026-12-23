@@ -22,7 +22,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { ImageLightbox } from '@/components/products/image-lightbox';
-import { ProductCouponBox } from '@/components/products/product-coupon';
+import { ProductCouponTickets } from '@/components/products/product-coupon';
 import { ProductQuestions } from '@/components/products/product-questions';
 import { ReviewForm } from '@/components/reviews/review-form';
 import { ReviewList } from '@/components/reviews/review-list';
@@ -716,8 +716,8 @@ export default function ProductView({
                 )}
               </div>
 
-              {/* Coupon for this product, if any */}
-              <ProductCouponBox productId={product.id} />
+              {/* Coupons for this product, apart from its own discount */}
+              <ProductCouponTickets productId={product.id} />
 
               {/* Short description */}
               {product.shortDescription && (

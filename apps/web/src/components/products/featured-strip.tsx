@@ -4,6 +4,8 @@ import { Package } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { ProductCouponTag } from '@/components/products/product-coupon';
+
 export interface FeaturedStripItem {
   id: string;
   slug: string;
@@ -80,6 +82,12 @@ function FeaturedStripCard({
             </span>
           )}
         </p>
+        <ProductCouponTag
+          href={`/products/${item.slug}`}
+          price={item.price}
+          small
+          className="mt-1 max-w-full"
+        />
       </div>
     </Link>
   );
