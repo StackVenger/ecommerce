@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
+import { NumberInput } from '@/components/ui/number-input';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { getSettingsByGroup, updateSettings } from '@/lib/api/settings';
 
@@ -56,6 +57,10 @@ export default function PaymentSettingsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (form.cod_limit_enabled === 'true' && !(Number(form.max_cod_amount) > 0)) {
+      toast.error('Enter a maximum COD order total above 0, or turn the limit off');
+      return;
+    }
     setSaving(true);
     try {
       await updateSettings('payment', form as unknown as Record<string, string>);
@@ -93,19 +98,17 @@ export default function PaymentSettingsPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-sm text-gray-600">Extra charge (৳)</label>
-              <input
-                type="number"
+              <NumberInput
                 value={form.cod_extra_charge}
-                onChange={(e) => handleChange('cod_extra_charge', e.target.value)}
+                onValueChange={(text) => handleChange('cod_extra_charge', text)}
                 className="field-input w-full"
               />
             </div>
             <div>
               <label className="block text-sm text-gray-600">Min order (৳)</label>
-              <input
-                type="number"
+              <NumberInput
                 value={form.min_order_amount}
-                onChange={(e) => handleChange('min_order_amount', e.target.value)}
+                onValueChange={(text) => handleChange('min_order_amount', text)}
                 className="field-input w-full"
               />
             </div>
@@ -120,11 +123,9 @@ export default function PaymentSettingsPage() {
                 Limit COD order total
               </label>
               {form.cod_limit_enabled === 'true' ? (
-                <input
-                  type="number"
-                  min={1}
+                <NumberInput
                   value={form.max_cod_amount}
-                  onChange={(e) => handleChange('max_cod_amount', e.target.value)}
+                  onValueChange={(text) => handleChange('max_cod_amount', text)}
                   className="field-input mt-1 w-full"
                   aria-label="Maximum COD order total (৳)"
                   placeholder="Max order total (৳)"

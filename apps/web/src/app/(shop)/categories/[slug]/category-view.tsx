@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ProductCard, ProductCardSkeleton, ProductGrid } from '@/components/products/product-card';
 import { BentoGlow, EmptyState, StatCard } from '@/components/ui/bento';
+import { NumberInput } from '@/components/ui/number-input';
 import { RichText } from '@/components/ui/rich-text';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
@@ -561,25 +562,23 @@ export default function CategoryView({ initial }: { initial: CategoryInitialData
         <div>
           <h3 className="eyebrow mb-3">Price Range</h3>
           <div className="flex items-center gap-2">
-            <input
-              type="number"
+            <NumberInput
               placeholder="Min"
               aria-label="Minimum price"
               value={minPrice}
-              onChange={(e) => {
-                setMinPrice(e.target.value);
+              onValueChange={(text) => {
+                setMinPrice(text);
                 setPage(1);
               }}
               className="field-input px-3 py-2.5"
             />
             <span className="font-bold text-gray-300">—</span>
-            <input
-              type="number"
+            <NumberInput
               placeholder="Max"
               aria-label="Maximum price"
               value={maxPrice}
-              onChange={(e) => {
-                setMaxPrice(e.target.value);
+              onValueChange={(text) => {
+                setMaxPrice(text);
                 setPage(1);
               }}
               className="field-input px-3 py-2.5"

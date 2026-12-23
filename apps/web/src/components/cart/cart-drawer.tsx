@@ -6,6 +6,7 @@ import { Fragment, useState, useEffect } from 'react';
 
 import { CouponSignInPrompt, useCouponNeedsSignIn } from '@/components/cart/coupon-sign-in';
 import { FreeShippingProgress } from '@/components/cart/store-policy';
+import { NumberInput } from '@/components/ui/number-input';
 import { useCart } from '@/hooks/use-cart';
 import { getApiErrorMessage } from '@/lib/api/errors';
 
@@ -44,8 +45,7 @@ function QuantitySelector({ itemId, quantity, maxStock }: QuantitySelectorProps)
     }
   }, [quantity, isFocused]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
+  const handleInputChange = (val: string) => {
     setInputValue(val);
 
     const parsed = parseInt(val, 10);
@@ -108,16 +108,14 @@ function QuantitySelector({ itemId, quantity, maxStock }: QuantitySelectorProps)
         </svg>
       </button>
 
-      <input
-        type="number"
-        min={1}
-        max={maxStock}
+      <NumberInput
+        whole
         value={inputValue}
-        onChange={handleInputChange}
+        onValueChange={handleInputChange}
         onFocus={handleFocus}
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
-        className="w-10 bg-transparent py-0.5 text-center text-sm font-black tabular-nums text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary/20 rounded-lg [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+        className="w-10 bg-transparent py-0.5 text-center text-sm font-black tabular-nums text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary/20 rounded-lg"
         aria-label="Quantity"
       />
 

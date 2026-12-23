@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Eye, EyeOff, Save } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
+import { NumberInput } from '@/components/ui/number-input';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
 
@@ -287,18 +288,14 @@ export default function AdminHomeSectionsPage() {
                       </label>
                       <label className="text-xs text-gray-600">
                         Max items
-                        <input
-                          type="number"
-                          min={1}
-                          max={24}
-                          value={(section.props?.limit as number | undefined) ?? 8}
-                          onChange={(e) =>
-                            updateProp(
-                              index,
-                              'limit',
-                              Math.max(1, Math.min(24, Number(e.target.value) || 1)),
-                            )
+                        <NumberInput
+                          whole
+                          // Empty while a new number is being typed; 1 when left empty.
+                          value={((section.props?.limit as number | undefined) ?? 8) || ''}
+                          onValueChange={(text) =>
+                            updateProp(index, 'limit', Math.min(24, Number(text)))
                           }
+                          onBlur={() => section.props?.limit === 0 && updateProp(index, 'limit', 1)}
                           className="field-input block w-full"
                         />
                       </label>

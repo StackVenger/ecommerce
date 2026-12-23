@@ -33,6 +33,38 @@ function toText(value: number | null | undefined): string {
 }
 
 /**
+ * Number box for a form that keeps the typed text: a plain input (no up/down
+ * arrows) that takes only 0 or more. Everything but digits, and one dot unless
+ * `whole`, is dropped as it is typed or pasted.
+ */
+export function NumberInput({
+  value,
+  onValueChange,
+  whole = false,
+  ...rest
+}: BaseProps & {
+  value: string | number;
+  onValueChange: (text: string) => void;
+  /** Whole numbers only, no decimals. */
+  whole?: boolean;
+}) {
+  return (
+    <input
+      {...rest}
+      type="text"
+      inputMode={whole ? 'numeric' : 'decimal'}
+      autoComplete="off"
+      value={value}
+      onChange={(e) => {
+        const text = whole ? cleanCount(e.target.value) : cleanAmount(e.target.value);
+        // ".5" becomes "0.5", so the text is always a usable number.
+        onValueChange(text.startsWith('.') ? `0${text}` : text);
+      }}
+    />
+  );
+}
+
+/**
  * Money / weight box: a plain text input (no up/down arrows) that accepts
  * only a positive decimal and reports a number, or null when empty. Phones
  * get the decimal keypad. "12." stays on screen while typing.

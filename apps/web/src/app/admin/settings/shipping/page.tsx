@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
+import { NumberInput } from '@/components/ui/number-input';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { getSettingsByGroup, updateSettings } from '@/lib/api/settings';
 import { BD_DIVISIONS, canonicalPlace, divisionOf } from '@/lib/bd-geography';
@@ -119,12 +120,10 @@ export default function ShippingSettingsPage() {
       <label className="field-label" htmlFor={key}>
         {label}
       </label>
-      <input
+      <NumberInput
         id={key}
-        type="number"
-        min={0}
         value={form[key]}
-        onChange={(e) => set(key, e.target.value)}
+        onValueChange={(text) => set(key, text)}
         className="field-input w-full"
       />
       {hint && <p className="mt-1 text-xs text-gray-500">{hint}</p>}
@@ -253,14 +252,11 @@ export default function ShippingSettingsPage() {
                       <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">
                         ৳
                       </span>
-                      <input
-                        type="number"
-                        min={0}
-                        inputMode="numeric"
+                      <NumberInput
                         value={rates[district] ?? ''}
                         placeholder={defaultRate(district)}
-                        onChange={(e) =>
-                          setRates((prev) => ({ ...prev, [district]: e.target.value }))
+                        onValueChange={(text) =>
+                          setRates((prev) => ({ ...prev, [district]: text }))
                         }
                         aria-label={`Delivery charge for ${district}`}
                         className="field-input w-full pl-7"

@@ -21,6 +21,7 @@ import {
   type CouponProduct,
 } from '@/components/admin/coupons/coupon-product-picker';
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
+import { AmountInput, NumberInput } from '@/components/ui/number-input';
 import { formatBDT } from '@/lib/api/admin';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
@@ -218,6 +219,9 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
     if (formData.discountType === 'PERCENTAGE' && formData.discountValue > 100) {
       newErrors.discountValue = 'Percentage cannot exceed 100%';
     }
+    if (formData.usageLimit === 0) {
+      newErrors.usageLimit = 'Enter 1 or more, or leave it empty for unlimited';
+    }
     if (formData.appliesTo === 'products' && formData.products.length === 0) {
       newErrors.products = 'Pick at least one product';
     }
@@ -238,6 +242,7 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
         minimumOrderAmount: formData.minimumOrderAmount ?? undefined,
         maximumDiscount: formData.maximumDiscount ?? undefined,
         usageLimit: formData.usageLimit ?? undefined,
+        usageLimitPerUser: formData.usageLimitPerUser || 1,
       };
 
       if (isEditing) {
@@ -389,16 +394,10 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
                 <span className="inline-flex items-center border-r border-foreground/[0.06] bg-gray-50 px-4 text-sm font-bold text-gray-500">
                   {formData.discountType === 'PERCENTAGE' ? '%' : '৳'}
                 </span>
-                <input
-                  type="number"
-                  min="0"
-                  max={formData.discountType === 'PERCENTAGE' ? 100 : undefined}
-                  value={formData.discountValue || ''}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      discountValue: parseFloat(e.target.value) || 0,
-                    }))
+                <AmountInput
+                  value={formData.discountValue || null}
+                  onValueChange={(value) =>
+                    setFormData((prev) => ({ ...prev, discountValue: value ?? 0 }))
                   }
                   className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm font-medium outline-none"
                 />
@@ -411,15 +410,10 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="field-label">Min. Order (৳)</label>
-              <input
-                type="number"
-                min="0"
-                value={formData.minimumOrderAmount ?? ''}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    minimumOrderAmount: e.target.value ? parseFloat(e.target.value) : null,
-                  }))
+              <AmountInput
+                value={formData.minimumOrderAmount}
+                onValueChange={(value) =>
+                  setFormData((prev) => ({ ...prev, minimumOrderAmount: value }))
                 }
                 placeholder="No minimum"
                 className="field-input w-full"
@@ -428,15 +422,10 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
             {formData.discountType === 'PERCENTAGE' && (
               <div>
                 <label className="field-label">Max Discount (৳)</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={formData.maximumDiscount ?? ''}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      maximumDiscount: e.target.value ? parseFloat(e.target.value) : null,
-                    }))
+                <AmountInput
+                  value={formData.maximumDiscount}
+                  onValueChange={(value) =>
+                    setFormData((prev) => ({ ...prev, maximumDiscount: value }))
                   }
                   placeholder="No cap"
                   className="field-input w-full"
@@ -449,32 +438,29 @@ function CouponFormDialog({ isOpen, onClose, onSuccess, editCoupon }: CouponForm
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="field-label">Total Usage Limit</label>
-              <input
-                type="number"
-                min="1"
+              <NumberInput
                 value={formData.usageLimit ?? ''}
-                onChange={(e) =>
+                onValueChange={(value) =>
                   setFormData((prev) => ({
                     ...prev,
-                    usageLimit: e.target.value ? parseInt(e.target.value, 10) : null,
+                    usageLimit: value === '' ? null : Number(value),
                   }))
                 }
+                whole
                 placeholder="Unlimited"
                 className="field-input w-full"
               />
+              {errors.usageLimit && <p className="field-error">{errors.usageLimit}</p>}
             </div>
             <div>
               <label className="field-label">Per User Limit</label>
-              <input
-                type="number"
-                min="1"
-                value={formData.usageLimitPerUser}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    usageLimitPerUser: parseInt(e.target.value, 10) || 1,
-                  }))
+              <NumberInput
+                value={formData.usageLimitPerUser || ''}
+                onValueChange={(value) =>
+                  setFormData((prev) => ({ ...prev, usageLimitPerUser: Number(value) }))
                 }
+                whole
+                placeholder="1"
                 className="field-input w-full"
               />
             </div>
