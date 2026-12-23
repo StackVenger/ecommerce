@@ -26,6 +26,8 @@ export interface CourierHistory {
   totalParcels: number | null;
   deliveredParcels: number | null;
   returnedParcels: number | null;
+  /** The fewest parcels it can be, when the courier only says "10+". */
+  leastParcels: { total: number; delivered: number; returned: number } | null;
   volumeRange: string | null;
   riskLevel: string | null;
   riskScore: number | null;
