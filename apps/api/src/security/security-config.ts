@@ -66,7 +66,7 @@ export interface SecurityConfig {
     /** Lowest score of each level; below medium is low. */
     thresholds: { medium: number; high: number; critical: number };
     actions: Record<SecurityRiskLevel, RiskAction>;
-    /** How long a RESTRICT decision blocks the phone and device. */
+    /** How long a RESTRICT decision blocks the device. */
     restrictionMinutes: number;
   };
   logRetentionDays: number;
