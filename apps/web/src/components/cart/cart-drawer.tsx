@@ -7,6 +7,7 @@ import { Fragment, useState, useEffect } from 'react';
 import type { CartItem } from '@/lib/api/cart';
 
 import { CouponSignInPrompt, useCouponNeedsSignIn } from '@/components/cart/coupon-sign-in';
+import { CouponWarning } from '@/components/cart/coupon-warning';
 import { FreeShippingProgress } from '@/components/cart/store-policy';
 import { NumberInput } from '@/components/ui/number-input';
 import { useCart } from '@/hooks/use-cart';
@@ -244,6 +245,17 @@ function DrawerCoupon() {
 
   if (needsSignIn) {
     return <CouponSignInPrompt className="text-[13px]" />;
+  }
+
+  if (cart.couponCode && cart.couponMessage) {
+    return (
+      <CouponWarning
+        code={cart.couponCode}
+        message={cart.couponMessage}
+        disabled={isUpdating}
+        onRemove={() => void removeCoupon().catch(() => undefined)}
+      />
+    );
   }
 
   if (cart.couponCode) {

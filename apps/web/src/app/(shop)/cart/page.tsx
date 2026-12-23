@@ -8,6 +8,7 @@ import { useState, useEffect } from 'react';
 import type { CartItem } from '@/lib/api/cart';
 
 import { CouponSignInPrompt, useCouponNeedsSignIn } from '@/components/cart/coupon-sign-in';
+import { CouponWarning } from '@/components/cart/coupon-warning';
 import { FreeShippingProgress, useStorePolicy } from '@/components/cart/store-policy';
 import { Breadcrumbs, PageHeader, SkeletonBlock } from '@/components/ui/bento';
 import { NumberInput } from '@/components/ui/number-input';
@@ -247,6 +248,17 @@ function CouponInput() {
 
   if (needsSignIn) {
     return <CouponSignInPrompt />;
+  }
+
+  if (cart?.couponCode && cart.couponMessage) {
+    return (
+      <CouponWarning
+        code={cart.couponCode}
+        message={cart.couponMessage}
+        disabled={isUpdating}
+        onRemove={() => void removeCoupon().catch(() => undefined)}
+      />
+    );
   }
 
   if (cart?.couponCode) {

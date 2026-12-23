@@ -98,5 +98,20 @@ export function couponMinimumError(
 export const COUPON_NOT_FOR_CART =
   'This coupon is only for specific products, and none of them are in your cart.';
 
+/** The same, naming the coupon's products when they are known. */
+export function couponProductsMessage(names: string[]): string {
+  if (names.length === 0) {
+    return COUPON_NOT_FOR_CART;
+  }
+  const shown = names.slice(0, 2).map((n) => `"${n}"`);
+  const more = names.length - shown.length;
+  if (more > 0) {
+    shown.push(`${more} more product${more === 1 ? '' : 's'}`);
+  }
+  const list =
+    shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown[0];
+  return `This coupon only works for ${list}. Add it to your cart to get the discount.`;
+}
+
 /** Message shown when a guest tries to use a coupon. */
 export const COUPON_SIGN_IN_REQUIRED = 'Please sign in to use a coupon.';

@@ -45,6 +45,8 @@ export interface Cart {
   total: number;
   itemCount: number;
   couponCode: string | null;
+  /** Why the coupon gives no discount now; null when it works or there is none. */
+  couponMessage?: string | null;
   /**
    * Items the server silently removed on this load (product archived /
    * variant deactivated). Frontend should surface a one-time toast and
