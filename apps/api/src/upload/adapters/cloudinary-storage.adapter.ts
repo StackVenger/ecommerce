@@ -72,19 +72,30 @@ export function extractCloudinaryPublicId(url: string): string | null {
   return dot > 0 ? joined.slice(0, dot) : joined;
 }
 
-/** Upload-time transformation applied to the base delivery URL. */
-const BASE_TRANSFORMATION = [
-  // Cap the longest edge at 2000 px; `c_limit` never upscales and keeps aspect ratio.
-  { width: 2000, height: 2000, crop: 'limit' },
-  // Auto-compress + serve the best modern format the client accepts.
-  { quality: 'auto:good', fetch_format: 'auto' },
+/**
+ * How the picture is stored; the uploaded file itself is not kept, so quality
+ * lost here is lost for good. WebP at 95 can't be told from the original by
+ * eye (45 dB and up on product photos), at a third of the lossless size.
+ */
+export const BASE_TRANSFORMATION = [
+  // Cap the longest edge at 3000 px; `c_limit` never upscales and keeps aspect ratio.
+  { width: 3000, height: 3000, crop: 'limit' },
+  { quality: 95 },
 ];
+
+/**
+ * Folder for pictures stored as above. The storefront asks for the 1200 px
+ * copy of these in product cards (see hd-image.ts in the web app); older,
+ * smaller pictures are outside this folder and shown as they are.
+ */
+export const HD_FOLDER = 'hd';
 
 /** Eager derivatives generated at upload time so variant URLs are stable. */
 const EAGER_PRESETS = [
-  { width: 150, crop: 'limit', format: 'webp', quality: 80 }, // thumb
-  { width: 600, crop: 'limit', format: 'webp', quality: 85 }, // medium
-  { width: 1200, crop: 'limit', format: 'webp', quality: 90 }, // large
+  { width: 300, crop: 'limit', format: 'webp', quality: 90 }, // thumb
+  { width: 600, crop: 'limit', format: 'webp', quality: 90 }, // medium
+  // Product cards use this one: keep in step with hd-image.ts in the web app.
+  { width: 1200, crop: 'limit', format: 'webp', quality: 95 }, // large
 ];
 const PRESET_NAMES = ['thumb', 'medium', 'large'] as const;
 type PresetName = (typeof PRESET_NAMES)[number];
@@ -92,8 +103,8 @@ type PresetName = (typeof PRESET_NAMES)[number];
 /**
  * Cloudinary-backed storage adapter.
  *
- * Delegates format conversion (WebP), compression (`q_auto`), size capping
- * (`c_limit` at 2000 px), and derivative generation to Cloudinary's
+ * Delegates format conversion (WebP), compression, size capping
+ * (`c_limit` at 3000 px), and derivative generation to Cloudinary's
  * transformation pipeline, so the surrounding `UploadService` can skip the
  * local `sharp` path when this adapter is active.
  *
@@ -166,6 +177,7 @@ export class CloudinaryStorageAdapter implements StorageAdapter, OnModuleInit {
     };
 
     if (isImage && !isSvg) {
+      uploadOptions.folder = `${this.uploadFolder}/${HD_FOLDER}/${directory}`;
       uploadOptions.transformation = BASE_TRANSFORMATION;
       uploadOptions.eager = EAGER_PRESETS;
       uploadOptions.format = 'webp';
