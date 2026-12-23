@@ -1112,6 +1112,9 @@ model CourierConfiguration {
   courier           CourierName             @unique
   /// AES-256-GCM encrypted JSON. Never returned by the API.
   credentials       String?
+  /// API addresses set by an admin; null = the one built into the code.
+  baseUrl           String?
+  historyBaseUrl    String?
   isEnabled         Boolean                 @default(false)
   connectionStatus  CourierConnectionStatus @default(NOT_TESTED)
   connectionMessage String?

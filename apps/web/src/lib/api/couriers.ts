@@ -65,6 +65,8 @@ export interface CourierConfig {
   connectionStatus: 'NOT_TESTED' | 'CONNECTED' | 'FAILED';
   connectionMessage: string | null;
   lastTestedAt: string | null;
+  /** API addresses, and the built-in one of each. */
+  baseUrls: { field: 'baseUrl' | 'historyBaseUrl'; value: string; standard: string }[];
   cacheHours: number;
   cooldownUntil: string | null;
   lastLookup: {

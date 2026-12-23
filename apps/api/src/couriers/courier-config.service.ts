@@ -8,6 +8,14 @@ import { ConfigService } from '@nestjs/config';
 import { CourierConfiguration, CourierName, Prisma } from '@prisma/client';
 
 import { CourierApiError, CourierCredentials, CustomerHistoryProvider } from './courier-types';
+import {
+  COURIER_URL_FIELDS,
+  CourierUrls,
+  DEFAULT_COURIER_URLS,
+  cleanBaseUrl,
+  courierUrls,
+  newHosts,
+} from './courier-urls';
 import { UpdateCourierDto } from './dto/update-courier.dto';
 import { PathaoCustomerHistoryService } from './pathao-customer-history.service';
 import { SteadfastCustomerHistoryService } from './steadfast-customer-history.service';
@@ -72,6 +80,31 @@ export class CourierConfigService {
       .filter((entry): entry is readonly [KeyField, string] => !!entry[1]);
 
     const data: Prisma.CourierConfigurationUpdateInput = {};
+    const urls = courierUrls(courier, row);
+    const nextUrls: CourierUrls = { ...urls };
+    for (const field of COURIER_URL_FIELDS[courier]) {
+      const value = dto[field];
+      if (value !== undefined) {
+        const standard = DEFAULT_COURIER_URLS[courier][field];
+        nextUrls[field] = value.trim() ? cleanBaseUrl(value) : standard;
+        // Not stored when it is the built-in one, so later updates still apply.
+        data[field] = nextUrls[field] === standard ? null : nextUrls[field];
+      }
+    }
+    const urlsChanged = COURIER_URL_FIELDS[courier].some((f) => nextUrls[f] !== urls[f]);
+    // The keys go to this address: only someone who knows them may send them to
+    // a new site, or an admin could read the hidden keys that way.
+    const [newHost] = newHosts(courier, urls, nextUrls);
+    if (newHost && row?.credentials && typed.length < fields.length) {
+      throw new BadRequestException(
+        `Your keys would be sent to a new address (${newHost}). Enter both keys again to confirm.`,
+      );
+    }
+    if (urlsChanged) {
+      data.connectionStatus = 'NOT_TESTED';
+      data.connectionMessage = null;
+      data.cooldownUntil = null;
+    }
     if (typed.length > 0) {
       const merged = { ...(row ? this.tryDecrypt(row) : null), ...Object.fromEntries(typed) };
       if (fields.some((f) => !merged[f])) {
@@ -96,8 +129,12 @@ export class CourierConfigService {
       update: data,
       create: { ...(data as Prisma.CourierConfigurationCreateInput), courier },
     });
-    // New keys are checked at once, so a typo shows up here and not on an order.
-    if (typed.length > 0) {
+    if (urlsChanged) {
+      const list = COURIER_URL_FIELDS[courier].map((f) => nextUrls[f]).join(', ');
+      this.logger.log(`${courier} API address changed to ${list}`);
+    }
+    // New keys and addresses are checked at once, so a typo shows up here and not on an order.
+    if (typed.length > 0 || (urlsChanged && row?.credentials)) {
       return this.test(courier);
     }
     return this.viewOf(courier);
@@ -111,10 +148,15 @@ export class CourierConfigService {
     let connectionStatus: 'CONNECTED' | 'FAILED' = 'CONNECTED';
     let connectionMessage: string | null = null;
     try {
-      await this.provider(courier).testConnection(this.credentials(row));
+      await this.provider(courier).testConnection(this.credentials(row), courierUrls(courier, row));
     } catch (err) {
       connectionStatus = 'FAILED';
       connectionMessage = this.message(err);
+      const unreadable =
+        err instanceof CourierApiError && ['UNAVAILABLE', 'BAD_RESPONSE'].includes(err.code);
+      if (unreadable && row.baseUrl) {
+        connectionMessage += ' Check the API base URL.';
+      }
     }
     await this.prisma.courierConfiguration.update({
       where: { courier },
@@ -166,6 +208,7 @@ export class CourierConfigService {
   private async view(courier: CourierName, row: CourierConfiguration | null | undefined) {
     const [publicField, secretField] = COURIER_FIELDS[courier];
     const saved = row?.credentials ? this.tryDecrypt(row) : null;
+    const urls = courierUrls(courier, row);
     const lastLookup = await this.prisma.courierLookupLog.findFirst({
       where: { courier },
       orderBy: { createdAt: 'desc' },
@@ -181,6 +224,11 @@ export class CourierConfigService {
       connectionStatus: row?.connectionStatus ?? ('NOT_TESTED' as const),
       connectionMessage: row?.connectionMessage ?? null,
       lastTestedAt: row?.lastTestedAt ?? null,
+      baseUrls: COURIER_URL_FIELDS[courier].map((field) => ({
+        field,
+        value: urls[field],
+        standard: DEFAULT_COURIER_URLS[courier][field],
+      })),
       cacheHours: row?.cacheHours ?? DEFAULT_CACHE_HOURS,
       cooldownUntil:
         row?.cooldownUntil && row.cooldownUntil.getTime() > Date.now() ? row.cooldownUntil : null,
