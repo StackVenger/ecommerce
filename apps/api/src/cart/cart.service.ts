@@ -1,11 +1,13 @@
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Coupon } from '@prisma/client';
 
 import {
-  COUPON_NOT_FOR_CART,
+  type CouponLine,
   COUPON_SIGN_IN_REQUIRED,
   calculateCouponDiscount,
   couponEligibleAmount,
   couponMinimumError,
+  couponProductsMessage,
   isScopedCoupon,
 } from '../coupons/coupon-discount';
 import { PrismaService } from '../prisma/prisma.service';
@@ -26,6 +28,12 @@ export interface CartSummary {
   total: number;
   itemCount: number;
   couponCode: string | null;
+  /**
+   * Why the cart's coupon gives no discount now (its product was removed, it
+   * expired…). Null when it works or there is none. The code is kept, so the
+   * discount returns by itself once the reason is gone.
+   */
+  couponMessage: string | null;
   /**
    * Items the server silently removed during this load because the product
    * was archived or the variant deactivated. Empty when nothing changed.
@@ -346,40 +354,12 @@ export class CartService {
       throw new BadRequestException('Invalid coupon code');
     }
 
-    // Validate coupon is active
-    if (!coupon.isActive) {
-      throw new BadRequestException('This coupon is no longer active');
+    const lines = this.couponLines(this.buildCartSummary(cart).items);
+    const problem = await this.couponProblem(coupon, lines);
+    if (problem) {
+      throw new BadRequestException(problem);
     }
-
-    // Validate expiry
-    if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) {
-      throw new BadRequestException('This coupon has expired');
-    }
-
-    // Validate start date
-    if (coupon.startsAt && new Date(coupon.startsAt) > new Date()) {
-      throw new BadRequestException('This coupon is not yet active');
-    }
-
-    // Validate usage limit
-    if (coupon.usageLimit && coupon.usageCount >= coupon.usageLimit) {
-      throw new BadRequestException('This coupon has reached its usage limit');
-    }
-
-    // Calculate cart subtotal for minimum order validation
-    const cartSummary = this.buildCartSummary(cart);
-
-    // A product coupon only discounts its own products in the cart, and its
-    // minimum counts only those products.
-    const eligible = couponEligibleAmount(coupon, this.couponLines(cartSummary.items));
-    if (isScopedCoupon(coupon) && eligible <= 0) {
-      throw new BadRequestException(COUPON_NOT_FOR_CART);
-    }
-    const minimumError = couponMinimumError(coupon, cartSummary.subtotal, eligible);
-    if (minimumError) {
-      throw new BadRequestException(minimumError);
-    }
-    const discount = calculateCouponDiscount(coupon, eligible);
+    const discount = calculateCouponDiscount(coupon, couponEligibleAmount(coupon, lines));
 
     // Apply coupon to cart
     await this.prisma.cart.update({
@@ -619,6 +599,43 @@ export class CartService {
     }));
   }
 
+  /** Why this coupon gives nothing on these items, in words for the customer; null when it works. */
+  private async couponProblem(coupon: Coupon, lines: CouponLine[]): Promise<string | null> {
+    const now = new Date();
+    if (!coupon.isActive) {
+      return 'This coupon is no longer active';
+    }
+    if (coupon.expiresAt && coupon.expiresAt < now) {
+      return 'This coupon has expired';
+    }
+    if (coupon.startsAt > now) {
+      return 'This coupon is not yet active';
+    }
+    if (coupon.usageLimit && coupon.usageCount >= coupon.usageLimit) {
+      return 'This coupon has reached its usage limit';
+    }
+    // A product coupon only discounts its own products in the cart, and its
+    // minimum counts only those products.
+    const eligible = couponEligibleAmount(coupon, lines);
+    if (isScopedCoupon(coupon) && eligible <= 0) {
+      // Only products the shop shows; a category coupon isn't about single products.
+      const products =
+        coupon.applicableCategories.length > 0
+          ? []
+          : await this.prisma.product.findMany({
+              where: {
+                id: { in: coupon.applicableProducts },
+                status: { in: ['ACTIVE', 'OUT_OF_STOCK'] },
+              },
+              select: { name: true },
+              orderBy: { name: 'asc' },
+            });
+      return couponProductsMessage(products.map((p) => p.name));
+    }
+    const subtotal = lines.reduce((sum, l) => sum + l.lineTotal, 0);
+    return couponMinimumError(coupon, subtotal, eligible);
+  }
+
   /**
    * Cart summary with the coupon discount worked out again from what is in
    * the cart now, so removing a coupon's product (or changing quantities)
@@ -630,21 +647,18 @@ export class CartService {
       return summary;
     }
     let discount = 0;
+    let couponMessage: string | null = null;
     let couponCode: string | null = cart.couponCode;
     if (!cart.userId) {
       couponCode = null;
     } else {
       const coupon = await this.prisma.coupon.findUnique({ where: { code: cart.couponCode } });
-      const now = new Date();
-      const eligible = coupon ? couponEligibleAmount(coupon, this.couponLines(summary.items)) : 0;
-      const usable =
-        coupon &&
-        coupon.isActive &&
-        coupon.startsAt <= now &&
-        (!coupon.expiresAt || coupon.expiresAt > now) &&
-        !couponMinimumError(coupon, summary.subtotal, eligible);
-      if (usable) {
-        discount = calculateCouponDiscount(coupon, eligible);
+      const lines = this.couponLines(summary.items);
+      couponMessage = coupon
+        ? await this.couponProblem(coupon, lines)
+        : 'This coupon is no longer available';
+      if (coupon && !couponMessage) {
+        discount = calculateCouponDiscount(coupon, couponEligibleAmount(coupon, lines));
       }
     }
     if (couponCode !== cart.couponCode || Math.abs(discount - Number(cart.discount || 0)) > 0.004) {
@@ -656,6 +670,7 @@ export class CartService {
     return {
       ...summary,
       couponCode,
+      couponMessage,
       discount,
       total: Math.max(0, summary.subtotal - discount),
     };
@@ -711,6 +726,7 @@ export class CartService {
       total,
       itemCount,
       couponCode: cart.couponCode || null,
+      couponMessage: null,
       // Surfaced from purgeInvalidItems — empty when nothing was stripped.
       removedItems: cart.__removedItems ?? [],
       createdAt: cart.createdAt,

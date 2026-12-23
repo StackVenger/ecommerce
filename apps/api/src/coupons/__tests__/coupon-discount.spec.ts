@@ -4,6 +4,7 @@ import {
   calculateCouponDiscount,
   couponEligibleAmount,
   couponMinimumError,
+  couponProductsMessage,
   isScopedCoupon,
 } from '../coupon-discount';
 import { CouponsService } from '../coupons.service';
@@ -103,5 +104,16 @@ describe('couponMinimumError', () => {
 
   it('is fine without a minimum', () => {
     expect(couponMinimumError({ applicableProducts: ['a'] }, 10, 0)).toBeNull();
+  });
+});
+
+describe('couponProductsMessage', () => {
+  it.each([
+    [[], /only for specific products/],
+    [['A'], /only works for "A"\. /],
+    [['A', 'B'], /only works for "A" and "B"\. /],
+    [['A', 'B', 'C', 'D'], /only works for "A", "B" and 2 more products\. /],
+  ])('names the products: %j', (names, expected) => {
+    expect(couponProductsMessage(names)).toMatch(expected);
   });
 });

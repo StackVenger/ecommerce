@@ -7,6 +7,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 
 import { CouponSignInPrompt, useCouponNeedsSignIn } from '@/components/cart/coupon-sign-in';
+import { CouponWarning } from '@/components/cart/coupon-warning';
 import { useCheckoutSettings } from '@/components/checkout/checkout-settings';
 import { TurnstileCheck } from '@/components/checkout/turnstile-check';
 import { EmptyState, PageHeader } from '@/components/ui/bento';
@@ -339,6 +340,17 @@ function CheckoutCouponInput() {
 
   if (needsSignIn) {
     return <CouponSignInPrompt />;
+  }
+
+  if (cart?.couponCode && cart.couponMessage) {
+    return (
+      <CouponWarning
+        code={cart.couponCode}
+        message={cart.couponMessage}
+        disabled={isUpdating}
+        onRemove={() => void removeCoupon().catch(() => undefined)}
+      />
+    );
   }
 
   if (cart?.couponCode) {
@@ -1332,7 +1344,9 @@ export default function CheckoutPage() {
 
       const appliedCoupon = cart?.couponCode ?? checkoutData.couponCode;
       // Guest orders never carry a coupon (coupons need an account).
-      if (appliedCoupon && !isGuest) {
+      // One that gives no discount is left out: the customer has seen the warning,
+      // and the server would refuse the whole order for it.
+      if (appliedCoupon && !isGuest && !cart?.couponMessage) {
         payload.couponCode = appliedCoupon;
       }
 
