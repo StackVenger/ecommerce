@@ -27,6 +27,7 @@ import { ProductQuestions } from '@/components/products/product-questions';
 import { ReviewForm } from '@/components/reviews/review-form';
 import { ReviewList } from '@/components/reviews/review-list';
 import { EmptyState, IconTile, StatusPill } from '@/components/ui/bento';
+import { RatingStars } from '@/components/ui/rating-stars';
 import { RichText } from '@/components/ui/rich-text';
 import { useAuth } from '@/hooks/use-auth';
 import { useCart } from '@/hooks/use-cart';
@@ -672,18 +673,7 @@ export default function ProductView({
                   className="group mb-5 flex items-center gap-2 text-left"
                   aria-label={`${Number(rating).toFixed(1)} out of 5, ${totalReviews} reviews. Go to reviews`}
                 >
-                  <div className="flex items-center gap-0.5">
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <Star
-                        key={s}
-                        className={`h-4 w-4 ${
-                          s <= Math.round(rating)
-                            ? 'fill-amber-400 text-amber-400'
-                            : 'fill-gray-200 text-gray-200'
-                        }`}
-                      />
-                    ))}
-                  </div>
+                  <RatingStars rating={Number(rating)} className="h-4 w-4" />
                   <span className="text-xs font-bold text-gray-500">
                     {Number(rating).toFixed(1)}{' '}
                     <span className="text-gray-400 underline-offset-2 group-hover:text-primary group-hover:underline">
