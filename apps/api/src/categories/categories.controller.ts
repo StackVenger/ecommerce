@@ -12,7 +12,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 
-import { CategoriesService } from './categories.service';
+import { CategoriesService, type DropPosition } from './categories.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { Public } from '../auth/decorators/public.decorator';
@@ -85,14 +85,17 @@ export class CategoriesController {
   }
 
   /**
-   * Drag-drop reorder. Body `{ targetId }` — moves the path
-   * category to sit immediately before `targetId` in the tree.
+   * Drag-and-drop. Body `{ targetId, position }`: puts the category before,
+   * after or inside `targetId` (before when no position is given).
    * Restricted to ADMIN and SUPER_ADMIN roles.
    */
   @Patch(':id/reorder')
   @Roles('ADMIN', 'SUPER_ADMIN')
-  async reorder(@Param('id') id: string, @Body() body: { targetId: string }) {
-    return this.categoriesService.reorder(id, body.targetId);
+  async reorder(
+    @Param('id') id: string,
+    @Body() body: { targetId: string; position?: DropPosition },
+  ) {
+    return this.categoriesService.reorder(id, body.targetId, body.position);
   }
 
   /**

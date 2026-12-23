@@ -1,193 +1,15 @@
 'use client';
 
-import {
-  Plus,
-  FolderTree,
-  ChevronRight,
-  ChevronDown,
-  Edit,
-  Trash2,
-  GripVertical,
-  Package,
-  Search,
-  Loader2,
-} from 'lucide-react';
-import { useEffect, useState, useCallback } from 'react';
+import { Plus, FolderTree, Search, Loader2 } from 'lucide-react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 
 import { CategoryFormDialog } from '@/components/admin/categories/category-form-dialog';
+import { CategoryTree, type Category } from '@/components/admin/categories/category-tree';
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
+import { moveCategory, placementOf, type Placement } from '@/lib/admin/category-tree';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
-import { cn } from '@/lib/utils';
-
-// ──────────────────────────────────────────────────────────
-// Types
-// ──────────────────────────────────────────────────────────
-
-interface Category {
-  id: string;
-  name: string;
-  nameBn: string | null;
-  slug: string;
-  description: string | null;
-  image: string | null;
-  parentId: string | null;
-  sortOrder: number;
-  isActive: boolean;
-  children: Category[];
-  productCount: number;
-}
-
-// ──────────────────────────────────────────────────────────
-// Category Tree Node
-// ──────────────────────────────────────────────────────────
-
-interface CategoryTreeNodeProps {
-  category: Category;
-  level: number;
-  onEdit: (category: Category) => void;
-  onDelete: (id: string) => void;
-  onAddChild: (parentId: string) => void;
-  draggedId: string | null;
-  onDragStart: (id: string) => void;
-  onDragOver: (e: React.DragEvent, id: string) => void;
-  onDrop: (targetId: string) => void;
-}
-
-function CategoryTreeNode({
-  category,
-  level,
-  onEdit,
-  onDelete,
-  onAddChild,
-  draggedId,
-  onDragStart,
-  onDragOver,
-  onDrop,
-}: CategoryTreeNodeProps) {
-  const [expanded, setExpanded] = useState(level < 2);
-  const [showActions, setShowActions] = useState(false);
-  const hasChildren = category.children && category.children.length > 0;
-  const isDragged = draggedId === category.id;
-
-  return (
-    <div className={cn(isDragged && 'opacity-50')}>
-      <div
-        draggable
-        onDragStart={() => onDragStart(category.id)}
-        onDragOver={(e) => onDragOver(e, category.id)}
-        onDrop={() => onDrop(category.id)}
-        className={cn(
-          'group flex items-center gap-2 rounded-lg border border-transparent px-3 py-2.5 transition-colors hover:bg-gray-50',
-          level > 0 && 'ml-6',
-        )}
-        style={{ paddingLeft: `${level * 24 + 12}px` }}
-        onMouseEnter={() => setShowActions(true)}
-        onMouseLeave={() => setShowActions(false)}
-      >
-        {/* Drag Handle */}
-        <GripVertical className="h-4 w-4 flex-shrink-0 cursor-grab text-gray-300 opacity-0 group-hover:opacity-100" />
-
-        {/* Expand/Collapse */}
-        <button
-          onClick={() => setExpanded(!expanded)}
-          className="flex-shrink-0"
-          disabled={!hasChildren}
-        >
-          {hasChildren ? (
-            expanded ? (
-              <ChevronDown className="h-4 w-4 text-gray-400" />
-            ) : (
-              <ChevronRight className="h-4 w-4 text-gray-400" />
-            )
-          ) : (
-            <span className="w-4" />
-          )}
-        </button>
-
-        {/* Category Image */}
-        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
-          {category.image ? (
-            <img src={category.image} alt={category.name} className="h-full w-full object-cover" />
-          ) : (
-            <FolderTree className="h-4 w-4 text-gray-300" />
-          )}
-        </div>
-
-        {/* Category Info */}
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-gray-900">{category.name}</span>
-            {category.nameBn && <span className="text-xs text-gray-500">({category.nameBn})</span>}
-            {!category.isActive && (
-              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">
-                Draft
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-gray-500">/{category.slug}</p>
-        </div>
-
-        {/* Product Count */}
-        <div className="flex items-center gap-1.5 text-xs text-gray-500">
-          <Package className="h-3.5 w-3.5" />
-          <span>{category.productCount} products</span>
-        </div>
-
-        {/* Actions */}
-        <div
-          className={cn(
-            'flex items-center gap-1 transition-opacity',
-            showActions ? 'opacity-100' : 'opacity-0',
-          )}
-        >
-          <button
-            onClick={() => onAddChild(category.id)}
-            className="rounded-xl p-1 text-gray-400 hover:bg-gray-200 hover:text-gray-600 transition-all"
-            title="Add subcategory"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
-          <button
-            onClick={() => onEdit(category)}
-            className="rounded-xl p-1 text-gray-400 hover:bg-gray-200 hover:text-gray-600 transition-all"
-            title="Edit"
-          >
-            <Edit className="h-4 w-4" />
-          </button>
-          <button
-            onClick={() => onDelete(category.id)}
-            className="rounded-xl p-1 text-gray-400 hover:bg-red-50 hover:text-red-600 transition-all"
-            title="Delete"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Children */}
-      {expanded && hasChildren && (
-        <div>
-          {category.children.map((child) => (
-            <CategoryTreeNode
-              key={child.id}
-              category={child}
-              level={level + 1}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              onAddChild={onAddChild}
-              draggedId={draggedId}
-              onDragStart={onDragStart}
-              onDragOver={onDragOver}
-              onDrop={onDrop}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ──────────────────────────────────────────────────────────
 // Admin Category Management Page
@@ -200,7 +22,12 @@ export default function AdminCategoriesPage() {
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [parentIdForNew, setParentIdForNew] = useState<string | null>(null);
-  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [movedId, setMovedId] = useState<string | null>(null);
+  const movedTimer = useRef<ReturnType<typeof setTimeout>>();
+  /** Moves are saved one after the other, in the order they were made. */
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const latest = useRef(categories);
+  latest.current = categories;
   const { confirm, dialog: confirmDialog } = useConfirm();
 
   // ─── Fetch Categories ─────────────────────────────────────────────
@@ -257,31 +84,44 @@ export default function AdminCategoriesPage() {
 
   // ─── Drag & Drop Reorder ──────────────────────────────────────────
 
-  const handleDragStart = (id: string) => {
-    setDraggedId(id);
-  };
+  useEffect(() => () => clearTimeout(movedTimer.current), []);
 
-  const handleDragOver = (e: React.DragEvent, _targetId: string) => {
-    e.preventDefault();
-  };
-
-  const handleDrop = async (targetId: string) => {
-    if (!draggedId || draggedId === targetId) {
-      setDraggedId(null);
+  /** Show the move at once, then save it; put things right if that fails. */
+  const move = (category: Category, placement: Placement, label: string, isUndo = false) => {
+    const before = latest.current;
+    const next = moveCategory(before, category.id, placement);
+    if (next === before) {
       return;
     }
+    const back = placementOf(before, category.id);
+    latest.current = next;
+    setCategories(next);
+    setMovedId(category.id);
+    clearTimeout(movedTimer.current);
+    movedTimer.current = setTimeout(() => setMovedId(null), 2500);
 
-    try {
-      await apiClient.patch(`/categories/${draggedId}/reorder`, {
-        targetId,
-      });
-      fetchCategories();
-    } catch (err) {
-      console.error('Failed to reorder categories:', err);
-      toast.error(getApiErrorMessage(err, 'Failed to reorder categories'));
-    } finally {
-      setDraggedId(null);
-    }
+    saving.current = saving.current.then(async () => {
+      try {
+        await apiClient.patch(`/categories/${category.id}/reorder`, {
+          targetId: placement.targetId,
+          position: placement.position,
+        });
+        toast.success(isUndo ? `${category.name} is back where it was` : `${category.name} moved`, {
+          id: 'category-move',
+          description: isUndo ? undefined : label,
+          action:
+            back && !isUndo
+              ? { label: 'Undo', onClick: () => move(category, back, '', true) }
+              : undefined,
+        });
+      } catch (err) {
+        console.error('Failed to reorder categories:', err);
+        toast.error(getApiErrorMessage(err, 'Failed to reorder categories'), {
+          id: 'category-move',
+        });
+        await fetchCategories();
+      }
+    });
   };
 
   // ─── Count totals ─────────────────────────────────────────────────
@@ -358,11 +198,13 @@ export default function AdminCategoriesPage() {
         <div className="border-b border-gray-200 px-6 py-4">
           <h2 className="text-lg font-heading font-semibold text-gray-900">Category Hierarchy</h2>
           <p className="text-xs text-gray-500">
-            Drag categories to reorder. Click the arrow to expand/collapse.
+            {searchQuery
+              ? 'Clear the search to move categories.'
+              : 'Drag a category to move it. The line shows where it will go; drop it on the middle of another category to make it a subcategory.'}
           </p>
         </div>
 
-        <div className="p-4">
+        <div className="p-2 sm:p-4">
           {isLoading ? (
             <div className="flex items-center justify-center py-12">
               <Loader2 className="h-6 w-6 animate-spin text-brand-600" />
@@ -377,20 +219,15 @@ export default function AdminCategoriesPage() {
               </p>
             </div>
           ) : (
-            displayCategories.map((category) => (
-              <CategoryTreeNode
-                key={category.id}
-                category={category}
-                level={0}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-                onAddChild={handleAddChild}
-                draggedId={draggedId}
-                onDragStart={handleDragStart}
-                onDragOver={handleDragOver}
-                onDrop={handleDrop}
-              />
-            ))
+            <CategoryTree
+              categories={displayCategories}
+              canReorder={!searchQuery}
+              movedId={movedId}
+              onMove={move}
+              onEdit={handleEdit}
+              onDelete={handleDelete}
+              onAddChild={handleAddChild}
+            />
           )}
         </div>
       </div>

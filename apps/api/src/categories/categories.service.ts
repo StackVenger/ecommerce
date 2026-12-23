@@ -43,6 +43,9 @@ export interface CategoryFlat {
   fullPath: string;
 }
 
+const DROP_POSITIONS = ['before', 'after', 'inside'] as const;
+export type DropPosition = (typeof DROP_POSITIONS)[number];
+
 @Injectable()
 export class CategoriesService {
   private readonly logger = new Logger(CategoriesService.name);
@@ -437,74 +440,53 @@ export class CategoriesService {
   }
 
   /**
-   * Drag-drop reorder: move `draggedId` to sit immediately before
-   * `targetId` in the tree. The dragged category adopts the target's
-   * `parentId` and takes its `sortOrder`; siblings at or after the
-   * insertion point shift by +1. Cycles (dropping a category onto its
-   * own descendant) are rejected.
+   * Drag-and-drop: put a category just before or after `targetId` (joining
+   * its parent), or inside it as the last subcategory. The siblings are
+   * numbered again from 0, so equal sort orders can't leave the result
+   * looking different from where it was dropped.
    */
-  async reorder(draggedId: string, targetId: string) {
-    if (!targetId || draggedId === targetId) {
+  async reorder(id: string, targetId: string, position: DropPosition = 'before') {
+    if (!DROP_POSITIONS.includes(position)) {
+      throw new BadRequestException('position must be before, after or inside');
+    }
+    if (!targetId || id === targetId) {
       return { message: 'No-op' };
     }
 
-    const [dragged, target] = await Promise.all([
-      this.prisma.category.findUnique({
-        where: { id: draggedId },
-        select: { id: true, name: true, parentId: true, sortOrder: true },
-      }),
-      this.prisma.category.findUnique({
-        where: { id: targetId },
-        select: { id: true, name: true, parentId: true, sortOrder: true },
-      }),
-    ]);
-
-    if (!dragged) {
-      throw new NotFoundException(`Category "${draggedId}" not found`);
-    }
-    if (!target) {
-      throw new NotFoundException(`Category "${targetId}" not found`);
-    }
-
-    // Reject moving a category into its own descendant.
-    let cursor: { id: string; parentId: string | null } | null = {
-      id: target.id,
-      parentId: target.parentId,
-    };
-    while (cursor?.parentId) {
-      if (cursor.parentId === draggedId) {
-        throw new BadRequestException('Cannot move a category into its own descendant');
-      }
-      cursor = await this.prisma.category.findUnique({
-        where: { id: cursor.parentId },
-        select: { id: true, parentId: true },
-      });
-    }
-
-    const newParentId = target.parentId;
-    const newSortOrder = target.sortOrder;
-
     await this.prisma.$transaction(async (tx) => {
-      // Make room at the target slot among the new sibling group.
-      await tx.category.updateMany({
-        where: {
-          parentId: newParentId,
-          sortOrder: { gte: newSortOrder },
-          id: { not: draggedId },
-        },
-        data: { sortOrder: { increment: 1 } },
+      const all = await tx.category.findMany({
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        select: { id: true, parentId: true, sortOrder: true },
       });
+      const byId = new Map(all.map((c) => [c.id, c]));
+      const target = byId.get(targetId);
+      if (!byId.has(id) || !target) {
+        throw new NotFoundException('Category not found');
+      }
 
-      await tx.category.update({
-        where: { id: draggedId },
-        data: { parentId: newParentId, sortOrder: newSortOrder },
-      });
+      for (let c: typeof target | undefined = target; c; c = byId.get(c.parentId ?? '')) {
+        if (c.id === id) {
+          throw new BadRequestException('Cannot move a category into its own subcategory');
+        }
+      }
+
+      const parentId = position === 'inside' ? target.id : target.parentId;
+      const siblings = all.filter((c) => c.parentId === parentId && c.id !== id).map((c) => c.id);
+      const at =
+        position === 'inside'
+          ? siblings.length
+          : siblings.indexOf(targetId) + (position === 'after' ? 1 : 0);
+      siblings.splice(at, 0, id);
+
+      for (const [sortOrder, siblingId] of siblings.entries()) {
+        const current = byId.get(siblingId);
+        if (current?.sortOrder !== sortOrder || current.parentId !== parentId) {
+          await tx.category.update({ where: { id: siblingId }, data: { sortOrder, parentId } });
+        }
+      }
     });
 
-    this.logger.log(
-      `Reordered "${dragged.name}" before "${target.name}" under parent ${newParentId ?? 'root'}`,
-    );
-
+    this.logger.log(`Moved category ${id} ${position} ${targetId}`);
     return { message: 'Reordered' };
   }
 
