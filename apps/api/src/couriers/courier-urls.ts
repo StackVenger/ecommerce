@@ -1,5 +1,5 @@
-import { lookup } from 'dns/promises';
-import { BlockList, isIP } from 'net';
+import { lookup } from 'dns';
+import { BlockList, LookupFunction, isIP } from 'net';
 
 import { BadRequestException } from '@nestjs/common';
 
@@ -100,25 +100,30 @@ export function isPublicAddress(address: string): boolean {
   return isIP(ip) === 6 && /^[23][0-9a-f]{3}:/i.test(ip);
 }
 
-const BUILT_IN_HOSTS = new Set(
-  Object.values(DEFAULT_COURIER_URLS)
-    .flatMap((urls) => [urls.baseUrl, urls.historyBaseUrl])
-    .filter(Boolean)
-    .map((url) => new URL(url).hostname),
-);
-
 /**
- * True when an address may be called: a public name can still point into the
- * server's own network, so a host set by an admin is looked up before each call.
+ * Name lookup for the connection itself. A public name can still point into the
+ * server's own network, so the connection is refused if any of its addresses is
+ * private. The socket uses exactly the addresses checked here, so the name
+ * cannot be pointed somewhere else between the check and the call.
  */
-export async function pointsToPublicHost(url: string): Promise<boolean> {
-  const { hostname } = new URL(url);
-  if (BUILT_IN_HOSTS.has(hostname)) {
-    return true;
-  }
-  const found = await lookup(hostname, { all: true });
-  return found.length > 0 && found.every(({ address }) => isPublicAddress(address));
-}
+export const publicLookup: LookupFunction = (hostname, options, callback) => {
+  lookup(hostname, { ...options, all: true }, (err, found) => {
+    if (err) {
+      callback(err, '');
+      return;
+    }
+    const [first] = found;
+    if (!first || !found.every(({ address }) => isPublicAddress(address))) {
+      callback(new Error(`${hostname} does not point to a public address`), '');
+      return;
+    }
+    if (options.all) {
+      callback(null, found);
+    } else {
+      callback(null, first.address, first.family);
+    }
+  });
+};
 
 /** Hosts in `next` that neither the current nor the built-in addresses use. */
 export function newHosts(courier: CourierName, current: CourierUrls, next: CourierUrls): string[] {

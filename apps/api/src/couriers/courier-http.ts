@@ -1,8 +1,13 @@
+import { Agent } from 'undici';
+
 import { CourierApiError } from './courier-types';
-import { pointsToPublicHost } from './courier-urls';
+import { publicLookup } from './courier-urls';
 
 export const COURIER_TIMEOUT_MS = 8_000;
 const RETRY_DELAY_MS = 400;
+
+/** Every courier connection goes through this: it only reaches public addresses. */
+const publicOnly = new Agent({ connect: { lookup: publicLookup } });
 
 export interface CourierRequest {
   courier: string;
@@ -23,10 +28,6 @@ export interface CourierReply {
  * same, and Steadfast locks an account out after repeated 401s.
  */
 export async function courierFetch(req: CourierRequest): Promise<CourierReply> {
-  // A name that can't be looked up is refused as well.
-  if (!(await pointsToPublicHost(req.url).catch(() => false))) {
-    throw new CourierApiError('UNAVAILABLE', `Could not reach ${req.courier}.`);
-  }
   for (let attempt = 1; ; attempt++) {
     let failure: CourierApiError;
     try {
@@ -41,7 +42,8 @@ export async function courierFetch(req: CourierRequest): Promise<CourierReply> {
         // Keys must not follow a redirect to another host.
         redirect: 'error',
         signal: AbortSignal.timeout(COURIER_TIMEOUT_MS),
-      });
+        dispatcher: publicOnly,
+      } as RequestInit);
       if (res.status < 500) {
         const parsed: unknown = await res.json().catch(() => null);
         const json =
