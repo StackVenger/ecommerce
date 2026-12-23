@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 import { ProductCouponTag } from '@/components/products/product-coupon';
 import { notifyAlreadyInCart } from '@/lib/already-in-cart';
+import { cardImage } from '@/lib/hd-image';
 import { cn } from '@/lib/utils';
 
 // ──────────────────────────────────────────────────────────
@@ -112,7 +113,7 @@ export function ProductCard({
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={image}
+            src={cardImage(image)}
             alt={name}
             loading="lazy"
             onError={() => setImageFailed(true)}
@@ -121,7 +122,7 @@ export function ProductCard({
           {showHover && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={hoverImage ?? undefined}
+              src={hoverImage ? cardImage(hoverImage) : undefined}
               alt=""
               aria-hidden
               loading="lazy"
