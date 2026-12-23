@@ -134,10 +134,10 @@ describe('courier keys', () => {
     const t = setup();
     await t.enableBoth();
     await t.config.update('PATHAO', { clientId: 'client-id-9999', clientSecret: '' });
-    expect(t.pathao.testConnection).toHaveBeenLastCalledWith({
-      clientId: 'client-id-9999',
-      clientSecret: 'TOPSECRET',
-    });
+    expect(t.pathao.testConnection).toHaveBeenLastCalledWith(
+      { clientId: 'client-id-9999', clientSecret: 'TOPSECRET' },
+      expect.anything(),
+    );
   });
 
   it('are tested on save, and a bad pair is reported', async () => {
@@ -156,6 +156,38 @@ describe('courier keys', () => {
       /Save the API keys/,
     );
     await expect(t.config.update('PATHAO', { clientId: 'x' })).rejects.toThrow(/both keys/);
+  });
+
+  it('are only sent to a new site when both are typed again', async () => {
+    const t = setup();
+    await t.enableBoth();
+    t.steadfast.testConnection.mockClear();
+    const baseUrl = 'https://api.steadfast.example/v2/';
+    await expect(t.config.update('STEADFAST', { baseUrl })).rejects.toThrow(/both keys again/);
+    await expect(
+      t.config.update('STEADFAST', { baseUrl, apiKey: 'only-one-typed' }),
+    ).rejects.toThrow(/both keys again/);
+    expect(t.steadfast.testConnection).not.toHaveBeenCalled();
+
+    const keys = { apiKey: 'api-key-abcd99', secretKey: 'HIDDENKEY' };
+    const view = await t.config.update('STEADFAST', { baseUrl, ...keys });
+    expect(view.baseUrls[0]?.value).toBe('https://api.steadfast.example/v2');
+    expect(t.steadfast.testConnection.mock.calls[0]?.[1]).toMatchObject({
+      baseUrl: 'https://api.steadfast.example/v2',
+    });
+  });
+
+  it('are tested again after a new path on the same site, and back on the default', async () => {
+    const t = setup();
+    await t.enableBoth();
+    t.steadfast.testConnection.mockClear();
+    await t.config.update('STEADFAST', { baseUrl: 'https://portal.packzy.com/api/v2' });
+    expect(t.steadfast.testConnection).toHaveBeenCalledTimes(1);
+    const view = await t.config.update('STEADFAST', { baseUrl: '' });
+    expect(view.baseUrls[0]?.value).toBe('https://portal.packzy.com/api/v1');
+    expect(t.steadfast.testConnection).toHaveBeenCalledTimes(2);
+    await t.config.update('STEADFAST', { baseUrl: 'https://portal.packzy.com/api/v1' });
+    expect(t.steadfast.testConnection).toHaveBeenCalledTimes(2);
   });
 
   it('need the settings permission; order lookups need the orders permission', () => {

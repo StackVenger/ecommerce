@@ -33,6 +33,15 @@ const HELP: Record<CourierName, string> = {
     'Find both in the Steadfast portal under API. Steadfast allows a limited number of customer lookups.',
 };
 
+/** With one address it is simply "API base URL"; Pathao has two. */
+const URL_LABELS = {
+  baseUrl: 'API base URL',
+  historyBaseUrl: 'Customer history base URL',
+} as const;
+
+const urlValues = (config: CourierConfig) =>
+  Object.fromEntries(config.baseUrls.map((u) => [u.field, u.value]));
+
 const CONNECTION = {
   CONNECTED: { tone: 'success', label: 'Connected' },
   FAILED: { tone: 'danger', label: 'Connection failed' },
@@ -60,6 +69,7 @@ export function CourierSettingsCard({
   const { courier } = config;
   const name = COURIER_LABELS[courier];
   const [keys, setKeys] = useState<Record<string, string>>({});
+  const [urls, setUrls] = useState<Record<string, string>>(() => urlValues(config));
   const [enabled, setEnabled] = useState(config.isEnabled);
   const [cacheHours, setCacheHours] = useState(String(config.cacheHours));
   const [busy, setBusy] = useState<'save' | 'test' | null>(null);
@@ -97,10 +107,12 @@ export function CourierSettingsCard({
     try {
       const next = await updateCourierConfig(courier, {
         ...keys,
+        ...urls,
         isEnabled: enabled,
         cacheHours: Number(cacheHours),
       });
       setKeys({});
+      setUrls(urlValues(next));
       report(next, `${name} settings saved`);
     } catch (err) {
       toast.error(getApiErrorMessage(err, `Could not save the ${name} settings`));
@@ -216,6 +228,47 @@ export function CourierSettingsCard({
             className="field-input"
           />
         </div>
+      </div>
+      <div className="space-y-4 border-t border-gray-200 pt-5">
+        {config.baseUrls.map(({ field, standard }) => {
+          const id = `${courier}-${field}`;
+          const value = urls[field] ?? '';
+          return (
+            <div key={field}>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <label className="field-label" htmlFor={id}>
+                  {URL_LABELS[field]}
+                </label>
+                {canEdit && value !== standard && (
+                  <button
+                    type="button"
+                    disabled={locked}
+                    onClick={() => setUrls((prev) => ({ ...prev, [field]: standard }))}
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    Use the default
+                  </button>
+                )}
+              </div>
+              <input
+                id={id}
+                type="url"
+                inputMode="url"
+                spellCheck={false}
+                maxLength={300}
+                disabled={locked}
+                value={value}
+                placeholder={standard}
+                onChange={(e) => setUrls((prev) => ({ ...prev, [field]: e.target.value }))}
+                className="field-input"
+              />
+            </div>
+          );
+        })}
+        <p className="text-xs text-gray-500">
+          Change this only if {name} gives you a new address. Moving to a new website also needs
+          both keys entered again, because they are sent there.
+        </p>
       </div>
       {config.hasCredentials && (
         <p className="text-xs text-gray-500">

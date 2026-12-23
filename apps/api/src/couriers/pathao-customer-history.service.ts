@@ -16,15 +16,16 @@ import {
   CourierLookupResult,
   CustomerHistoryProvider,
 } from './courier-types';
+import { CourierUrls, DEFAULT_COURIER_URLS } from './courier-urls';
 
 /** Login used by Pathao's own WooCommerce plugin: client id and secret only. */
-const LOGIN_URL = 'https://api-hermes.pathao.com/aladdin/api/v1/external/login';
+const LOGIN_PATH = '/external/login';
 /**
  * The merchant panel's customer success rate. Pathao does not document it for
  * the developer API, so an account may be refused (NOT_PERMITTED) even though
  * its keys are right.
  */
-const HISTORY_URL = 'https://merchant.pathao.com/api/v1/user/success';
+const HISTORY_PATH = '/user/success';
 
 const TOKEN_SAFETY_MS = 5 * 60_000;
 
@@ -33,17 +34,26 @@ export class PathaoCustomerHistoryService implements CustomerHistoryProvider {
   readonly courier = 'PATHAO' as const;
   private token: { key: string; value: string; expiresAt: number } | null = null;
 
-  async testConnection(credentials: CourierCredentials): Promise<void> {
+  async testConnection(
+    credentials: CourierCredentials,
+    urls: CourierUrls = DEFAULT_COURIER_URLS.PATHAO,
+  ): Promise<void> {
     this.token = null;
-    await this.accessToken(credentials);
+    await this.accessToken(credentials, urls);
   }
 
-  async lookup(phone: string, credentials: CourierCredentials): Promise<CourierLookupResult> {
-    let reply = await this.requestHistory(phone, await this.accessToken(credentials));
+  async lookup(
+    phone: string,
+    credentials: CourierCredentials,
+    urls: CourierUrls = DEFAULT_COURIER_URLS.PATHAO,
+  ): Promise<CourierLookupResult> {
+    const ask = async () =>
+      this.requestHistory(phone, await this.accessToken(credentials, urls), urls);
+    let reply = await ask();
     if (reply.status === 401) {
       // The token may have been revoked early: get a new one, once.
       this.token = null;
-      reply = await this.requestHistory(phone, await this.accessToken(credentials));
+      reply = await ask();
     }
     const { status, json } = reply;
     if (status === 401 || status === 403 || status === 404) {
@@ -61,26 +71,26 @@ export class PathaoCustomerHistoryService implements CustomerHistoryProvider {
     return parsePathaoSuccess(json);
   }
 
-  private requestHistory(phone: string, token: string): Promise<CourierReply> {
+  private requestHistory(phone: string, token: string, urls: CourierUrls): Promise<CourierReply> {
     return courierFetch({
       courier: 'Pathao',
-      url: HISTORY_URL,
+      url: `${urls.historyBaseUrl}${HISTORY_PATH}`,
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
       body: { phone },
     });
   }
 
-  private async accessToken(credentials: CourierCredentials): Promise<string> {
+  private async accessToken(credentials: CourierCredentials, urls: CourierUrls): Promise<string> {
     const key = createHash('sha256')
-      .update(`${credentials.clientId}\n${credentials.clientSecret}`)
+      .update(`${urls.baseUrl}\n${credentials.clientId}\n${credentials.clientSecret}`)
       .digest('hex');
     if (this.token?.key === key && this.token.expiresAt > Date.now()) {
       return this.token.value;
     }
     const { status, json } = await courierFetch({
       courier: 'Pathao',
-      url: LOGIN_URL,
+      url: `${urls.baseUrl}${LOGIN_PATH}`,
       method: 'POST',
       body: { client_id: credentials.clientId, client_secret: credentials.clientSecret },
     });

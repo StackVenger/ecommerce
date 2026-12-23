@@ -9,6 +9,7 @@ import {
 
 import { CourierConfigService, COURIERS, DEFAULT_CACHE_HOURS } from './courier-config.service';
 import { CourierApiError, CourierLookupResult } from './courier-types';
+import { courierUrls } from './courier-urls';
 import {
   countsFromPercent,
   DeliveryLevel,
@@ -202,7 +203,9 @@ export class CourierHistoryService {
     let answer: CourierLookupResult;
     try {
       const credentials = this.configs.credentials(config);
-      answer = await this.configs.provider(courier).lookup(phone, credentials);
+      answer = await this.configs
+        .provider(courier)
+        .lookup(phone, credentials, courierUrls(courier, config));
     } catch (err) {
       return this.recordFailure(phone, courier, orderId, err);
     }

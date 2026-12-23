@@ -1,3 +1,4 @@
+import type { CourierUrls } from './courier-urls';
 import type { CourierName } from '@prisma/client';
 
 /** What a courier told us about a phone number. Null = the courier did not say. */
@@ -48,8 +49,12 @@ export type CourierCredentials = Record<string, string>;
 export interface CustomerHistoryProvider {
   readonly courier: CourierName;
   /** Checks the keys without looking up any customer. */
-  testConnection(credentials: CourierCredentials): Promise<void>;
-  lookup(phone: string, credentials: CourierCredentials): Promise<CourierLookupResult>;
+  testConnection(credentials: CourierCredentials, urls?: CourierUrls): Promise<void>;
+  lookup(
+    phone: string,
+    credentials: CourierCredentials,
+    urls?: CourierUrls,
+  ): Promise<CourierLookupResult>;
 }
 
 export const EMPTY_STATS: CourierStats = {

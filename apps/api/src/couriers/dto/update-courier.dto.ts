@@ -12,6 +12,18 @@ export class UpdateCourierDto {
   @Max(720)
   cacheHours?: number;
 
+  /** API addresses; empty = back to the built-in one. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  baseUrl?: string;
+
+  /** Pathao only. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  historyBaseUrl?: string;
+
   // Pathao
   @IsOptional()
   @IsString()

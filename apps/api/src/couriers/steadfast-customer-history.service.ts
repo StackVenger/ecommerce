@@ -14,8 +14,7 @@ import {
   CourierLookupResult,
   CustomerHistoryProvider,
 } from './courier-types';
-
-const BASE_URL = 'https://portal.packzy.com/api/v1';
+import { CourierUrls, DEFAULT_COURIER_URLS } from './courier-urls';
 
 /**
  * Steadfast customer history: GET /fraud_check/score/{phone}.
@@ -30,21 +29,31 @@ export class SteadfastCustomerHistoryService implements CustomerHistoryProvider 
   readonly courier = 'STEADFAST' as const;
 
   /** The balance endpoint needs valid keys and does not use the lookup quota. */
-  async testConnection(credentials: CourierCredentials): Promise<void> {
-    const reply = await this.get('/get_balance', credentials);
+  async testConnection(
+    credentials: CourierCredentials,
+    urls: CourierUrls = DEFAULT_COURIER_URLS.STEADFAST,
+  ): Promise<void> {
+    const reply = await this.get(`${urls.baseUrl}/get_balance`, credentials);
     this.assertAnswered(reply);
   }
 
-  async lookup(phone: string, credentials: CourierCredentials): Promise<CourierLookupResult> {
-    const reply = await this.get(`/fraud_check/score/${encodeURIComponent(phone)}`, credentials);
+  async lookup(
+    phone: string,
+    credentials: CourierCredentials,
+    urls: CourierUrls = DEFAULT_COURIER_URLS.STEADFAST,
+  ): Promise<CourierLookupResult> {
+    const reply = await this.get(
+      `${urls.baseUrl}/fraud_check/score/${encodeURIComponent(phone)}`,
+      credentials,
+    );
     this.assertAnswered(reply);
     return parseSteadfastScore(reply.json ?? {});
   }
 
-  private get(path: string, credentials: CourierCredentials): Promise<CourierReply> {
+  private get(url: string, credentials: CourierCredentials): Promise<CourierReply> {
     return courierFetch({
       courier: 'Steadfast',
-      url: `${BASE_URL}${path}`,
+      url,
       headers: { 'Api-Key': credentials.apiKey ?? '', 'Secret-Key': credentials.secretKey ?? '' },
     });
   }
