@@ -1,4 +1,5 @@
 import { apiClient } from './client';
+import { parseDurationToSeconds } from '../auth/tokens';
 
 import type {
   ApiResponse,
@@ -20,30 +21,6 @@ import type {
 
 /** Default access-token lifetime in seconds (15 min) used when the API doesn't return expiresIn. */
 const DEFAULT_EXPIRES_IN = 900;
-
-/** Convert a duration string like '7d' or '30d' to seconds. Returns undefined for unrecognised formats. */
-function parseDurationToSeconds(duration: string | undefined): number | undefined {
-  if (!duration) {
-    return undefined;
-  }
-  const match = duration.match(/^(\d+)([dhms])$/);
-  if (!match) {
-    return undefined;
-  }
-  const value = parseInt(match[1], 10);
-  switch (match[2]) {
-    case 'd':
-      return value * 86400;
-    case 'h':
-      return value * 3600;
-    case 'm':
-      return value * 60;
-    case 's':
-      return value;
-    default:
-      return undefined;
-  }
-}
 
 function normalizeAuthResponse(raw: any): AuthResponse & { refreshMaxAge?: number } {
   // The API returns { user, accessToken, refreshToken } (flat)

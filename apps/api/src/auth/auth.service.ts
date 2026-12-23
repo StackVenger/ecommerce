@@ -178,7 +178,7 @@ export class AuthService {
    * Authenticate a user with email and password.
    */
   async login(dto: LoginDto, ipAddress?: string) {
-    const { email, password } = dto;
+    const { email, password, rememberMe } = dto;
 
     // Find the user by email
     const user = await this.prisma.user.findUnique({
@@ -220,7 +220,7 @@ export class AuthService {
       throw await accountDeactivatedError(this.prisma);
     }
 
-    const tokens = await this.sessions.start(user);
+    const tokens = await this.sessions.start(user, { remember: rememberMe === true });
     await this.prisma.user.update({
       where: { id: user.id },
       data: {

@@ -53,6 +53,20 @@ const DAY = 24 * 60 * 60 * 1000;
     expect(Math.abs(row.expiresAt.getTime() - Date.now() - 7 * DAY)).toBeLessThan(5000);
   });
 
+  it('lasts 1 day without "remember me", also after renewing', async () => {
+    const first = await sessions.start(await makeUser(), { remember: false });
+    const { tokens } = await sessions.renew(first.refreshToken);
+    for (const t of [first, tokens]) {
+      const { iat, exp } = jwt.decode(t.refreshToken) as { iat: number; exp: number };
+      expect(t.refreshExpiresIn).toBe('1d');
+      expect((exp - iat) * 1000).toBe(DAY);
+    }
+    const row = await prisma.userSession.findUniqueOrThrow({
+      where: { id: sid(first.accessToken) },
+    });
+    expect(Math.abs(row.expiresAt.getTime() - Date.now() - DAY)).toBeLessThan(5000);
+  });
+
   it('logging out ends that device only', async () => {
     const user = await makeUser();
     const phone = await sessions.start(user);

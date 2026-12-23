@@ -186,6 +186,7 @@ export class AuthController {
         user: result.user,
         accessToken: result.accessToken,
         refreshToken: result.refreshToken,
+        refreshExpiresIn: result.refreshExpiresIn,
       },
     };
   }

@@ -1,6 +1,12 @@
 import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 
-import { clearTokens, getAccessToken, getRefreshToken, setTokens } from '../auth/tokens';
+import {
+  clearTokens,
+  getAccessToken,
+  getRefreshToken,
+  parseDurationToSeconds,
+  setTokens,
+} from '../auth/tokens';
 
 import type { ApiError, ApiResponse } from '@ecommerce/types';
 
@@ -76,14 +82,24 @@ async function requestRenewal(): Promise<string | null> {
   }
   try {
     const { data } = await axios.post<
-      ApiResponse<{ accessToken: string; refreshToken: string; expiresIn?: number }>
+      ApiResponse<{
+        accessToken: string;
+        refreshToken: string;
+        expiresIn?: number;
+        refreshExpiresIn?: string;
+      }>
     >(`${API_BASE_URL}/auth/refresh`, { refreshToken: sent }, { timeout: REQUEST_TIMEOUT });
     // Signed out, or signed in again, while this was under way: leave that be.
     if (getRefreshToken() !== sent) {
       return getAccessToken();
     }
-    const { accessToken, refreshToken, expiresIn } = data.data;
-    setTokens(accessToken, refreshToken, expiresIn ?? ACCESS_TOKEN_SECONDS);
+    const { accessToken, refreshToken, expiresIn, refreshExpiresIn } = data.data;
+    setTokens(
+      accessToken,
+      refreshToken,
+      expiresIn ?? ACCESS_TOKEN_SECONDS,
+      parseDurationToSeconds(refreshExpiresIn),
+    );
     return accessToken;
   } catch (error) {
     const status = axios.isAxiosError(error) ? error.response?.status : undefined;
