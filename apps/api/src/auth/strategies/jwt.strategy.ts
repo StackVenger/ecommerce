@@ -9,6 +9,8 @@ export interface JwtPayload {
   sub: string;
   email: string;
   role: string;
+  /** The UserSession this token belongs to; missing on tokens from before sessions. */
+  sid?: string;
   iat?: number;
   exp?: number;
 }
@@ -42,6 +44,10 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         avatar: true,
         refreshToken: true,
         staffRole: { select: { name: true, permissions: true } },
+        sessions: {
+          where: { id: payload.sid ?? '', revokedAt: null, expiresAt: { gt: new Date() } },
+          select: { id: true },
+        },
       },
     });
 
@@ -53,10 +59,11 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new UnauthorizedException('Account is deactivated or suspended');
     }
 
-    // Every login stores a refresh token and logout clears it, so no refresh
-    // token means the session was ended: refuse access tokens issued before.
-    const { refreshToken, staffRole, ...activeUser } = user;
-    if (!refreshToken) {
+    // Logging out ends the session: refuse access tokens issued before that.
+    // Tokens without a session id (15 minutes at most after the update that
+    // added sessions) still go by the old refresh token column.
+    const { refreshToken, staffRole, sessions, ...activeUser } = user;
+    if (payload.sid ? sessions.length === 0 : !refreshToken) {
       throw new UnauthorizedException('Session has ended. Please log in again.');
     }
 
@@ -64,6 +71,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     // PermissionsInterceptor); null means no extra limits.
     return {
       ...activeUser,
+      sessionId: payload.sid ?? null,
       staffRoleName: user.role === 'ADMIN' ? (staffRole?.name ?? null) : null,
       staffPermissions: user.role === 'ADMIN' ? (staffRole?.permissions ?? null) : null,
     };

@@ -14,7 +14,8 @@ import { toast } from 'sonner';
 import type { AuthUser, LoginRequest, RegisterRequest } from '@ecommerce/types';
 
 import * as authApi from '@/lib/api/auth';
-import { clearTokens, getRefreshToken, hasAuthTokens, setTokens } from '@/lib/auth/tokens';
+import { ApiClientError, renewSession } from '@/lib/api/client';
+import { clearTokens, getAccessToken, getRefreshToken, setTokens } from '@/lib/auth/tokens';
 
 // ──────────────────────────────────────────────────────────
 // Context value shape
@@ -58,6 +59,14 @@ export const AuthContext = createContext<AuthContextValue | undefined>(undefined
 
 const REFRESH_INTERVAL_MS = 13 * 60 * 1000;
 
+/** Waits between tries when the login can't be checked (no connection). */
+const RETRY_DELAYS_MS = [1_000, 3_000, 10_000, 30_000];
+
+/** The server said no, as opposed to not being reachable. */
+function isSignedOut(error: unknown): boolean {
+  return error instanceof ApiClientError && [401, 403, 404].includes(error.status);
+}
+
 // ──────────────────────────────────────────────────────────
 // Provider component
 // ──────────────────────────────────────────────────────────
@@ -78,18 +87,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
     stopAutoRefresh();
     refreshTimerRef.current = setInterval(async () => {
       try {
-        const refreshToken = getRefreshToken();
-        if (!refreshToken) {
-          return;
+        if (!(await renewSession())) {
+          setUser(null);
+          stopAutoRefresh();
         }
-
-        const tokens = await authApi.refreshTokens(refreshToken);
-        setTokens(tokens.accessToken, tokens.refreshToken, tokens.expiresIn);
       } catch {
-        // Refresh failed — clear everything and let the user re-login
-        clearTokens();
-        setUser(null);
-        stopAutoRefresh();
+        // No connection: stay signed in, the next request tries again.
       }
     }, REFRESH_INTERVAL_MS);
   }, []);
@@ -104,28 +107,50 @@ export function AuthProvider({ children }: AuthProviderProps) {
   // ── Initial auth check ──────────────────────────────────
 
   useEffect(() => {
-    async function initAuth() {
-      if (!hasAuthTokens()) {
-        setIsLoading(false);
-        return;
-      }
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
+    async function initAuth(attempt = 0) {
       try {
-        const profile = await authApi.getProfile();
+        // Back after a break (or a phone dropped the tab): the access token
+        // has expired but the login has not, so renew it first.
+        const profile =
+          (getAccessToken() ?? (await renewSession())) ? await authApi.getProfile() : null;
+        if (cancelled) {
+          return;
+        }
         setUser(profile);
-        startAutoRefresh();
-      } catch {
-        // Token is invalid or expired — clear it
-        clearTokens();
-        setUser(null);
-      } finally {
-        setIsLoading(false);
+        if (profile) {
+          startAutoRefresh();
+        }
+      } catch (error) {
+        if (cancelled) {
+          return;
+        }
+        if (isSignedOut(error)) {
+          clearTokens();
+          setUser(null);
+        } else {
+          // Couldn't ask the server: keep the login and try again.
+          const delay = RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)];
+          retryTimer = setTimeout(() => void initAuth(attempt + 1), delay);
+          if (attempt === 0) {
+            return; // one quick retry before the page shows as signed out
+          }
+        }
       }
+      setIsLoading(false);
     }
 
-    void initAuth();
+    if (getAccessToken() || getRefreshToken()) {
+      void initAuth();
+    } else {
+      setIsLoading(false); // a guest: nothing to check
+    }
 
     return () => {
+      cancelled = true;
+      clearTimeout(retryTimer);
       stopAutoRefresh();
     };
   }, [startAutoRefresh]);
@@ -214,10 +239,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
     try {
       const profile = await authApi.getProfile();
       setUser(profile);
-    } catch {
-      clearTokens();
-      setUser(null);
-      stopAutoRefresh();
+    } catch (error) {
+      if (isSignedOut(error)) {
+        clearTokens();
+        setUser(null);
+        stopAutoRefresh();
+      }
     }
   }, []);
 

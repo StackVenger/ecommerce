@@ -8,12 +8,10 @@ import {
   ConflictException,
   BadRequestException,
   UnauthorizedException,
-  ForbiddenException,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 
 import { accountDeactivatedError } from './account-deactivated';
@@ -27,6 +25,7 @@ import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { VerifyEmailDto, ResendVerificationDto } from './dto/verify-email.dto';
+import { SessionsService } from './sessions.service';
 
 /** Wrong codes allowed per email before verification is locked for a while. */
 export const MAX_VERIFY_FAILURES = 5;
@@ -37,40 +36,15 @@ const MAX_VERIFY_ATTEMPTS_PER_DAY = 20;
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
-  private readonly refreshTokenSecret: string;
-  private readonly refreshTokenExpiresIn: string;
   private readonly bcryptSaltRounds: number;
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly jwtService: JwtService,
+    private readonly sessions: SessionsService,
     private readonly configService: ConfigService,
     private readonly emailService: EmailService,
   ) {
-    this.refreshTokenSecret = this.configService.get<string>(
-      'JWT_REFRESH_SECRET',
-      'refresh-super-secret-key-change-in-production',
-    );
-    this.refreshTokenExpiresIn = this.configService.get<string>('JWT_REFRESH_EXPIRES_IN', '7d');
     this.bcryptSaltRounds = this.configService.get<number>('BCRYPT_SALT_ROUNDS', 12);
-  }
-
-  /**
-   * Generate access and refresh token pair for a user.
-   */
-  async generateTokens(userId: string, email: string, role: string, refreshExpiresIn?: string) {
-    const payload = { sub: userId, email, role };
-    const actualRefreshExpiresIn = refreshExpiresIn ?? this.refreshTokenExpiresIn;
-
-    const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(payload),
-      this.jwtService.signAsync(payload, {
-        secret: this.refreshTokenSecret,
-        expiresIn: actualRefreshExpiresIn,
-      }),
-    ]);
-
-    return { accessToken, refreshToken, refreshExpiresIn: actualRefreshExpiresIn };
   }
 
   /**
@@ -181,15 +155,7 @@ export class AuthService {
       },
     });
 
-    // Generate authentication tokens
-    const tokens = await this.generateTokens(user.id, user.email, user.role);
-
-    // Store the hashed refresh token
-    const hashedRefreshToken = await bcrypt.hash(tokens.refreshToken, 10);
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { refreshToken: hashedRefreshToken },
-    });
+    const tokens = await this.sessions.start(user);
 
     this.logger.log(`New user registered: ${user.email}`);
 
@@ -212,7 +178,7 @@ export class AuthService {
    * Authenticate a user with email and password.
    */
   async login(dto: LoginDto, ipAddress?: string) {
-    const { email, password, rememberMe } = dto;
+    const { email, password } = dto;
 
     // Find the user by email
     const user = await this.prisma.user.findUnique({
@@ -254,20 +220,10 @@ export class AuthService {
       throw await accountDeactivatedError(this.prisma);
     }
 
-    // Generate tokens (extend refresh token for "remember me")
-    const tokens = await this.generateTokens(
-      user.id,
-      user.email,
-      user.role,
-      rememberMe ? '30d' : undefined,
-    );
-
-    // Store the hashed refresh token and update last login
-    const hashedRefreshToken = await bcrypt.hash(tokens.refreshToken, 10);
+    const tokens = await this.sessions.start(user);
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
-        refreshToken: hashedRefreshToken,
         lastLoginAt: new Date(),
         lastLoginIp: ipAddress || null,
       },
@@ -284,71 +240,9 @@ export class AuthService {
     };
   }
 
-  /**
-   * Refresh access and refresh tokens using a valid refresh token.
-   * Implements token rotation for enhanced security.
-   */
+  /** Swap a refresh token for a new pair; the login then lasts another 7 days. */
   async refreshTokens(dto: RefreshTokenDto) {
-    const { refreshToken } = dto;
-
-    // Verify the refresh token
-    let payload: { sub: string; email: string; role: string };
-    try {
-      payload = await this.jwtService.verifyAsync(refreshToken, {
-        secret: this.refreshTokenSecret,
-      });
-    } catch {
-      throw new ForbiddenException('Invalid or expired refresh token');
-    }
-
-    // Find the user and their stored refresh token
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        role: true,
-        status: true,
-        emailVerified: true,
-        refreshToken: true,
-        createdAt: true,
-      },
-    });
-
-    if (!user || !user.refreshToken) {
-      throw new ForbiddenException('Access denied - user not found or token revoked');
-    }
-
-    if (user.status !== 'ACTIVE') {
-      throw new ForbiddenException('Account is deactivated or suspended');
-    }
-
-    // Verify the refresh token matches the stored hash (revocation check)
-    const isTokenValid = await bcrypt.compare(refreshToken, user.refreshToken);
-
-    if (!isTokenValid) {
-      // Possible token reuse attack - revoke all tokens for this user
-      this.logger.warn(`Potential refresh token reuse detected for user: ${user.email}`);
-      await this.prisma.user.update({
-        where: { id: user.id },
-        data: { refreshToken: null },
-      });
-      throw new ForbiddenException('Token has been revoked. Please login again.');
-    }
-
-    // Rotate tokens - generate a new pair
-    const tokens = await this.generateTokens(user.id, user.email, user.role);
-
-    // Store the new hashed refresh token
-    const hashedRefreshToken = await bcrypt.hash(tokens.refreshToken, 10);
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { refreshToken: hashedRefreshToken },
-    });
-
-    this.logger.debug(`Tokens refreshed for user: ${user.email}`);
+    const { user, tokens } = await this.sessions.renew(dto.refreshToken);
 
     const { refreshToken: _, ...userWithoutToken } = user;
 
@@ -662,16 +556,16 @@ export class AuthService {
     // Hash the new password
     const hashedPassword = await bcrypt.hash(newPassword, this.bcryptSaltRounds);
 
-    // Update the password and clear reset token, also revoke refresh token
+    // Update the password, clear the reset token and end every session
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
         password: hashedPassword,
         resetToken: null,
         resetTokenExp: null,
-        refreshToken: null, // Invalidate all existing sessions
       },
     });
+    await this.sessions.endAll(user.id);
 
     this.logger.log(`Password reset completed for: ${user.email}`);
 
@@ -684,7 +578,7 @@ export class AuthService {
    * Change the authenticated user's password.
    * Requires the current password for verification.
    */
-  async changePassword(userId: string, dto: ChangePasswordDto) {
+  async changePassword(userId: string, dto: ChangePasswordDto, sessionId?: string | null) {
     const { currentPassword, newPassword } = dto;
 
     // Find the user
@@ -729,20 +623,17 @@ export class AuthService {
         password: hashedPassword,
       },
     });
+    // Whoever knew the old password is signed out; this browser stays in.
+    await this.sessions.endAll(user.id, sessionId);
 
     this.logger.log(`Password changed for user: ${user.email}`);
 
     return { message: 'Password changed successfully' };
   }
 
-  /**
-   * Logout the current user by revoking their refresh token.
-   */
-  async logout(userId: string) {
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { refreshToken: null },
-    });
+  /** Log this browser out; the user's other devices stay signed in. */
+  async logout(userId: string, sessionId?: string | null) {
+    await this.sessions.end(userId, sessionId);
 
     this.logger.log(`User logged out: ${userId}`);
 
@@ -759,55 +650,17 @@ export class AuthService {
       select: { email: true },
     });
 
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { refreshToken: null },
-    });
+    await this.sessions.endAll(userId);
 
     this.logger.log(`All sessions revoked for user: ${user?.email}`);
 
     return { message: 'Logged out from all devices successfully' };
   }
 
-  /**
-   * Get active sessions for the current user.
-   * Returns session metadata including last login info.
-   */
-  async getSessions(userId: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        id: true,
-        lastLoginAt: true,
-        lastLoginIp: true,
-        refreshToken: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
-
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    // Build session information from available data
-    const sessions = [];
-
-    if (user.refreshToken) {
-      sessions.push({
-        id: user.id,
-        active: true,
-        lastLoginAt: user.lastLoginAt,
-        lastLoginIp: user.lastLoginIp,
-        createdAt: user.createdAt,
-        current: true, // Since we use single refresh token, this is always the current session
-      });
-    }
-
-    return {
-      sessions,
-      totalSessions: sessions.length,
-    };
+  /** The user's signed-in browsers, most recently used first. */
+  async getSessions(userId: string, sessionId?: string | null) {
+    const sessions = await this.sessions.list(userId, sessionId);
+    return { sessions, totalSessions: sessions.length };
   }
 
   /**

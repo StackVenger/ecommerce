@@ -94,13 +94,13 @@ export function setTokens(
   accessToken: string,
   refreshToken: string,
   expiresIn: number,
-  refreshMaxAge: number = 30 * 24 * 60 * 60,
+  refreshMaxAge: number = 7 * 24 * 60 * 60,
 ): void {
   // Access token — expires when the JWT itself expires (minus a small buffer)
   const accessMaxAge = Math.max(expiresIn - 30, 60); // at least 60 s
   setCookie(ACCESS_TOKEN_KEY, accessToken, accessMaxAge);
 
-  // Refresh token — max-age matches the actual JWT lifetime (7d or 30d)
+  // Refresh token — max-age matches the actual JWT lifetime (7 days)
   setCookie(REFRESH_TOKEN_KEY, refreshToken, refreshMaxAge);
 }
 
@@ -111,12 +111,4 @@ export function setTokens(
 export function clearTokens(): void {
   deleteCookie(ACCESS_TOKEN_KEY);
   deleteCookie(REFRESH_TOKEN_KEY);
-}
-
-/**
- * Check whether an access token exists (doesn't validate expiry).
- * Useful for quick client-side auth checks.
- */
-export function hasAuthTokens(): boolean {
-  return getAccessToken() !== null;
 }

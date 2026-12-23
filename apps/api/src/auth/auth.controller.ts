@@ -262,8 +262,12 @@ export class AuthController {
   @Patch('change-password')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
-  async changePassword(@Body() dto: ChangePasswordDto, @CurrentUser('id') userId: string) {
-    const result = await this.authService.changePassword(userId, dto);
+  async changePassword(
+    @Body() dto: ChangePasswordDto,
+    @CurrentUser('id') userId: string,
+    @CurrentUser('sessionId') sessionId: string | null,
+  ) {
+    const result = await this.authService.changePassword(userId, dto, sessionId);
 
     return {
       statusCode: HttpStatus.OK,
@@ -273,13 +277,16 @@ export class AuthController {
 
   /**
    * POST /auth/logout
-   * Logout the current user by revoking their refresh token.
+   * Log this browser out; the user's other devices stay signed in.
    */
   @Post('logout')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
-  async logout(@CurrentUser('id') userId: string) {
-    const result = await this.authService.logout(userId);
+  async logout(
+    @CurrentUser('id') userId: string,
+    @CurrentUser('sessionId') sessionId: string | null,
+  ) {
+    const result = await this.authService.logout(userId, sessionId);
 
     return {
       statusCode: HttpStatus.OK,
@@ -310,8 +317,11 @@ export class AuthController {
   @Get('sessions')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
-  async getSessions(@CurrentUser('id') userId: string) {
-    const result = await this.authService.getSessions(userId);
+  async getSessions(
+    @CurrentUser('id') userId: string,
+    @CurrentUser('sessionId') sessionId: string | null,
+  ) {
+    const result = await this.authService.getSessions(userId, sessionId);
 
     return {
       statusCode: HttpStatus.OK,

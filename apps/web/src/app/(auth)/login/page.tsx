@@ -189,7 +189,7 @@ function LoginContent() {
                 <FormControl>
                   <Checkbox checked={field.value} onCheckedChange={field.onChange} />
                 </FormControl>
-                <FormLabel className="text-sm font-normal">Remember me for 30 days</FormLabel>
+                <FormLabel className="text-sm font-normal">Remember me for 7 days</FormLabel>
               </FormItem>
             )}
           />
