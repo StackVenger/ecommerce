@@ -13,6 +13,7 @@ import {
   PaymentStatusPill,
 } from '@/components/admin/orders/order-status';
 import { EmptyState, LoadingState, PageHeader } from '@/components/ui/bento';
+import { NumberInput } from '@/components/ui/number-input';
 import { useAuth } from '@/hooks/use-auth';
 import { hasPermission } from '@/lib/admin/access';
 import { apiClient } from '@/lib/api/client';
@@ -459,11 +460,10 @@ export default function AdminOrdersPage() {
               <label className="field-label" htmlFor="orders-min-amount">
                 Min Amount (৳)
               </label>
-              <input
+              <NumberInput
                 id="orders-min-amount"
-                type="number"
                 value={filters.minAmount}
-                onChange={(e) => setFilters((prev) => ({ ...prev, minAmount: e.target.value }))}
+                onValueChange={(text) => setFilters((prev) => ({ ...prev, minAmount: text }))}
                 placeholder="0"
                 className="field-input"
               />
@@ -472,11 +472,10 @@ export default function AdminOrdersPage() {
               <label className="field-label" htmlFor="orders-max-amount">
                 Max Amount (৳)
               </label>
-              <input
+              <NumberInput
                 id="orders-max-amount"
-                type="number"
                 value={filters.maxAmount}
-                onChange={(e) => setFilters((prev) => ({ ...prev, maxAmount: e.target.value }))}
+                onValueChange={(text) => setFilters((prev) => ({ ...prev, maxAmount: text }))}
                 placeholder="999999"
                 className="field-input"
               />

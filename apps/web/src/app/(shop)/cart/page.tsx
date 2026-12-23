@@ -10,6 +10,7 @@ import type { CartItem } from '@/lib/api/cart';
 import { CouponSignInPrompt, useCouponNeedsSignIn } from '@/components/cart/coupon-sign-in';
 import { FreeShippingProgress, useStorePolicy } from '@/components/cart/store-policy';
 import { Breadcrumbs, PageHeader, SkeletonBlock } from '@/components/ui/bento';
+import { NumberInput } from '@/components/ui/number-input';
 import { useCart } from '@/hooks/use-cart';
 
 // ──────────────────────────────────────────────────────────
@@ -49,8 +50,7 @@ function QuantitySelector({ itemId, quantity, maxStock }: QuantitySelectorProps)
     }
   }, [quantity, isFocused]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
+  const handleInputChange = (val: string) => {
     setInputValue(val);
 
     const parsed = parseInt(val, 10);
@@ -109,16 +109,14 @@ function QuantitySelector({ itemId, quantity, maxStock }: QuantitySelectorProps)
         <Minus className="h-3.5 w-3.5" strokeWidth={2} />
       </button>
 
-      <input
-        type="number"
-        min={1}
-        max={maxStock}
+      <NumberInput
+        whole
         value={inputValue}
-        onChange={handleInputChange}
+        onValueChange={handleInputChange}
         onFocus={handleFocus}
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
-        className="h-full w-11 border-x border-gray-300 bg-transparent text-center text-sm font-medium tabular-nums text-gray-900 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+        className="h-full w-11 border-x border-gray-300 bg-transparent text-center text-sm font-medium tabular-nums text-gray-900 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-primary"
         aria-label="Quantity"
       />
 

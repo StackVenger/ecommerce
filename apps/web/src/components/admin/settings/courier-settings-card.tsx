@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { StatusPill } from '@/components/ui/bento';
+import { NumberInput } from '@/components/ui/number-input';
 import { PasswordInput } from '@/components/ui/password-input';
 import {
   COURIER_LABELS,
@@ -88,6 +89,10 @@ export function CourierSettingsCard({
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!(Number(cacheHours) >= 1 && Number(cacheHours) <= 720)) {
+      toast.error('Hours must be between 1 and 720');
+      return;
+    }
     setBusy('save');
     try {
       const next = await updateCourierConfig(courier, {
@@ -201,15 +206,13 @@ export function CourierSettingsCard({
           <label className="field-label" htmlFor={`${courier}-cache`}>
             Reuse a result for (hours)
           </label>
-          <input
+          <NumberInput
+            whole
             id={`${courier}-cache`}
-            type="number"
-            min={1}
-            max={720}
             required
             value={cacheHours}
             disabled={locked}
-            onChange={(e) => setCacheHours(e.target.value)}
+            onValueChange={(text) => setCacheHours(text)}
             className="field-input"
           />
         </div>

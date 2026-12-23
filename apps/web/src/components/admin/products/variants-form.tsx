@@ -22,7 +22,7 @@ import {
   summarizeStock,
 } from '@/components/admin/products/stock-status';
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
-import { AmountInput, CountInput } from '@/components/admin/ui/number-input';
+import { AmountInput, CountInput } from '@/components/ui/number-input';
 import { apiClient } from '@/lib/api/client';
 import { normalizeSku, skuInput, variantSku } from '@/lib/product-sku';
 import { cn } from '@/lib/utils';

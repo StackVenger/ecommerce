@@ -6,7 +6,7 @@ import type { PricedVariant } from '@/lib/admin/variant-pricing';
 
 import { StockPill, levelFor } from '@/components/admin/products/stock-status';
 import { VariantPricingSummary } from '@/components/admin/products/variant-pricing-summary';
-import { AmountInput, CountInput } from '@/components/admin/ui/number-input';
+import { AmountInput, CountInput } from '@/components/ui/number-input';
 import { cn } from '@/lib/utils';
 
 // ──────────────────────────────────────────────────────────

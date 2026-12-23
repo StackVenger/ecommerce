@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { ProductCard, ProductCardSkeleton, ProductGrid } from '@/components/products/product-card';
 import { Breadcrumbs, EmptyState } from '@/components/ui/bento';
+import { NumberInput } from '@/components/ui/number-input';
 import { RichText } from '@/components/ui/rich-text';
 import { apiClient } from '@/lib/api/client';
 
@@ -204,11 +205,10 @@ export default function CategoryPage() {
             <div>
               <h3 className="mb-4 font-heading text-base font-semibold text-gray-900">Price (৳)</h3>
               <div className="flex items-center gap-2">
-                <input
-                  type="number"
+                <NumberInput
                   value={minPrice}
-                  onChange={(e) => {
-                    setMinPrice(e.target.value);
+                  onValueChange={(text) => {
+                    setMinPrice(text);
                     setPage(1);
                   }}
                   placeholder="Min"
@@ -216,11 +216,10 @@ export default function CategoryPage() {
                   className="field-input h-10 px-3"
                 />
                 <span className="text-gray-400">–</span>
-                <input
-                  type="number"
+                <NumberInput
                   value={maxPrice}
-                  onChange={(e) => {
-                    setMaxPrice(e.target.value);
+                  onValueChange={(text) => {
+                    setMaxPrice(text);
                     setPage(1);
                   }}
                   placeholder="Max"

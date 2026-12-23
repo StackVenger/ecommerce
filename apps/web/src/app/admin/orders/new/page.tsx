@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 
 import { LineImage, ProductPicker, type OrderLine } from '@/components/admin/orders/product-picker';
 import { PageHeader, SectionHeader } from '@/components/ui/bento';
+import { NumberInput } from '@/components/ui/number-input';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { calculateShipping } from '@/lib/api/orders';
@@ -75,10 +76,10 @@ export default function CreateOrderPage() {
     };
   }, [district, goods]);
 
-  const setQuantity = (key: string, quantity: number) =>
+  const setQuantity = (key: string, quantity: number, least = 1) =>
     setLines((prev) =>
       prev.map((l) =>
-        l.key === key ? { ...l, quantity: Math.min(Math.max(1, quantity), l.stock) } : l,
+        l.key === key ? { ...l, quantity: Math.min(Math.max(least, quantity), l.stock) } : l,
       ),
     );
 
@@ -97,6 +98,9 @@ export default function CreateOrderPage() {
   const problem = (): string | null => {
     if (lines.length === 0) {
       return 'Add at least one product';
+    }
+    if (lines.some((l) => l.quantity < 1)) {
+      return 'Enter a quantity for every product';
     }
     if (!PHONE.test(form.phone.replace(/[\s-]/g, ''))) {
       return 'Enter a valid 11-digit mobile number (e.g. 017XXXXXXXX)';
@@ -212,15 +216,13 @@ export default function CreateOrderPage() {
                         >
                           <Minus className="h-4 w-4" />
                         </button>
-                        <input
-                          type="number"
-                          min={1}
-                          max={l.stock}
-                          value={l.quantity}
+                        <NumberInput
+                          whole
+                          // Empty while a new number is being typed; 1 when left empty.
+                          value={l.quantity || ''}
                           aria-label={`Quantity of ${l.name}`}
-                          onChange={(e) =>
-                            setQuantity(l.key, Math.floor(Number(e.target.value)) || 1)
-                          }
+                          onValueChange={(text) => setQuantity(l.key, Number(text), 0)}
+                          onBlur={() => setQuantity(l.key, l.quantity)}
                           className="field-input w-16 px-1 text-center"
                         />
                         <button
@@ -387,14 +389,11 @@ export default function CreateOrderPage() {
               <label className="field-label" htmlFor="order-discount">
                 Discount (৳)
               </label>
-              <input
+              <NumberInput
                 id="order-discount"
-                type="number"
-                min={0}
-                step="0.01"
                 placeholder="0"
                 value={discountText}
-                onChange={(e) => setDiscountText(e.target.value)}
+                onValueChange={(text) => setDiscountText(text)}
                 className="field-input"
               />
             </div>
@@ -402,14 +401,11 @@ export default function CreateOrderPage() {
               <label className="field-label" htmlFor="order-delivery">
                 Delivery charge (৳)
               </label>
-              <input
+              <NumberInput
                 id="order-delivery"
-                type="number"
-                min={0}
-                step="0.01"
                 placeholder={district ? 'Loading…' : 'Choose a district'}
                 value={chargeText ?? usualCharge ?? ''}
-                onChange={(e) => setChargeText(e.target.value)}
+                onValueChange={(text) => setChargeText(text)}
                 className="field-input"
               />
               {chargeText !== null && (

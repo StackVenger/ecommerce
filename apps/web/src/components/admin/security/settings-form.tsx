@@ -4,8 +4,8 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { CountInput } from '@/components/admin/ui/number-input';
 import { StatusPill } from '@/components/ui/bento';
+import { CountInput } from '@/components/ui/number-input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import {

@@ -27,6 +27,7 @@ import {
   type ProductCardBadge,
 } from '@/components/products/product-card';
 import { Breadcrumbs, EmptyState, ShopSectionHeading } from '@/components/ui/bento';
+import { NumberInput } from '@/components/ui/number-input';
 import { useCart } from '@/hooks/use-cart';
 import { useWishlist } from '@/hooks/use-wishlist';
 import { apiClient } from '@/lib/api/client';
@@ -433,25 +434,23 @@ export default function ProductsView({ initial }: { initial: ProductsInitial }) 
       <div className="mt-5 border-t border-gray-200 pt-5">
         <h3 className={widgetTitleClass}>Price Range</h3>
         <div className="flex items-center gap-2">
-          <input
-            type="number"
+          <NumberInput
             placeholder="Min"
             aria-label="Minimum price"
             value={minPrice}
-            onChange={(e) => {
-              setMinPrice(e.target.value);
+            onValueChange={(text) => {
+              setMinPrice(text);
               setPage(1);
             }}
             className="field-input h-10 px-3"
           />
           <span className="text-gray-400">–</span>
-          <input
-            type="number"
+          <NumberInput
             placeholder="Max"
             aria-label="Maximum price"
             value={maxPrice}
-            onChange={(e) => {
-              setMaxPrice(e.target.value);
+            onValueChange={(text) => {
+              setMaxPrice(text);
               setPage(1);
             }}
             className="field-input h-10 px-3"
