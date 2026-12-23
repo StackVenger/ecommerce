@@ -28,6 +28,7 @@ export interface CourierHistoryView {
   /** Keys are saved. With status off: connected, but not switched on. */
   hasKeys: boolean;
   successRate: number | null;
+  cancellationRate: number | null;
   level: DeliveryLevel | null;
   totalParcels: number | null;
   deliveredParcels: number | null;
@@ -37,6 +38,7 @@ export interface CourierHistoryView {
   riskScore: number | null;
   customerRating: string | null;
   fraudReports: number | null;
+  fraudCategories: Record<string, number> | null;
   lastCheckedAt: Date | null;
   /** Why the latest attempt failed; older figures may still be shown. */
   error: string | null;
@@ -199,14 +201,21 @@ export class CourierHistoryService {
     const status: CourierLookupStatus = answer.hasHistory ? 'SUCCESS' : 'NO_HISTORY';
     // An empty answer does not erase figures the courier gave us before.
     const keepOld = !answer.hasHistory && hasFigures(previous);
+    // Merchants can report a number that has no finished parcels, so these always count.
+    const reports = {
+      fraudReports: answer.stats.fraudReports,
+      fraudCategories: answer.stats.fraudCategories ?? Prisma.DbNull,
+    };
     const data = keepOld
       ? {
+          ...reports,
           lookupStatus: 'NO_HISTORY' as const,
           lookupError: 'The latest check returned no history: showing the earlier result.',
           lastAttemptAt: now,
         }
       : {
           ...answer.stats,
+          ...reports,
           lookupStatus: status,
           lookupError: null,
           lastCheckedAt: now,
@@ -357,6 +366,7 @@ function toView(
     status,
     hasKeys: !!config?.credentials,
     successRate,
+    cancellationRate: row ? num(row.cancellationRate) : null,
     level: deliveryLevel(successRate),
     totalParcels: row?.totalParcels ?? null,
     deliveredParcels: row?.deliveredParcels ?? null,
@@ -366,6 +376,7 @@ function toView(
     riskScore: row ? num(row.riskScore) : null,
     customerRating: row?.customerRating ?? null,
     fraudReports: row?.fraudReports ?? null,
+    fraudCategories: (row?.fraudCategories ?? null) as Record<string, number> | null,
     lastCheckedAt: row?.lastCheckedAt ?? null,
     error: row?.lookupError ?? null,
   };

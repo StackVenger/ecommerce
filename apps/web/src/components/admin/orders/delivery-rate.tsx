@@ -20,6 +20,19 @@ export function humanize(value: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** "4 merchant reports: No response (3), Refused (1)"; null when not given. */
+export function reportsText({
+  fraudReports,
+  fraudCategories,
+}: Pick<CourierHistory, 'fraudReports' | 'fraudCategories'>): string | null {
+  if (fraudReports === null) {
+    return null;
+  }
+  const reasons = Object.entries(fraudCategories ?? {}).sort(([, a], [, b]) => b - a);
+  const about = reasons.map(([code, times]) => `${humanize(code)} (${times})`).join(', ');
+  return `${fraudReports} merchant report${fraudReports === 1 ? '' : 's'}${about && `: ${about}`}`;
+}
+
 /** What the overall figure is based on, in words. */
 export function overallExplanation(overall: OverallDeliveryRate): string {
   switch (overall.basis) {
@@ -48,7 +61,7 @@ export function courierExplanation(c: CourierHistory): string {
       return `${name}: ${parts.join(' · ')}`;
     }
     case 'no_history':
-      return `${name} has no parcels for this customer.`;
+      return `${name} has no finished parcels for this customer.${c.fraudReports ? ` ${reportsText(c)}.` : ''}`;
     case 'unavailable':
       return c.error ?? `${name} could not be checked.`;
     case 'off':

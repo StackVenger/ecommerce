@@ -21,6 +21,7 @@ export interface CourierHistory {
   /** Keys are saved. With status off: connected, but not switched on. */
   hasKeys: boolean;
   successRate: number | null;
+  cancellationRate: number | null;
   level: DeliveryLevel | null;
   totalParcels: number | null;
   deliveredParcels: number | null;
@@ -30,6 +31,8 @@ export interface CourierHistory {
   riskScore: number | null;
   customerRating: string | null;
   fraudReports: number | null;
+  /** What the reports were about; may add up to less than fraudReports. */
+  fraudCategories: Record<string, number> | null;
   lastCheckedAt: string | null;
   error: string | null;
 }

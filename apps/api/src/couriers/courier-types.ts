@@ -7,11 +7,15 @@ export interface CourierStats {
   returnedParcels: number | null;
   /** 0-100. */
   successRate: number | null;
+  /** 0-100, as the courier gives it. */
+  cancellationRate: number | null;
   volumeRange: string | null;
   riskLevel: string | null;
   riskScore: number | null;
   customerRating: string | null;
   fraudReports: number | null;
+  /** What the reports were about: code => times reported. */
+  fraudCategories: Record<string, number> | null;
 }
 
 export interface CourierLookupResult {
@@ -53,9 +57,11 @@ export const EMPTY_STATS: CourierStats = {
   deliveredParcels: null,
   returnedParcels: null,
   successRate: null,
+  cancellationRate: null,
   volumeRange: null,
   riskLevel: null,
   riskScore: null,
   customerRating: null,
   fraudReports: null,
+  fraudCategories: null,
 };
