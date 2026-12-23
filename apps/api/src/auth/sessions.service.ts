@@ -17,6 +17,13 @@ interface RefreshPayload {
   ver?: number;
 }
 
+/**
+ * How long a just-replaced refresh token still works: a second tab, or a
+ * phone that lost the connection before the answer arrived. Kept short, so a
+ * stolen token can't be used side by side with the real one unnoticed.
+ */
+const REPLACED_TOKEN_GRACE_MS = 2 * 60 * 1000;
+
 interface TokenUser {
   id: string;
   email: string;
@@ -108,9 +115,10 @@ export class SessionsService {
       if (!session || session.revokedAt) {
         throw new ForbiddenException('Session has ended. Please log in again.');
       }
-      // One step behind is normal: a second tab, or a phone that lost the
-      // connection before the answer arrived. It gets the current version.
-      if (session.version !== sent + 1) {
+      const justReplaced =
+        session.version === sent + 1 &&
+        Date.now() - session.lastUsedAt.getTime() < REPLACED_TOKEN_GRACE_MS;
+      if (!justReplaced) {
         this.logger.warn(`Old refresh token used again, session ended for user: ${user.id}`);
         await this.end(user.id, sid);
         throw new ForbiddenException('Session has ended. Please log in again.');
