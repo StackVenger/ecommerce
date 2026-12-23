@@ -48,4 +48,11 @@ describe('admin page access', () => {
     expect(firstAllowedAdminPage({ role: 'ADMIN', staffPermissions: [] })).toBeNull();
     expect(firstAllowedAdminPage({ role: 'SUPER_ADMIN' })).toBe('/admin');
   });
+
+  it('opens the security pages only with the security permission', () => {
+    const fraudTeam = { role: 'ADMIN', staffPermissions: ['security:view'] };
+    expect(canOpenAdminPage(fraudTeam, '/admin/security/settings')).toBe(true);
+    expect(firstAllowedAdminPage(fraudTeam)).toBe('/admin/security');
+    expect(canOpenAdminPage(productsOnly, '/admin/security')).toBe(false);
+  });
 });

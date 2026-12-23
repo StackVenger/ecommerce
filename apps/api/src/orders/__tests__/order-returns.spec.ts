@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 
 import { OrderStatus } from '../dto/update-order-status.dto';
 import { OrdersService } from '../orders.service';
+import { screeningStub } from '../../security/__tests__/screening-stub';
 
 /** "Returned" in the admin dialog always failed; stock and payment must follow a return. */
 describe('OrdersService.updateStatus — returns', () => {
@@ -56,6 +57,7 @@ describe('OrdersService.updateStatus — returns', () => {
       {} as any,
       {} as any,
       {} as any,
+      screeningStub() as any,
     );
     return { service, tx };
   }

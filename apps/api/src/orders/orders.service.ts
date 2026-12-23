@@ -1,8 +1,6 @@
 import { randomBytes } from 'crypto';
 
 import {
-  HttpException,
-  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -11,10 +9,11 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Prisma } from '@prisma/client';
+import { Address, Prisma } from '@prisma/client';
 
 import { ShippingService } from './shipping.service';
 import { checkDistrictDivision } from '../common/bd-geography';
+import { normalizeBdPhone } from '../common/bd-phone';
 import {
   COUPON_NOT_FOR_CART,
   COUPON_SIGN_IN_REQUIRED,
@@ -34,6 +33,8 @@ import {
 } from './dto/update-order-status.dto';
 import { customerOrderUrl } from './order-links';
 import { ORDER_PLACED, type OrderPlacedEvent } from '../notifications/notification-events';
+import { ClientContext } from '../security/identity';
+import { OrderSecurityService, ScreenedOrder } from '../security/order-security.service';
 import { SettingsService } from '../settings/settings.service';
 
 /**
@@ -141,20 +142,24 @@ export function dhakaDateStamp(at: Date): string {
   return `${yy}${mm}${dd}`;
 }
 
-/**
- * A Bangladeshi mobile number as 01XXXXXXXXX (accepts +880 / 880 / spaces /
- * dashes), or null when it is not one.
- */
-export function normalizeBdPhone(raw: string | null | undefined): string | null {
-  if (!raw) {
-    return null;
-  }
-  const digits = raw.replace(/\D/g, '').replace(/^(?:00)?880/, '0');
-  return /^01[3-9]\d{8}$/.test(digits) ? digits : null;
-}
+export { normalizeBdPhone };
 
-/** Orders one phone number (guest) or account may place per hour. */
-export const ORDERS_PER_HOUR_LIMIT = 5;
+/** The cart as createOrder reads it: first photo for the snapshot, variant SKU and name. */
+const checkoutCartInclude = {
+  items: {
+    include: {
+      product: {
+        include: {
+          images: { orderBy: { sortOrder: 'asc' }, take: 1, select: { url: true } },
+        },
+      },
+      // A variant line records the variant's own SKU and name.
+      variant: { select: { sku: true, name: true } },
+    },
+    orderBy: { createdAt: 'asc' },
+  },
+} satisfies Prisma.CartInclude;
+type CheckoutCart = Prisma.CartGetPayload<{ include: typeof checkoutCartInclude }>;
 
 /** The COD order-total limit in force; 0 means no limit. */
 export function effectiveCodLimit(payment: {
@@ -186,6 +191,7 @@ export class OrdersService {
     private readonly configService: ConfigService,
     private readonly eventEmitter: EventEmitter2,
     private readonly settingsService: SettingsService,
+    private readonly security: OrderSecurityService,
   ) {}
 
   // ─── Stock commitment helpers ──────────────────────────────────────────────
@@ -606,85 +612,103 @@ export class OrdersService {
     });
   }
 
-  /**
-   * Stop one phone number (guests) or account placing more than
-   * ORDERS_PER_HOUR_LIMIT orders an hour: fake Cash on Delivery orders tie up
-   * stock and courier costs. The route also has a per-IP limit.
-   */
-  private async assertOrderRateLimit(dto: CheckoutDto, userId?: string): Promise<void> {
-    const since = new Date(Date.now() - 60 * 60 * 1000);
-    let where: Prisma.OrderWhereInput;
-    if (userId) {
-      where = { userId, createdAt: { gte: since } };
-    } else {
-      const phone = normalizeBdPhone(dto.guestPhone || dto.shippingPhone);
-      if (!phone) {
-        return; // validateCheckout already rejected a missing/invalid phone
-      }
-      where = {
-        createdAt: { gte: since },
-        OR: [{ guestPhone: phone }, { shippingAddress: { phone } }],
-      };
-    }
-    const recent = await this.prisma.order.count({ where });
-    if (recent >= ORDERS_PER_HOUR_LIMIT) {
-      throw new HttpException(
-        'Too many orders in a short time. Please call or WhatsApp us to place more orders.',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-  }
-
   // ─── Order Creation ───────────────────────────────────────────────────────────
 
-  async createOrder(dto: CheckoutDto, userId?: string, sessionId?: string) {
+  async createOrder(
+    dto: CheckoutDto,
+    userId?: string,
+    sessionId?: string,
+    client: ClientContext = {},
+    idempotencyKey: string | null = null,
+  ) {
     const isGuest = !userId;
     const validation = await this.validateCheckout(dto, userId, sessionId);
 
     if (!validation.valid) {
+      await this.security.noteFailedCheckout(client);
       throw new BadRequestException({
         message: 'Checkout validation failed',
         errors: validation.errors,
       });
     }
 
-    await this.assertOrderRateLimit(dto, userId);
-
-    // Look up cart
-    const cartWhere: any = userId ? { userId } : { sessionId, userId: null };
-
     const cart = await this.prisma.cart.findFirst({
-      where: cartWhere,
-      include: {
-        items: {
-          // Pull the first product image too so we can snapshot it on
-          // OrderItem.productImage at order-creation time.
-          include: {
-            product: {
-              include: {
-                images: {
-                  orderBy: { sortOrder: 'asc' },
-                  take: 1,
-                  select: { url: true },
-                },
-              },
-            },
-            // A variant line records the variant's own SKU and name.
-            variant: { select: { sku: true, name: true } },
-          },
-          orderBy: { createdAt: 'asc' },
-        },
-      },
+      where: userId ? { userId } : { sessionId, userId: null },
+      include: checkoutCartInclude,
     });
 
     if (!cart || cart.items.length === 0) {
       throw new BadRequestException('Your cart is empty');
     }
 
-    // Resolve shipping address
-    let address: any;
+    // The cart is read twice: a change made in between (another tab, a script
+    // raising the quantity) must not be ordered at the total worked out before it.
+    const cartTotal = cart.items.reduce((sum, i) => sum + Number(i.price) * i.quantity, 0);
+    if (Math.abs(cartTotal - validation.subtotal) > 0.005) {
+      throw new ConflictException('Your cart just changed. Please check it and order again.');
+    }
 
-    if (isGuest || !dto.addressId) {
+    const typed = isGuest || !dto.addressId;
+    const savedAddress = typed
+      ? null
+      : await this.prisma.address.findFirst({ where: { id: dto.addressId, userId } });
+    if (!typed && !savedAddress) {
+      throw new NotFoundException('Shipping address not found');
+    }
+    const account = userId
+      ? await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true } })
+      : null;
+
+    // Limits, blacklist, duplicates, risk and CAPTCHA (Admin > Security).
+    const screened = await this.security.screen({
+      deliveryPhone: savedAddress?.phone ?? (dto.shippingPhone || dto.guestPhone),
+      contactPhone: isGuest ? dto.guestPhone : null,
+      email: account?.email ?? dto.guestEmail,
+      items: cart.items,
+      address: savedAddress ?? {
+        addressLine1: dto.shippingAddressLine1,
+        area: dto.shippingArea,
+        district: dto.shippingDistrict,
+      },
+      client,
+    });
+
+    let placed: Awaited<ReturnType<OrdersService['saveOrder']>>;
+    try {
+      placed = await this.saveOrder(
+        dto,
+        { userId, cart, validation, savedAddress },
+        { ...screened.assessment, idempotencyKey },
+      );
+    } catch (error) {
+      await screened.release();
+      throw error;
+    }
+    await screened.confirm(placed);
+    await this.announceOrder(placed, dto, validation, cart.items.length, userId);
+
+    return screened.warning ? { ...placed, warning: screened.warning } : placed;
+  }
+
+  /** Address, order, stock, payment and shipping rows, all or nothing for the order itself. */
+  private async saveOrder(
+    dto: CheckoutDto,
+    {
+      userId,
+      cart,
+      validation,
+      savedAddress,
+    }: {
+      userId?: string;
+      cart: CheckoutCart;
+      validation: CheckoutValidation;
+      savedAddress: Address | null;
+    },
+    assessment: ScreenedOrder['assessment'],
+  ) {
+    const isGuest = !userId;
+    let address = savedAddress;
+    if (!address) {
       // A typed address. Guests' and one-off addresses have no owner, so they
       // never appear in an address book; a signed-in customer who ticked
       // "save this address" keeps it (as default if it is their first).
@@ -709,15 +733,8 @@ export class OrdersService {
           isDefault: isFirst,
         },
       });
-    } else {
-      address = await this.prisma.address.findFirst({
-        where: { id: dto.addressId, userId },
-      });
-
-      if (!address) {
-        throw new NotFoundException('Shipping address not found');
-      }
     }
+    const shippingAddressId = address.id;
 
     let orderNumber = '';
     let order!: Awaited<ReturnType<typeof createInTransaction>>;
@@ -764,7 +781,7 @@ export class OrdersService {
             taxAmount: 0,
             totalAmount: validation.total,
             couponCode: dto.couponCode?.toUpperCase() || null,
-            shippingAddressId: address.id,
+            shippingAddressId,
             // Guest contact info
             guestEmail: isGuest ? dto.guestEmail : null,
             guestPhone: isGuest
@@ -791,6 +808,10 @@ export class OrdersService {
           include: {
             items: true,
           },
+        });
+
+        await tx.orderSecurityAssessment.create({
+          data: { ...assessment, orderId: createdOrder.id },
         });
 
         // Persist a Payment row so admin views can read a real
@@ -868,8 +889,21 @@ export class OrdersService {
       }
     }
 
+    return order;
+  }
+
+  /** Admin alert and the customer's confirmation email. */
+  private async announceOrder(
+    order: Awaited<ReturnType<OrdersService['saveOrder']>>,
+    dto: CheckoutDto,
+    validation: CheckoutValidation,
+    lineCount: number,
+    userId?: string,
+  ): Promise<void> {
+    const isGuest = !userId;
+    const { orderNumber } = order;
     this.logger.log(
-      `Order ${orderNumber} created for ${isGuest ? `guest (${dto.guestEmail})` : `user ${userId}`} — ${cart.items.length} items, total ৳${validation.total}`,
+      `Order ${orderNumber} created for ${isGuest ? `guest (${dto.guestEmail})` : `user ${userId}`} — ${lineCount} items, total ৳${validation.total}`,
     );
 
     // Send order confirmation email
@@ -932,8 +966,6 @@ export class OrdersService {
         locale: 'en' as const,
       });
     }
-
-    return order;
   }
 
   // ─── Order Queries ────────────────────────────────────────────────────────────

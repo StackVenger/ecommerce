@@ -39,6 +39,10 @@ export enum Permission {
   // Reports
   REPORTS_VIEW = 'reports:view',
   AUDIT_VIEW = 'audit:view',
+
+  // Security & fraud prevention
+  SECURITY_VIEW = 'security:view',
+  SECURITY_EDIT = 'security:edit',
 }
 
 export class CreateRoleDto {

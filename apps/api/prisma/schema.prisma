@@ -484,6 +484,7 @@ model Order {
   payments        Payment[]
   shipping        OrderShipping?
   courierLookups  CourierLookupLog[]
+  security        OrderSecurityAssessment?
 
   @@index([userId])
   @@index([orderNumber])
@@ -1139,4 +1140,170 @@ model CourierLookupLog {
   @@index([courier, createdAt])
   @@index([orderId])
   @@map("courier_lookup_logs")
+}
+
+// ─── Security & fraud prevention ─────────────────────────────────────────────
+
+enum SecurityRiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum SecurityReviewStatus {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SecurityEventType {
+  RATE_LIMIT
+  DUPLICATE_ORDER
+  CAPTCHA_FAILED
+  SUSPICIOUS_ORDER
+  TEMPORARY_RESTRICTION
+  BLACKLIST_BLOCK
+  BLACKLIST_CHANGE
+  SETTINGS_CHANGE
+  REVIEW_DECISION
+}
+
+enum SecurityBlacklistType {
+  PHONE
+  IP
+  DEVICE
+}
+
+enum SecurityBlacklistAction {
+  ADDED
+  UPDATED
+  REMOVED
+}
+
+/// Admin > Security. One row (id "default"); missing settings use the defaults in code.
+model SecuritySettings {
+  id              String   @id @default("default")
+  config          Json
+  /// AES-256-GCM encrypted. Never returned by the API.
+  turnstileSecret String?
+  updatedById     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("security_settings")
+}
+
+/// Who placed an order (first-party identifiers) and how risky it looked.
+model OrderSecurityAssessment {
+  id             String               @id @default(cuid())
+  orderId        String               @unique
+  /// Hash of buyer + Idempotency-Key: a repeated request can't create a second order.
+  idempotencyKey String?              @unique
+  /// Entry held in the Redis rate-limit windows for this order.
+  reservationId  String
+  /// Delivery phone, 01XXXXXXXXX.
+  phone          String
+  /// The guest's contact phone, when it differs from the delivery phone.
+  contactPhone   String?
+  email          String?
+  /// IPv6 is kept as its /64 network, which is one customer connection.
+  ipAddress      String?
+  deviceId       String?
+  userAgent      String?
+  productsHash   String
+  addressHash    String?
+  score          Int
+  level          SecurityRiskLevel
+  reasons        Json
+  captchaPassed  Boolean              @default(false)
+  reviewStatus   SecurityReviewStatus @default(NOT_REQUIRED)
+  reviewNote     String?
+  reviewedById   String?
+  reviewedByName String?
+  reviewedAt     DateTime?
+  createdAt      DateTime             @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([reservationId])
+  @@index([phone, createdAt])
+  @@index([contactPhone, createdAt])
+  @@index([email, createdAt])
+  @@index([ipAddress, createdAt])
+  @@index([deviceId, createdAt])
+  @@index([addressHash, createdAt])
+  @@index([reviewStatus])
+  @@map("order_security_assessments")
+}
+
+/// Security activity log. Never holds passwords, tokens or keys.
+model SecurityEvent {
+  id          String             @id @default(cuid())
+  type        SecurityEventType
+  reason      String
+  /// The order attempt was refused.
+  blocked     Boolean            @default(false)
+  orderId     String?
+  orderNumber String?
+  phone       String?
+  email       String?
+  ipAddress   String?
+  deviceId    String?
+  userAgent   String?
+  riskScore   Int?
+  riskLevel   SecurityRiskLevel?
+  /// Staff member behind an admin change.
+  actorId     String?
+  actorName   String?
+  metadata    Json?
+  createdAt   DateTime           @default(now())
+
+  @@index([createdAt])
+  @@index([type, createdAt])
+  @@index([phone, createdAt])
+  @@index([ipAddress, createdAt])
+  @@index([deviceId, createdAt])
+  @@index([orderNumber])
+  @@map("security_events")
+}
+
+/// One row per blocked value; removing it keeps the row and its history.
+model SecurityBlacklistEntry {
+  id            String                @id @default(cuid())
+  type          SecurityBlacklistType
+  value         String
+  reason        String
+  /// Added by the fraud engine (temporary restriction), not by a person.
+  automatic     Boolean               @default(false)
+  isActive      Boolean               @default(true)
+  /// Null = permanent.
+  expiresAt     DateTime?
+  createdByName String?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@unique([type, value])
+  @@index([isActive, expiresAt])
+  @@map("security_blacklist_entries")
+}
+
+/// Audit history of blacklist changes.
+model SecurityBlacklistHistory {
+  id        String                  @id @default(cuid())
+  type      SecurityBlacklistType
+  value     String
+  action    SecurityBlacklistAction
+  reason    String?
+  expiresAt DateTime?
+  actorId   String?
+  /// Null = done automatically.
+  actorName String?
+  createdAt DateTime                @default(now())
+
+  @@index([type, value])
+  @@index([createdAt])
+  @@map("security_blacklist_history")
 }

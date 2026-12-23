@@ -9,6 +9,7 @@ import {
   Query,
   Headers,
   Header,
+  Req,
   Res,
   StreamableFile,
   UseGuards,
@@ -16,11 +17,11 @@ import {
   ParseIntPipe,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 
 import { CheckoutDto } from './dto/checkout.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
-import { IdempotencyCache, parseIdempotencyKey } from './idempotency';
+import { idempotencyHash, OrderIdempotencyService, parseIdempotencyKey } from './idempotency';
 import { InvoiceService } from './invoice.service';
 import { OrdersService } from './orders.service';
 import { ShippingService } from './shipping.service';
@@ -30,6 +31,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { OptionalAuthGuard } from '../auth/guards/optional-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { CourierHistoryService } from '../couriers/courier-history.service';
+import { DeviceCookieService } from '../security/device-cookie.service';
 
 /**
  * Orders controller.
@@ -38,8 +40,6 @@ import { CourierHistoryService } from '../couriers/courier-history.service';
  * Checkout and order creation support both authenticated and guest users.
  * Admin endpoints require ADMIN role.
  */
-const orderRequests = new IdempotencyCache<unknown>();
-
 @Controller()
 @UseGuards(OptionalAuthGuard)
 export class OrdersController {
@@ -48,6 +48,8 @@ export class OrdersController {
     private readonly shippingService: ShippingService,
     private readonly invoiceService: InvoiceService,
     private readonly courierHistory: CourierHistoryService,
+    private readonly idempotency: OrderIdempotencyService,
+    private readonly devices: DeviceCookieService,
   ) {}
 
   // ─── Checkout ─────────────────────────────────────────────────────────────────
@@ -75,21 +77,28 @@ export class OrdersController {
    * POST /orders
    */
   @Post('orders')
-  // Per IP; the service also limits orders per phone number / account.
-  @Throttle({ default: { limit: 5, ttl: 10 * 60_000 } })
+  // Only stops floods. The real order limits are set in Admin > Security and
+  // enforced in the service, for each phone, email, device and IP.
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   async createOrder(
     @Body() dto: CheckoutDto,
     @CurrentUser() user: AuthenticatedUser | null,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Headers('x-session-id') sessionId?: string,
     @Headers('idempotency-key') idempotencyKey?: string,
+    @Headers('x-captcha-token') captchaToken?: string,
   ) {
     const key = parseIdempotencyKey(idempotencyKey);
-    const create = () => this.ordersService.createOrder(dto, user?.id, sessionId);
-    // Scope the key to the buyer so one customer's key never returns
-    // another customer's order.
-    const order = key
-      ? await orderRequests.run(`${user?.id ?? sessionId ?? 'anon'}:${key}`, create)
-      : await create();
+    const hash = key ? idempotencyHash(user?.id ?? sessionId ?? 'anon', key) : null;
+    const client = {
+      ip: req.ip,
+      deviceId: this.devices.identify(req, res),
+      userAgent: req.headers['user-agent'],
+      captchaToken,
+    };
+    const create = () => this.ordersService.createOrder(dto, user?.id, sessionId, client, hash);
+    const order = hash ? await this.idempotency.run(hash, create) : await create();
     return {
       success: true,
       data: order,

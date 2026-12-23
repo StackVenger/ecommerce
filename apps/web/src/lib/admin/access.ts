@@ -29,6 +29,7 @@ const PAGE_RULES: Array<{ prefix: string; exact?: boolean; permission: string }>
   { prefix: '/admin/settings', permission: 'settings:view' },
   { prefix: '/admin/appearance', permission: 'settings:view' },
   { prefix: '/admin/email-templates', permission: 'settings:view' },
+  { prefix: '/admin/security', permission: 'security:view' },
   { prefix: '/admin/audit-logs', permission: 'audit:view' },
   { prefix: '/admin/analytics', permission: 'reports:view' },
   { prefix: '/admin', exact: true, permission: 'reports:view' },
@@ -70,6 +71,7 @@ export function firstAllowedAdminPage(user: AccessUser | null | undefined): stri
     '/admin/coupons',
     '/admin/settings',
     '/admin/users',
+    '/admin/security',
     '/admin/audit-logs',
     '/admin/analytics',
   ];

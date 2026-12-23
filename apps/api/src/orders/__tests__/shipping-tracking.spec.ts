@@ -1,5 +1,6 @@
 import { OrderStatus } from '../dto/update-order-status.dto';
 import { OrdersService } from '../orders.service';
+import { screeningStub } from '../../security/__tests__/screening-stub';
 
 /** The admin entered courier and tracking number, but nothing saved them. */
 describe('OrdersService.updateStatus — courier tracking', () => {
@@ -31,6 +32,7 @@ describe('OrdersService.updateStatus — courier tracking', () => {
       {} as any,
       {} as any,
       {} as any,
+      screeningStub() as any,
     );
     return { service, tx };
   }
