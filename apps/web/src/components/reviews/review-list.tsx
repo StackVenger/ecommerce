@@ -4,6 +4,7 @@ import { BadgeCheck, ChevronDown, ChevronLeft, ChevronRight, ThumbsUp } from 'lu
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { RatingStars } from '@/components/ui/rating-stars';
 import { useAuth } from '@/hooks/use-auth';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
@@ -42,23 +43,6 @@ const SORT_LABELS: Record<SortKey, string> = {
   lowest: 'Lowest Rating',
 };
 
-function Stars({ rating, size = 'sm' }: { rating: number; size?: 'sm' | 'lg' }) {
-  const sizeClass = size === 'lg' ? 'text-2xl' : 'text-base';
-  return (
-    <div className={`flex gap-0.5 leading-none ${sizeClass}`}>
-      {[1, 2, 3, 4, 5].map((star) => (
-        <span
-          key={star}
-          className={star <= rating ? 'text-amber-400' : 'text-gray-200'}
-          aria-hidden="true"
-        >
-          ★
-        </span>
-      ))}
-    </div>
-  );
-}
-
 function DistributionRow({
   rating,
   count,
@@ -82,7 +66,7 @@ function DistributionRow({
         active ? 'bg-card ring-1 ring-primary' : 'hover:bg-card'
       }`}
     >
-      <Stars rating={rating} />
+      <RatingStars rating={rating} />
       <div className="h-2 overflow-hidden bg-gray-200">
         <div
           className="h-full bg-primary transition-all duration-700"
@@ -293,7 +277,7 @@ export function ReviewList({ productId }: Props) {
               <span className="text-base text-gray-400">/5</span>
             </div>
             <div className="mt-2">
-              <Stars rating={Math.round(stats.averageRating)} size="lg" />
+              <RatingStars rating={stats.averageRating} className="h-5 w-5" />
             </div>
             <p className="mt-2 text-[13px] text-gray-500">{stats.totalReviews} Ratings</p>
           </div>
@@ -427,7 +411,7 @@ export function ReviewList({ productId }: Props) {
               <article key={review.id} className="px-5 py-5">
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
-                    <Stars rating={review.rating} />
+                    <RatingStars rating={review.rating} />
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
                       <span className="font-medium text-gray-900">{displayName(review.user)}</span>
                       {review.isVerified && (
