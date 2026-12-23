@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Address, Prisma } from '@prisma/client';
+import { Address, OrderSource, Prisma } from '@prisma/client';
 
 import { ShippingService } from './shipping.service';
 import { checkDistrictDivision } from '../common/bd-geography';
@@ -26,6 +26,7 @@ import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { stockUpdateFor } from '../products/stock';
 import { CheckoutDto, PaymentMethod } from './dto/checkout.dto';
+import { ManualOrderDto } from './dto/manual-order.dto';
 import {
   UpdateOrderStatusDto,
   OrderStatus,
@@ -167,6 +168,13 @@ export function effectiveCodLimit(payment: {
   cod_limit_enabled: boolean;
 }): number {
   return payment.cod_limit_enabled && payment.max_cod_amount > 0 ? payment.max_cod_amount : 0;
+}
+
+const roundMoney = (n: number) => Math.round(n * 100) / 100;
+
+/** A source from a filter, or undefined for "all" and unknown values. */
+function orderSource(value?: string): OrderSource | undefined {
+  return Object.values(OrderSource).find((s) => s === value);
 }
 
 const MAX_ORDER_NUMBER_ATTEMPTS = 10;
@@ -736,9 +744,6 @@ export class OrdersService {
     }
     const shippingAddressId = address.id;
 
-    let orderNumber = '';
-    let order!: Awaited<ReturnType<typeof createInTransaction>>;
-
     const createInTransaction = (number: string) =>
       this.prisma.$transaction(async (tx) => {
         // Claim the cart before anything else. A second submit of the same cart
@@ -876,11 +881,15 @@ export class OrdersService {
         return createdOrder;
       });
 
+    return this.withOrderNumber(createInTransaction);
+  }
+
+  /** Runs `create` with a new order number, again with another one if it was taken. */
+  private async withOrderNumber<T>(create: (orderNumber: string) => Promise<T>): Promise<T> {
     for (let attempt = 0; ; attempt++) {
-      orderNumber = await this.generateOrderNumber(attempt);
+      const orderNumber = await this.generateOrderNumber(attempt);
       try {
-        order = await createInTransaction(orderNumber);
-        break;
+        return await create(orderNumber);
       } catch (error) {
         if (!isOrderNumberConflict(error) || attempt >= MAX_ORDER_NUMBER_ATTEMPTS - 1) {
           throw error;
@@ -888,15 +897,164 @@ export class OrdersService {
         this.logger.warn(`Order number ${orderNumber} was taken; retrying`);
       }
     }
+  }
 
-    return order;
+  /**
+   * An order staff enter for a customer who ordered on social media, by phone
+   * or in person. Prices are the shop's current ones and stock is taken as for
+   * a website order. The checkout's order limits and fraud checks don't apply.
+   */
+  async createManualOrder(dto: ManualOrderDto) {
+    const phone = normalizeBdPhone(dto.phone);
+    if (!phone) {
+      throw new BadRequestException(
+        'Please enter a valid 11-digit Bangladeshi mobile number (e.g. 017XXXXXXXX)',
+      );
+    }
+    const place = checkDistrictDivision(dto.district, null);
+    if ('error' in place) {
+      throw new BadRequestException(place.error);
+    }
+
+    const products = await this.prisma.product.findMany({
+      where: { id: { in: dto.items.map((i) => i.productId) } },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        sku: true,
+        price: true,
+        status: true,
+        images: {
+          where: { variantId: null },
+          orderBy: { sortOrder: 'asc' },
+          take: 1,
+          select: { url: true },
+        },
+        variants: {
+          where: { isActive: true },
+          select: {
+            id: true,
+            name: true,
+            sku: true,
+            price: true,
+            images: { orderBy: { sortOrder: 'asc' }, take: 1, select: { url: true } },
+          },
+        },
+      },
+    });
+    const lines = dto.items.map(({ productId, variantId, quantity }) => {
+      const product = products.find((p) => p.id === productId);
+      if (!product || product.status !== 'ACTIVE') {
+        throw new BadRequestException(`"${product?.name ?? 'A product'}" is no longer available`);
+      }
+      const variant = variantId ? product.variants.find((v) => v.id === variantId) : undefined;
+      if (!variant && (variantId || product.variants.length > 0)) {
+        throw new BadRequestException(`Choose an option for "${product.name}"`);
+      }
+      const unitPrice = Number(variant?.price ?? product.price);
+      return {
+        productId,
+        variantId: variant?.id ?? null,
+        productName: product.name,
+        productSlug: product.slug,
+        variantName: variant?.name ?? null,
+        sku: variant?.sku ?? product.sku,
+        unitPrice,
+        quantity,
+        totalPrice: roundMoney(unitPrice * quantity),
+        productImage: variant?.images[0]?.url ?? product.images[0]?.url ?? null,
+      };
+    });
+
+    const subtotal = roundMoney(lines.reduce((sum, l) => sum + l.totalPrice, 0));
+    const discount = dto.discount ?? 0;
+    if (discount > subtotal) {
+      throw new BadRequestException('The discount cannot be more than the products cost');
+    }
+    // Free delivery is judged on the goods after the discount, as at checkout.
+    const shippingCost =
+      dto.shippingCost ??
+      (
+        await this.shippingService.calculateShippingByDivision(place.district, {
+          subtotal: subtotal - discount,
+        })
+      ).methods[0]?.cost ??
+      0;
+    const total = roundMoney(subtotal - discount + shippingCost);
+    if (Math.abs(total - dto.expectedTotal) > 0.005) {
+      throw new ConflictException(
+        `The total is now ৳${total.toFixed(2)} because a price changed. Add the products again and check it with the customer.`,
+      );
+    }
+
+    const order = await this.withOrderNumber((orderNumber) =>
+      this.prisma.$transaction(async (tx) => {
+        const touchedProductIds = await this.commitOrderStock(tx, lines);
+        for (const productId of touchedProductIds) {
+          await recomputeProductStatus(tx, productId);
+        }
+        return tx.order.create({
+          data: {
+            orderNumber,
+            source: dto.source,
+            status: 'PENDING',
+            stockCommitted: true,
+            subtotal,
+            discountAmount: discount,
+            shippingCost,
+            totalAmount: total,
+            guestFullName: dto.customerName,
+            guestPhone: phone,
+            guestEmail: dto.email ?? null,
+            notes: dto.note ?? null,
+            shippingAddress: {
+              create: {
+                label: 'Guest',
+                fullName: dto.customerName,
+                phone,
+                addressLine1: dto.address,
+                city: dto.area ?? '',
+                area: dto.area ?? null,
+                district: place.district,
+                division: place.division,
+                postalCode: dto.postalCode ?? '',
+              },
+            },
+            items: { create: lines },
+            payments: {
+              create: {
+                method: 'CASH_ON_DELIVERY',
+                amount: total,
+                status: dto.paid ? 'PAID' : 'PENDING',
+                paidAt: dto.paid ? new Date() : null,
+              },
+            },
+            shipping: { create: { methodCode: 'standard', cost: shippingCost } },
+          },
+          include: { items: true },
+        });
+      }),
+    );
+
+    await this.announceOrder(
+      order,
+      {
+        guestEmail: dto.email,
+        guestFullName: dto.customerName,
+        paymentMethod: PaymentMethod.COD,
+      },
+      { subtotal, shippingCost, discount, total },
+      lines.length,
+    );
+    return { id: order.id, orderNumber: order.orderNumber, source: order.source };
   }
 
   /** Admin alert and the customer's confirmation email. */
   private async announceOrder(
     order: Awaited<ReturnType<OrdersService['saveOrder']>>,
-    dto: CheckoutDto,
-    validation: CheckoutValidation,
+    dto: Pick<CheckoutDto, 'guestEmail' | 'guestFullName' | 'paymentMethod'>,
+    validation: Pick<CheckoutValidation, 'subtotal' | 'shippingCost' | 'discount' | 'total'>,
     lineCount: number,
     userId?: string,
   ): Promise<void> {
@@ -1062,6 +1220,7 @@ export class OrdersService {
   async findAllOrders(
     options: PaginationOptions & {
       status?: string;
+      source?: string;
       paymentStatus?: string;
       search?: string;
       dateFrom?: string;
@@ -1091,6 +1250,7 @@ export class OrdersService {
     if (status) {
       where.status = status;
     }
+    where.source = orderSource(options.source);
 
     // Date range — inclusive on both ends; `dateTo` is interpreted as
     // end-of-day so that "to: 2026-05-21" still matches orders placed
@@ -1211,6 +1371,7 @@ export class OrdersService {
       orders: orders.map((o) => ({
         id: o.id,
         orderNumber: o.orderNumber,
+        source: o.source,
         status: o.status,
         totalAmount: Number(o.totalAmount),
         subtotal: Number(o.subtotal),
@@ -1253,6 +1414,7 @@ export class OrdersService {
    */
   async exportOrdersCsv(filters: {
     status?: string;
+    source?: string;
     paymentStatus?: string;
     dateFrom?: string;
     dateTo?: string;
@@ -1263,6 +1425,7 @@ export class OrdersService {
     if (filters.status) {
       where.status = filters.status;
     }
+    where.source = orderSource(filters.source);
 
     // When a specific id list is passed, restrict to those — useful for
     // the "Export Selected" bulk action on the admin list view.
@@ -1327,6 +1490,7 @@ export class OrdersService {
       'Customer Email',
       'Customer Phone',
       'Item Count',
+      'Source',
     ];
 
     const rows = filtered.map((o) => {
@@ -1353,6 +1517,7 @@ export class OrdersService {
         customerEmail,
         customerPhone,
         o._count.items,
+        o.source,
       ]
         .map(escape)
         .join(',');
@@ -1418,6 +1583,7 @@ export class OrdersService {
     return {
       id: order.id,
       orderNumber: order.orderNumber,
+      source: order.source,
       status: order.status,
       paymentStatus: payment?.status ?? 'PENDING',
       paymentMethod: payment?.method ?? '',

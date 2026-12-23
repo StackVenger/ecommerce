@@ -19,7 +19,11 @@ import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 
 import { CourierOverview } from '@/components/admin/orders/courier-overview';
-import { OrderStatusPill, PaymentStatusPill } from '@/components/admin/orders/order-status';
+import {
+  OrderSourcePill,
+  OrderStatusPill,
+  PaymentStatusPill,
+} from '@/components/admin/orders/order-status';
 import StatusUpdateDialog from '@/components/admin/orders/status-update-dialog';
 import { OrderRiskCard } from '@/components/admin/security/order-risk-card';
 import { EmptyState, LoadingState, PageHeader, SectionHeader } from '@/components/ui/bento';
@@ -53,6 +57,7 @@ interface OrderItem {
 interface OrderDetail {
   id: string;
   orderNumber: string;
+  source: string;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
   paymentMethod: string;
@@ -253,13 +258,19 @@ export default function AdminOrderDetailPage() {
           </a>
         }
         title={`Order #${order.orderNumber}`}
-        description={`Placed on ${new Date(order.createdAt).toLocaleDateString('en-BD', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        })}`}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            Placed on{' '}
+            {new Date(order.createdAt).toLocaleDateString('en-BD', {
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+            <OrderSourcePill source={order.source ?? 'WEBSITE'} />
+          </span>
+        }
         actions={
           <>
             <button

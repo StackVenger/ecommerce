@@ -463,11 +463,27 @@ enum OrderStatus {
   RETURNED
 }
 
+/// Where an order came from. WEBSITE is set by the checkout; the others are
+/// chosen by staff who enter the order in the admin panel.
+enum OrderSource {
+  WEBSITE
+  FACEBOOK
+  INSTAGRAM
+  WHATSAPP
+  TIKTOK
+  TWITTER
+  YOUTUBE
+  PHONE
+  DIRECT
+  OTHER
+}
+
 model Order {
   id                  String        @id @default(cuid())
   orderNumber         String        @unique
   userId              String?
   status              OrderStatus   @default(PENDING)
+  source              OrderSource   @default(WEBSITE)
   subtotal            Decimal       @db.Decimal(10, 2)
   shippingCost        Decimal       @default(0) @db.Decimal(10, 2)
   taxAmount           Decimal       @default(0) @db.Decimal(10, 2)

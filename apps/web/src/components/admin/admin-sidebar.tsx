@@ -63,6 +63,7 @@ const navigation: NavItem[] = [
     icon: ShoppingCart,
     children: [
       { label: 'All Orders', href: '/admin/orders' },
+      { label: 'Create Order', href: '/admin/orders/new' },
       { label: 'Returns', href: '/admin/orders/returns' },
     ],
   },

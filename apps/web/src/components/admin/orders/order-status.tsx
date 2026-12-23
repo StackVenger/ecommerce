@@ -1,4 +1,5 @@
 import { StatusPill } from '@/components/ui/bento';
+import { ORDER_SOURCES, type OrderSource } from '@/lib/orders/source';
 
 // ──────────────────────────────────────────────────────────
 // Order / payment status pills
@@ -51,6 +52,15 @@ export function PaymentStatusPill({ status, className }: { status: string; class
   return (
     <StatusPill tone={meta.tone} className={className}>
       {meta.label}
+    </StatusPill>
+  );
+}
+
+/** Where the order came from; the website is plain, so other sources stand out. */
+export function OrderSourcePill({ source, className }: { source: string; className?: string }) {
+  return (
+    <StatusPill tone={source === 'WEBSITE' ? 'neutral' : 'info'} className={className}>
+      {ORDER_SOURCES[source as OrderSource] ?? humanize(source)}
     </StatusPill>
   );
 }
