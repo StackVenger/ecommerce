@@ -92,6 +92,17 @@ const DAY = 24 * 60 * 60 * 1000;
     expect(await works(other.accessToken)).toBe(true);
   });
 
+  it('ends the session when a replaced token comes back after two minutes', async () => {
+    const first = await sessions.start(await makeUser());
+    const { tokens } = await sessions.renew(first.refreshToken);
+    await prisma.userSession.update({
+      where: { id: sid(first.accessToken) },
+      data: { lastUsedAt: new Date(Date.now() - 2 * 60 * 1000 - 1) },
+    });
+    await expect(sessions.renew(first.refreshToken)).rejects.toThrow('Session has ended');
+    expect(await works(tokens.accessToken)).toBe(false);
+  });
+
   it('a password change ends every device but the one used', async () => {
     const user = await makeUser();
     const here = await sessions.start(user);
