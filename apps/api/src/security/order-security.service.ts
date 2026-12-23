@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 import { BlacklistService } from './blacklist.service';
@@ -109,9 +109,21 @@ export class OrderSecurityService {
   }
 
   private identify(attempt: OrderAttempt): AttemptIdentity {
+    // A number that can't be read can't be checked either, so it is never skipped.
     const phones = [attempt.deliveryPhone, attempt.contactPhone]
-      .map(normalizeBdPhone)
-      .filter((p): p is string => !!p);
+      .filter((p) => !!p?.trim())
+      .map((p) => {
+        const phone = normalizeBdPhone(p);
+        if (!phone) {
+          throw new BadRequestException(
+            'Please enter a valid Bangladeshi mobile number for the contact and delivery phone.',
+          );
+        }
+        return phone;
+      });
+    if (phones.length === 0) {
+      throw new BadRequestException('Phone number is required');
+    }
     return {
       phones: [...new Set(phones)],
       email: normalizeEmail(attempt.email),
@@ -277,13 +289,12 @@ export class OrderSecurityService {
       riskScore: risk.score,
       riskLevel: risk.level,
     });
-    if (minutes > 0) {
-      // Not the IP address: other customers may be behind it.
+    if (minutes > 0 && who.deviceId) {
+      // Only the device. Other customers may be behind the IP address, and anyone
+      // can type someone else's phone number, which would lock that person out.
+      // Staff can still block a phone by hand.
       await this.blacklist.restrict(
-        [
-          ...who.phones.map((value) => ({ type: 'PHONE' as const, value })),
-          ...(who.deviceId ? [{ type: 'DEVICE' as const, value: who.deviceId }] : []),
-        ],
+        [{ type: 'DEVICE', value: who.deviceId }],
         minutes,
         `Automatic: risk score ${risk.score}`,
       );

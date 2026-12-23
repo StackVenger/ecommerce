@@ -612,7 +612,7 @@ export function RiskSection({ settings, canEdit, onSaved }: SectionProps) {
       </div>
       <div className="max-w-sm">
         <NumberField
-          label="Restrict phone and device for (minutes)"
+          label="Restrict the device for (minutes)"
           value={risk.restrictionMinutes}
           onChange={(restrictionMinutes) => setRisk((r) => ({ ...r, restrictionMinutes }))}
         />

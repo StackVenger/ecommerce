@@ -56,6 +56,7 @@ process.env.SMTP_PORT = '1';
     call(method, `/admin/security${path}`, body, { authorization: `Bearer ${adminToken}` });
 
   interface Buyer {
+    deliveryPhone?: string;
     phone?: string;
     ip?: string;
     email?: string;
@@ -94,7 +95,7 @@ process.env.SMTP_PORT = '1';
           ? {}
           : { guestFullName: 'Test Buyer', guestPhone: number, guestEmail: b.email }),
         shippingFullName: 'Test Buyer',
-        shippingPhone: number,
+        shippingPhone: b.deliveryPhone ?? number,
         shippingAddressLine1: b.address ?? `House ${randomUUID()}, Road 5`,
         shippingDivision: 'Dhaka',
         shippingDistrict: 'Dhaka',
@@ -410,7 +411,7 @@ process.env.SMTP_PORT = '1';
     }
   });
 
-  it('refuses a critical score and restricts phone and device, not the IP', async () => {
+  it('refuses a critical score and restricts the device, not the phone or IP', async () => {
     const p = phone();
     const from = ip();
     const first = await order({ phone: p, ip: from });
@@ -424,9 +425,18 @@ process.env.SMTP_PORT = '1';
     expect(refused).toMatchObject({ status: 403, body: { errorCode: 'ORDER_RESTRICTED' } });
     expect(JSON.stringify(refused.body)).not.toMatch(/risk|score/i);
     const entries = await prisma.securityBlacklistEntry.findMany();
-    expect(entries.map((e: any) => e.type).sort()).toEqual(['DEVICE', 'PHONE']);
+    expect(entries.map((e: any) => e.type)).toEqual(['DEVICE']);
     expect(entries.every((e: any) => e.automatic && e.expiresAt > new Date())).toBe(true);
     expect((await order({ ip: from, product: 2 })).status).toBe(201);
+  });
+
+  it('refuses phone numbers it cannot check', async () => {
+    const p = phone();
+    await admin('POST', '/blacklist', { type: 'PHONE', value: p, reason: 'Fake orders' });
+    for (const shippingPhone of [`${p}x9`, `${p}0`, 'call me']) {
+      const res = await order({ deliveryPhone: shippingPhone });
+      expect([shippingPhone, res.status]).toEqual([shippingPhone, 400]);
+    }
   });
 
   it('ignores or refuses risk decisions sent by the browser', async () => {
