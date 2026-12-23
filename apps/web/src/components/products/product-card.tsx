@@ -1,10 +1,11 @@
 'use client';
 
-import { Check, Heart, Package, ShoppingCart, Star } from 'lucide-react';
+import { Check, Heart, Package, ShoppingCart } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
 import { ProductCouponTag } from '@/components/products/product-coupon';
+import { RatingStars } from '@/components/ui/rating-stars';
 import { notifyAlreadyInCart } from '@/lib/already-in-cart';
 import { cardImage } from '@/lib/hd-image';
 import { cn } from '@/lib/utils';
@@ -293,15 +294,15 @@ export function ProductCard({
           {isList && description && (
             <p className="mt-1.5 line-clamp-2 text-sm font-medium text-gray-500">{description}</p>
           )}
-          {rating !== null && rating !== undefined && (
-            <div className="mt-1.5 flex items-center gap-1.5">
-              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-              <span className="text-[11px] font-bold text-gray-500">
-                {rating.toFixed(1)}
-                {reviewCount !== undefined && (
-                  <span className="text-gray-400"> ({reviewCount})</span>
-                )}
-              </span>
+          {rating !== null && rating !== undefined && rating > 0 && (
+            <div
+              className="mt-1.5 flex items-center gap-1"
+              aria-label={`Rated ${rating.toFixed(1)} out of 5`}
+            >
+              <RatingStars rating={rating} className="h-3 w-3" />
+              {reviewCount !== undefined && (
+                <span className="ml-0.5 text-[11px] font-bold text-gray-400">({reviewCount})</span>
+              )}
             </div>
           )}
         </div>
