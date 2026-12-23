@@ -9,7 +9,15 @@ import {
 
 import { CourierConfigService, COURIERS, DEFAULT_CACHE_HOURS } from './courier-config.service';
 import { CourierApiError, CourierLookupResult } from './courier-types';
-import { DeliveryLevel, deliveryLevel, OverallRate, overallRate } from './delivery-rate';
+import {
+  countsFromPercent,
+  DeliveryLevel,
+  deliveryLevel,
+  leastCounts,
+  OverallRate,
+  overallRate,
+  ParcelCounts,
+} from './delivery-rate';
 import { normalizeBdPhone } from '../orders/orders.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -33,6 +41,8 @@ export interface CourierHistoryView {
   totalParcels: number | null;
   deliveredParcels: number | null;
   returnedParcels: number | null;
+  /** Set instead of the counts when the courier only gave a step ("10+"). */
+  leastParcels: ParcelCounts | null;
   volumeRange: string | null;
   riskLevel: string | null;
   riskScore: number | null;
@@ -297,6 +307,9 @@ export class CourierHistoryService {
           successRate: true,
           deliveredParcels: true,
           returnedParcels: true,
+          totalParcels: true,
+          cancellationRate: true,
+          volumeRange: true,
         },
       }),
       this.prisma.courierLookupLog.groupBy({ by: ['courier'], _count: { _all: true } }),
@@ -311,8 +324,7 @@ export class CourierHistoryService {
       const { level } = overallRate(
         list.map((r) => ({
           successRate: num(r.successRate),
-          deliveredParcels: r.deliveredParcels,
-          returnedParcels: r.returnedParcels,
+          ...parcelsOf(r),
         })),
       );
       counts[level ?? 'unavailable'] += 1;
@@ -345,6 +357,33 @@ function hasFigures(row: CustomerCourierHistory | null | undefined): boolean {
   );
 }
 
+type ParcelRow = Pick<
+  CustomerCourierHistory,
+  | 'totalParcels'
+  | 'deliveredParcels'
+  | 'returnedParcels'
+  | 'successRate'
+  | 'cancellationRate'
+  | 'volumeRange'
+>;
+
+/** The courier's own counts, or else the ones its percentages stand for. */
+function parcelsOf(row: ParcelRow | undefined) {
+  const figures = {
+    volumeRange: row?.volumeRange ?? null,
+    successRate: row ? num(row.successRate) : null,
+    cancellationRate: row ? num(row.cancellationRate) : null,
+  };
+  const given = !!row && row.deliveredParcels !== null && row.returnedParcels !== null;
+  const counts = given ? null : countsFromPercent(figures);
+  return {
+    totalParcels: counts?.total ?? row?.totalParcels ?? null,
+    deliveredParcels: counts?.delivered ?? row?.deliveredParcels ?? null,
+    returnedParcels: counts?.returned ?? row?.returnedParcels ?? null,
+    leastParcels: given || counts ? null : leastCounts(figures),
+  };
+}
+
 function toView(
   courier: CourierName,
   config: CourierConfiguration | undefined,
@@ -368,9 +407,7 @@ function toView(
     successRate,
     cancellationRate: row ? num(row.cancellationRate) : null,
     level: deliveryLevel(successRate),
-    totalParcels: row?.totalParcels ?? null,
-    deliveredParcels: row?.deliveredParcels ?? null,
-    returnedParcels: row?.returnedParcels ?? null,
+    ...parcelsOf(row),
     volumeRange: row?.volumeRange ?? null,
     riskLevel: row?.riskLevel ?? null,
     riskScore: row ? num(row.riskScore) : null,

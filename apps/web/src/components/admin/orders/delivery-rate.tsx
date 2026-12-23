@@ -41,7 +41,7 @@ export function overallExplanation(overall: OverallDeliveryRate): string {
     case 'single':
       return 'Based on the one courier that has a percentage for this customer.';
     case 'lowest':
-      return 'The lower of the two couriers’ percentages: without parcel counts from both, they cannot be combined.';
+      return 'The lower of the two couriers’ percentages: without exact parcel counts from both, they cannot be combined. “+” means at least.';
     default:
       return 'No courier has given a delivery percentage for this customer.';
   }

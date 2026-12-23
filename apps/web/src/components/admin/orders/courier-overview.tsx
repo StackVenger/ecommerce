@@ -5,6 +5,14 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
+import {
+  courierExplanation,
+  formatRate,
+  humanize,
+  overallExplanation,
+  reportsText,
+} from './delivery-rate';
+
 import { SectionHeader, SkeletonBlock } from '@/components/ui/bento';
 import {
   COURIER_LABELS,
@@ -20,14 +28,6 @@ import {
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 
-import {
-  courierExplanation,
-  formatRate,
-  humanize,
-  overallExplanation,
-  reportsText,
-} from './delivery-rate';
-
 const NOT_GIVEN = 'Not given';
 
 function when(iso: string | null): string {
@@ -36,15 +36,26 @@ function when(iso: string | null): string {
     : 'Never';
 }
 
-/** Sum over both couriers; null unless every courier with figures gave this count. */
-function sum(
+/**
+ * A parcel count over the given couriers: "5", or "12+" when one of them only
+ * says how many there are at least. Undefined when one gave no count at all.
+ */
+function count(
   couriers: CourierHistory[],
-  key: 'totalParcels' | 'deliveredParcels' | 'returnedParcels',
-): number | null {
-  const counts = couriers.filter((c) => c.status === 'ok').map((c) => c[key]);
-  return counts.length > 0 && counts.every((n) => n !== null)
-    ? counts.reduce<number>((a, b) => a + (b ?? 0), 0)
-    : null;
+  key: 'total' | 'delivered' | 'returned',
+): string | undefined {
+  let sum = 0;
+  let atLeast = false;
+  for (const c of couriers) {
+    const exact = c[`${key}Parcels`];
+    const value = exact ?? c.leastParcels?.[key];
+    if (value === undefined) {
+      return undefined;
+    }
+    sum += value;
+    atLeast ||= exact === null;
+  }
+  return couriers.length > 0 ? `${sum.toLocaleString()}${atLeast ? '+' : ''}` : undefined;
 }
 
 function announce({ courier, result, message }: CourierRefreshOutcome) {
@@ -171,6 +182,7 @@ function OverviewBody({
   refreshing: boolean;
   onRefresh: () => void;
 }) {
+  const withFigures = couriers.filter((c) => c.status === 'ok');
   const lastChecked = couriers
     .map((c) => c.lastCheckedAt)
     .filter((d): d is string => !!d)
@@ -197,9 +209,9 @@ function OverviewBody({
         }
         rate={overall.rate}
         level={overall.level}
-        total={sum(couriers, 'totalParcels')?.toLocaleString()}
-        success={sum(couriers, 'deliveredParcels')?.toLocaleString()}
-        cancelled={sum(couriers, 'returnedParcels')?.toLocaleString()}
+        total={count(withFigures, 'total')}
+        success={count(withFigures, 'delivered')}
+        cancelled={count(withFigures, 'returned')}
       >
         <p>{refreshing ? 'Checking both couriers…' : overallExplanation(overall)}</p>
         <p>Last successful check: {when(lastChecked ?? null)}</p>
@@ -245,10 +257,12 @@ function CourierCard({ history: c }: { history: CourierHistory }) {
       }
       rate={c.successRate}
       level={c.level}
-      total={c.totalParcels?.toLocaleString() ?? c.volumeRange ?? undefined}
-      success={c.deliveredParcels?.toLocaleString()}
+      total={count([c], 'total') ?? c.volumeRange ?? undefined}
+      success={
+        count([c], 'delivered') ?? (c.successRate === null ? undefined : formatRate(c.successRate))
+      }
       cancelled={
-        c.returnedParcels?.toLocaleString() ??
+        count([c], 'returned') ??
         (c.cancellationRate === null ? undefined : formatRate(c.cancellationRate))
       }
     >
