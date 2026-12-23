@@ -310,6 +310,7 @@ export class AdminUsersService {
         refreshToken: null,
         resetToken: null,
         resetTokenExp: null,
+        sessions: { updateMany: { where: { revokedAt: null }, data: { revokedAt: new Date() } } },
       },
     });
     return { id, message: 'Password reset. The user has been signed out everywhere.' };

@@ -1,9 +1,4 @@
-import axios, {
-  type AxiosError,
-  type AxiosInstance,
-  type AxiosRequestConfig,
-  type InternalAxiosRequestConfig,
-} from 'axios';
+import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 
 import { clearTokens, getAccessToken, getRefreshToken, setTokens } from '../auth/tokens';
 
@@ -20,6 +15,9 @@ const API_BASE_URL = (() => {
 
 const REQUEST_TIMEOUT = 15_000; // 15 seconds
 
+/** Access token lifetime when the API doesn't say. */
+const ACCESS_TOKEN_SECONDS = 15 * 60;
+
 // ──────────────────────────────────────────────────────────
 // Axios instance
 // ──────────────────────────────────────────────────────────
@@ -35,110 +33,114 @@ export const apiClient: AxiosInstance = axios.create({
 });
 
 // ──────────────────────────────────────────────────────────
-// Token refresh state — prevents parallel refresh calls
+// Renewing the login
 // ──────────────────────────────────────────────────────────
 
-let isRefreshing = false;
-let failedQueue: Array<{
-  resolve: (token: string) => void;
-  reject: (err: unknown) => void;
-}> = [];
+/** Sign-in calls: a 401 here means a wrong password, not an expired login. */
+const SIGN_IN_PATHS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/firebase',
+  '/auth/google',
+  '/auth/facebook',
+  '/auth/phone',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+];
 
-function processQueue(error: unknown, token: string | null = null) {
-  failedQueue.forEach(({ resolve, reject }) => {
-    if (error) {
-      reject(error);
-    } else if (token) {
-      resolve(token);
-    }
+function isSignInCall(url: string | undefined): boolean {
+  return SIGN_IN_PATHS.some((path) => url?.startsWith(path));
+}
+
+let renewal: Promise<string | null> | null = null;
+
+/**
+ * Get a new access token with the refresh token. Resolves to `null` when the
+ * visitor is signed out (no refresh token, or the server refused it). Throws
+ * when the server couldn't be asked: the login is kept, so a dropped
+ * connection never signs anyone out. Calls made at the same time share one
+ * request.
+ */
+export function renewSession(): Promise<string | null> {
+  renewal ??= requestRenewal().finally(() => {
+    renewal = null;
   });
-  failedQueue = [];
+  return renewal;
+}
+
+async function requestRenewal(): Promise<string | null> {
+  const sent = getRefreshToken();
+  if (!sent) {
+    return null;
+  }
+  try {
+    const { data } = await axios.post<
+      ApiResponse<{ accessToken: string; refreshToken: string; expiresIn?: number }>
+    >(`${API_BASE_URL}/auth/refresh`, { refreshToken: sent }, { timeout: REQUEST_TIMEOUT });
+    // Signed out, or signed in again, while this was under way: leave that be.
+    if (getRefreshToken() !== sent) {
+      return getAccessToken();
+    }
+    const { accessToken, refreshToken, expiresIn } = data.data;
+    setTokens(accessToken, refreshToken, expiresIn ?? ACCESS_TOKEN_SECONDS);
+    return accessToken;
+  } catch (error) {
+    const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+    if (status !== 400 && status !== 401 && status !== 403) {
+      throw normalizeError(error as AxiosError<ApiError>);
+    }
+    // Another tab may have renewed it in the meantime.
+    if (getRefreshToken() !== sent) {
+      return getAccessToken();
+    }
+    clearTokens();
+    return null;
+  }
 }
 
 // ──────────────────────────────────────────────────────────
 // Request interceptor — attach access token
 // ──────────────────────────────────────────────────────────
 
-apiClient.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    const token = getAccessToken();
-
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-
-    return config;
-  },
-  (error: AxiosError) => Promise.reject(error),
-);
+apiClient.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
+  let token = getAccessToken();
+  // Without this, the first calls after a long break would go out as a guest.
+  if (!token && getRefreshToken() && !isSignInCall(config.url)) {
+    token = await renewSession();
+  }
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
 
 // ──────────────────────────────────────────────────────────
-// Response interceptor — handle 401 + silent token refresh
+// Response interceptor — on 401, renew the login once and retry
 // ──────────────────────────────────────────────────────────
 
 apiClient.interceptors.response.use(
   (response) => response,
-  async (error: AxiosError<ApiError>) => {
-    const originalRequest = error.config as AxiosRequestConfig & {
-      _retry?: boolean;
-    };
+  async (error: AxiosError<ApiError> | ApiClientError) => {
+    // Already ours: the request interceptor couldn't renew the login.
+    if (error instanceof ApiClientError) {
+      return Promise.reject(error);
+    }
+    const request = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
 
-    // Only attempt refresh on 401 responses that haven't already been retried
-    if (error.response?.status !== 401 || originalRequest._retry) {
+    if (error.response?.status !== 401 || !request || request._retry || isSignInCall(request.url)) {
       return Promise.reject(normalizeError(error));
     }
 
-    // Don't try to refresh if this *is* the refresh call
-    if (originalRequest.url?.includes('/auth/refresh')) {
+    request._retry = true;
+    const token = await renewSession();
+    if (!token) {
       clearTokens();
       redirectToLogin();
       return Promise.reject(normalizeError(error));
     }
-
-    // If a refresh is already in flight, queue this request
-    if (isRefreshing) {
-      return new Promise<string>((resolve, reject) => {
-        failedQueue.push({ resolve, reject });
-      }).then((token) => {
-        if (originalRequest.headers) {
-          originalRequest.headers.Authorization = `Bearer ${token}`;
-        }
-        return apiClient(originalRequest);
-      });
-    }
-
-    originalRequest._retry = true;
-    isRefreshing = true;
-
-    try {
-      const refreshToken = getRefreshToken();
-
-      if (!refreshToken) {
-        throw new Error('No refresh token available');
-      }
-
-      const { data } = await axios.post<
-        ApiResponse<{ accessToken: string; refreshToken: string; expiresIn: number }>
-      >(`${API_BASE_URL}/auth/refresh`, { refreshToken });
-
-      const { accessToken, refreshToken: newRefreshToken, expiresIn } = data.data;
-
-      setTokens(accessToken, newRefreshToken, expiresIn);
-      processQueue(null, accessToken);
-
-      if (originalRequest.headers) {
-        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-      }
-
-      return apiClient(originalRequest);
-    } catch (refreshError) {
-      processQueue(refreshError, null);
-      clearTokens();
-      redirectToLogin();
-      return Promise.reject(normalizeError(error));
-    } finally {
-      isRefreshing = false;
-    }
+    request.headers.Authorization = `Bearer ${token}`;
+    return apiClient(request);
   },
 );
 

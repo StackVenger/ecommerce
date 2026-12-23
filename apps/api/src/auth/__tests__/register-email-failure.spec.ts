@@ -25,11 +25,15 @@ describe('AuthService.register when the verification email fails', () => {
       },
     };
     const config = { get: jest.fn((_key: string, fallback?: unknown) => fallback ?? 'x') };
-    const jwt = { signAsync: jest.fn().mockResolvedValue('token') };
-    const service = new AuthService(prisma as any, jwt as any, config as any, { sendEmail } as any);
-    jest
-      .spyOn(service, 'generateTokens')
-      .mockResolvedValue({ accessToken: 'a', refreshToken: 'r' } as any);
+    const sessions = {
+      start: jest.fn().mockResolvedValue({ accessToken: 'a', refreshToken: 'r' }),
+    };
+    const service = new AuthService(
+      prisma as any,
+      sessions as any,
+      config as any,
+      { sendEmail } as any,
+    );
     return { service, prisma };
   }
 

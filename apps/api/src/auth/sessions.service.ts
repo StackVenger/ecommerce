@@ -1,0 +1,195 @@
+import { createHash, randomUUID } from 'crypto';
+
+import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import * as bcrypt from 'bcrypt';
+
+import { PrismaService } from '../prisma/prisma.service';
+
+interface RefreshPayload {
+  sub: string;
+  email: string;
+  role: string;
+  exp: number;
+  /** Session id and version; both missing on tokens from before sessions. */
+  sid?: string;
+  ver?: number;
+}
+
+interface TokenUser {
+  id: string;
+  email: string;
+  role: string;
+}
+
+/**
+ * One session per signed-in browser. The refresh token names its session and
+ * a version that goes up with every renewal, so a token that was replaced
+ * long ago is recognised and ends the session.
+ */
+@Injectable()
+export class SessionsService {
+  private readonly logger = new Logger(SessionsService.name);
+  private readonly refreshSecret: string;
+  /** How long a login lasts, counted from the last renewal. */
+  private readonly lifetime: string;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwt: JwtService,
+    config: ConfigService,
+  ) {
+    this.refreshSecret = config.get<string>(
+      'JWT_REFRESH_SECRET',
+      'refresh-super-secret-key-change-in-production',
+    );
+    this.lifetime = config.get<string>('JWT_REFRESH_EXPIRES_IN', '7d');
+  }
+
+  /** Sign a browser in. */
+  async start(user: TokenUser) {
+    // Ended or expired sessions are of no use once their tokens have expired.
+    await this.prisma.userSession.deleteMany({
+      where: { userId: user.id, expiresAt: { lt: new Date() } },
+    });
+    const id = randomUUID();
+    const tokens = await this.sign(user, id, 0);
+    await this.prisma.userSession.create({
+      data: { id, userId: user.id, expiresAt: this.expiryOf(tokens.refreshToken) },
+    });
+    return tokens;
+  }
+
+  /** Swap a refresh token for a new pair. */
+  async renew(refreshToken: string) {
+    let payload: RefreshPayload;
+    try {
+      payload = await this.jwt.verifyAsync<RefreshPayload>(refreshToken, {
+        secret: this.refreshSecret,
+      });
+    } catch {
+      throw new ForbiddenException('Invalid or expired refresh token');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        role: true,
+        status: true,
+        emailVerified: true,
+        refreshToken: true,
+        createdAt: true,
+      },
+    });
+    if (!user) {
+      throw new ForbiddenException('Access denied - user not found or token revoked');
+    }
+    if (user.status !== 'ACTIVE') {
+      throw new ForbiddenException('Account is deactivated or suspended');
+    }
+
+    const sid = payload.sid ?? (await this.adoptOldToken(refreshToken, payload, user.refreshToken));
+    const sent = payload.ver ?? 0;
+
+    // Only one of several requests with the same token moves the version on.
+    const moved = await this.prisma.userSession.updateMany({
+      where: { id: sid, userId: user.id, version: sent, revokedAt: null },
+      data: { version: sent + 1, lastUsedAt: new Date() },
+    });
+    if (moved.count === 0) {
+      const session = await this.prisma.userSession.findFirst({
+        where: { id: sid, userId: user.id },
+      });
+      if (!session || session.revokedAt) {
+        throw new ForbiddenException('Session has ended. Please log in again.');
+      }
+      // One step behind is normal: a second tab, or a phone that lost the
+      // connection before the answer arrived. It gets the current version.
+      if (session.version !== sent + 1) {
+        this.logger.warn(`Old refresh token used again, session ended for user: ${user.id}`);
+        await this.end(user.id, sid);
+        throw new ForbiddenException('Session has ended. Please log in again.');
+      }
+    }
+
+    const tokens = await this.sign(user, sid, sent + 1);
+    const expiresAt = this.expiryOf(tokens.refreshToken);
+    // Never shortened: an ended session must be remembered as long as its
+    // longest-lived token.
+    await this.prisma.userSession.updateMany({
+      where: { id: sid, expiresAt: { lt: expiresAt } },
+      data: { expiresAt },
+    });
+    return { user, tokens };
+  }
+
+  /** End one session. A token from before sessions can only end them all. */
+  async end(userId: string, sessionId?: string | null) {
+    if (!sessionId) {
+      await this.prisma.user.update({ where: { id: userId }, data: { refreshToken: null } });
+      return;
+    }
+    await this.prisma.userSession.updateMany({
+      where: { id: sessionId, userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  /** End every session of a user, except `keep` when given. */
+  async endAll(userId: string, keep?: string | null) {
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: userId }, data: { refreshToken: null } }),
+      this.prisma.userSession.updateMany({
+        where: { userId, revokedAt: null, ...(keep ? { id: { not: keep } } : {}) },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
+  }
+
+  async list(userId: string, currentId?: string | null) {
+    const sessions = await this.prisma.userSession.findMany({
+      where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { lastUsedAt: 'desc' },
+      select: { id: true, createdAt: true, lastUsedAt: true, expiresAt: true },
+    });
+    return sessions.map((s) => ({ ...s, current: s.id === currentId }));
+  }
+
+  /**
+   * Customers signed in before sessions existed stay signed in: their token
+   * gets a session named after it. The last such token expires 30 days after
+   * this went live; from then on this and User.refreshToken can be removed.
+   */
+  private async adoptOldToken(token: string, payload: RefreshPayload, savedHash: string | null) {
+    if (!savedHash || !(await bcrypt.compare(token, savedHash))) {
+      throw new ForbiddenException('Token has been revoked. Please login again.');
+    }
+    const id = `old-${createHash('sha256').update(token).digest('hex')}`;
+    await this.prisma.userSession.createMany({
+      data: [{ id, userId: payload.sub, expiresAt: new Date(payload.exp * 1000) }],
+      skipDuplicates: true,
+    });
+    return id;
+  }
+
+  private async sign(user: TokenUser, sid: string, ver: number) {
+    const claims = { sub: user.id, email: user.email, role: user.role, sid };
+    const [accessToken, refreshToken] = await Promise.all([
+      this.jwt.signAsync(claims),
+      this.jwt.signAsync(
+        { ...claims, ver },
+        { secret: this.refreshSecret, expiresIn: this.lifetime },
+      ),
+    ]);
+    return { accessToken, refreshToken, refreshExpiresIn: this.lifetime };
+  }
+
+  private expiryOf(token: string): Date {
+    return new Date(this.jwt.decode<{ exp: number }>(token).exp * 1000);
+  }
+}

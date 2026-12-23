@@ -197,7 +197,7 @@ function LoginContent() {
                     />
                   </FormControl>
                   <FormLabel className="text-sm font-normal text-gray-600">
-                    Remember me for 30 days
+                    Remember me for 7 days
                   </FormLabel>
                 </FormItem>
               )}

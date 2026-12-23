@@ -108,24 +108,6 @@ export async function register(
 }
 
 /**
- * Exchange a refresh token for a new token pair.
- */
-export async function refreshTokens(refreshToken: string): Promise<AuthTokens> {
-  const { data } = await apiClient.post<ApiResponse<any>>('/auth/refresh', { refreshToken });
-
-  // The refresh endpoint also returns flat tokens
-  const raw = data.data;
-  return raw.tokens
-    ? raw.tokens
-    : {
-        accessToken: raw.accessToken,
-        refreshToken: raw.refreshToken,
-        expiresIn: raw.expiresIn ?? DEFAULT_EXPIRES_IN,
-        tokenType: 'Bearer' as const,
-      };
-}
-
-/**
  * Verify an email address using the token sent to the user's inbox.
  */
 export async function verifyEmail(token: string, email?: string): Promise<{ message: string }> {

@@ -4,12 +4,12 @@
 /* eslint-disable import/namespace */
 import { Injectable, Logger, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import * as bcrypt from 'bcrypt';
 import * as admin from 'firebase-admin';
 import { OAuth2Client } from 'google-auth-library';
 
 import { accountDeactivatedError } from './account-deactivated';
 import { AuthService } from './auth.service';
+import { SessionsService } from './sessions.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 interface SocialProfile {
@@ -37,6 +37,7 @@ export class SocialAuthService {
     private readonly prisma: PrismaService,
     private readonly authService: AuthService,
     private readonly configService: ConfigService,
+    private readonly sessions: SessionsService,
   ) {
     this.googleClientId = this.configService.get<string>('GOOGLE_CLIENT_ID', '');
     this.googleClient = new OAuth2Client(this.googleClientId);
@@ -420,14 +421,10 @@ export class SocialAuthService {
       throw await accountDeactivatedError(this.prisma);
     }
 
-    const tokens = await this.authService.generateTokens(user.id, user.email, user.role);
-
-    // Store hashed refresh token
-    const hashedRefreshToken = await bcrypt.hash(tokens.refreshToken, 10);
+    const tokens = await this.sessions.start(user);
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
-        refreshToken: hashedRefreshToken,
         lastLoginAt: new Date(),
       },
     });

@@ -198,6 +198,9 @@ export async function middleware(request: NextRequest) {
   }
   const accessToken = request.cookies.get(AUTH_COOKIE_NAME)?.value;
   const isAuthenticated = Boolean(accessToken);
+  // The access cookie lasts 15 minutes; with the refresh cookie the page can
+  // renew it, so coming back later is not the same as being signed out.
+  const canSignIn = isAuthenticated || request.cookies.has(REFRESH_COOKIE_NAME);
 
   // ── Admin panel: anyone who is not signed in as staff gets the normal
   // 404 page, so visitors and customers cannot tell it exists. ──
@@ -223,7 +226,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // ── Unauthenticated user visiting protected routes → login ──
-  if (!isAuthenticated && isProtectedRoute(pathname) && !isGuestAllowed(pathname)) {
+  if (!canSignIn && isProtectedRoute(pathname) && !isGuestAllowed(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = LOGIN_PATH;
     url.searchParams.set('redirect', pathname);

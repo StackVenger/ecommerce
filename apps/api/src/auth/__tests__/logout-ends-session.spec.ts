@@ -12,15 +12,29 @@ describe('JwtStrategy.validate after logout', () => {
   const payload = { sub: 'u1', email: 'a@example.com', role: 'CUSTOMER' };
   const base = { id: 'u1', email: 'a@example.com', role: 'CUSTOMER', status: 'ACTIVE' };
 
-  it('accepts a signed-in user and never returns the refresh token hash', async () => {
-    const user = await build({ ...base, refreshToken: 'hash' }).validate(payload);
-    expect(user).toEqual({ ...base, staffRoleName: null, staffPermissions: null });
-    expect(user).not.toHaveProperty('refreshToken');
+  it('accepts a live session and never returns the refresh token hash', async () => {
+    const user = await build({ ...base, refreshToken: null, sessions: [{ id: 's1' }] }).validate({
+      ...payload,
+      sid: 's1',
+    });
+    expect(user).toEqual({
+      ...base,
+      sessionId: 's1',
+      staffRoleName: null,
+      staffPermissions: null,
+    });
   });
 
-  it('refuses the token once logout has cleared the refresh token', async () => {
-    await expect(build({ ...base, refreshToken: null }).validate(payload)).rejects.toBeInstanceOf(
-      UnauthorizedException,
-    );
+  it('refuses the token once its session has ended', async () => {
+    await expect(
+      build({ ...base, refreshToken: 'hash', sessions: [] }).validate({ ...payload, sid: 's1' }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('goes by the old refresh token for tokens from before sessions', async () => {
+    const signedIn = build({ ...base, refreshToken: 'hash', sessions: [] });
+    await expect(signedIn.validate(payload)).resolves.toMatchObject({ sessionId: null });
+    const signedOut = build({ ...base, refreshToken: null, sessions: [] });
+    await expect(signedOut.validate(payload)).rejects.toBeInstanceOf(UnauthorizedException);
   });
 });

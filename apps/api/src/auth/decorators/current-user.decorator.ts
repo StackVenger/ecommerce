@@ -47,4 +47,5 @@ export interface AuthenticatedUser {
   status: string;
   emailVerified: boolean;
   avatar: string | null;
+  sessionId: string | null;
 }
