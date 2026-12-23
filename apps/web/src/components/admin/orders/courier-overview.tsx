@@ -10,6 +10,7 @@ import {
   formatRate,
   humanize,
   overallExplanation,
+  parcelCount,
   reportsText,
 } from './delivery-rate';
 
@@ -34,28 +35,6 @@ function when(iso: string | null): string {
   return iso
     ? new Date(iso).toLocaleString('en-BD', { dateStyle: 'medium', timeStyle: 'short' })
     : 'Never';
-}
-
-/**
- * A parcel count over the given couriers: "5", or "12+" when one of them only
- * says how many there are at least. Undefined when one gave no count at all.
- */
-function count(
-  couriers: CourierHistory[],
-  key: 'total' | 'delivered' | 'returned',
-): string | undefined {
-  let sum = 0;
-  let atLeast = false;
-  for (const c of couriers) {
-    const exact = c[`${key}Parcels`];
-    const value = exact ?? c.leastParcels?.[key];
-    if (value === undefined) {
-      return undefined;
-    }
-    sum += value;
-    atLeast ||= exact === null;
-  }
-  return couriers.length > 0 ? `${sum.toLocaleString()}${atLeast ? '+' : ''}` : undefined;
 }
 
 function announce({ courier, result, message }: CourierRefreshOutcome) {
@@ -209,9 +188,9 @@ function OverviewBody({
         }
         rate={overall.rate}
         level={overall.level}
-        total={count(withFigures, 'total')}
-        success={count(withFigures, 'delivered')}
-        cancelled={count(withFigures, 'returned')}
+        total={parcelCount(withFigures, 'total')}
+        success={parcelCount(withFigures, 'delivered')}
+        cancelled={parcelCount(withFigures, 'returned')}
       >
         <p>{refreshing ? 'Checking both couriers…' : overallExplanation(overall)}</p>
         <p>Last successful check: {when(lastChecked ?? null)}</p>
@@ -257,12 +236,13 @@ function CourierCard({ history: c }: { history: CourierHistory }) {
       }
       rate={c.successRate}
       level={c.level}
-      total={count([c], 'total') ?? c.volumeRange ?? undefined}
+      total={parcelCount([c], 'total') ?? c.volumeRange ?? undefined}
       success={
-        count([c], 'delivered') ?? (c.successRate === null ? undefined : formatRate(c.successRate))
+        parcelCount([c], 'delivered') ??
+        (c.successRate === null ? undefined : formatRate(c.successRate))
       }
       cancelled={
-        count([c], 'returned') ??
+        parcelCount([c], 'returned') ??
         (c.cancellationRate === null ? undefined : formatRate(c.cancellationRate))
       }
     >

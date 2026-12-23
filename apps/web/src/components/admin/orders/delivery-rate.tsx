@@ -2,12 +2,11 @@ import { StatusPill } from '@/components/ui/bento';
 import {
   COURIER_LABELS,
   type CourierHistory,
-  type DeliveryLevel,
+  type DeliveryOverview,
   type OverallDeliveryRate,
 } from '@/lib/api/couriers';
 
 const LEVEL_TONE = { high: 'success', medium: 'warning', low: 'danger' } as const;
-const LEVEL_LABEL = { high: 'High', medium: 'Medium', low: 'Low' } as const;
 
 /** 90 -> "90%", 89.22 -> "89.2%". */
 export function formatRate(rate: number): string {
@@ -31,6 +30,28 @@ export function reportsText({
   const reasons = Object.entries(fraudCategories ?? {}).sort(([, a], [, b]) => b - a);
   const about = reasons.map(([code, times]) => `${humanize(code)} (${times})`).join(', ');
   return `${fraudReports} merchant report${fraudReports === 1 ? '' : 's'}${about && `: ${about}`}`;
+}
+
+/**
+ * A parcel count over the given couriers: "5", or "12+" when one of them only
+ * says how many there are at least. Undefined when one gave no count at all.
+ */
+export function parcelCount(
+  couriers: CourierHistory[],
+  key: 'total' | 'delivered' | 'returned',
+): string | undefined {
+  let sum = 0;
+  let atLeast = false;
+  for (const c of couriers) {
+    const exact = c[`${key}Parcels`];
+    const value = exact ?? c.leastParcels?.[key];
+    if (value === undefined) {
+      return undefined;
+    }
+    sum += value;
+    atLeast ||= exact === null;
+  }
+  return couriers.length > 0 ? `${sum.toLocaleString()}${atLeast ? '+' : ''}` : undefined;
 }
 
 /** What the overall figure is based on, in words. */
@@ -73,71 +94,33 @@ export function courierExplanation(c: CourierHistory): string {
   }
 }
 
-function RatePill({
-  rate,
-  level,
-  text,
-  hint,
-  className,
-}: {
-  rate: number | null;
-  level: DeliveryLevel | null;
-  /** Shown in grey when there is no percentage. */
-  text?: string;
-  hint: string;
-  className?: string;
-}) {
-  const known = rate !== null && level !== null;
+/** The customer's overall delivery success: "80%" and "4/5" (delivered/finished). */
+export function DeliverySuccess({ delivery }: { delivery: DeliveryOverview | undefined }) {
+  const { rate, level, basis } = delivery?.overall ?? { rate: null, level: null, basis: null };
+  if (rate === null || level === null) {
+    const hint = overallExplanation({ rate, level, basis });
+    return (
+      <span className="text-sm text-gray-500" title={hint}>
+        N/A
+        <span className="sr-only">. {hint}</span>
+      </span>
+    );
+  }
+  const couriers = delivery?.couriers.filter((c) => c.status === 'ok') ?? [];
+  const delivered = parcelCount(couriers, 'delivered');
+  const total = parcelCount(couriers, 'total');
   return (
     <span
-      className="relative inline-block"
-      title={known ? `${LEVEL_LABEL[level]} delivery success. ${hint}` : hint}
+      className="inline-flex items-center gap-2 whitespace-nowrap tabular-nums"
+      title={couriers.map(courierExplanation).join('\n')}
     >
-      <StatusPill
-        tone={known ? LEVEL_TONE[level] : 'neutral'}
-        className={`whitespace-nowrap tabular-nums ${className ?? ''}`}
-      >
-        {known ? formatRate(rate) : (text ?? 'N/A')}
-        <span className="sr-only">. {hint}</span>
-      </StatusPill>
+      <StatusPill tone={LEVEL_TONE[level]}>{formatRate(rate)}</StatusPill>
+      {delivered && total && (
+        <span className="text-sm font-semibold text-gray-900">
+          {/* "12+/13+" would look like a real fraction next to the percentage. */}
+          {total.endsWith('+') ? `${total} parcels` : `${delivered}/${total}`}
+        </span>
+      )}
     </span>
-  );
-}
-
-export function CourierRatePill({ history }: { history: CourierHistory | undefined }) {
-  if (!history) {
-    return <RatePill rate={null} level={null} hint="Not checked yet." />;
-  }
-  const text =
-    history.status === 'no_history'
-      ? 'No history'
-      : history.status === 'ok' && history.customerRating
-        ? humanize(history.customerRating)
-        : 'N/A';
-  return (
-    <RatePill
-      rate={history.successRate}
-      level={history.level}
-      text={text}
-      hint={courierExplanation(history)}
-    />
-  );
-}
-
-export function OverallRatePill({
-  overall,
-  className,
-}: {
-  overall: OverallDeliveryRate | undefined;
-  className?: string;
-}) {
-  const value = overall ?? { rate: null, level: null, basis: null };
-  return (
-    <RatePill
-      rate={value.rate}
-      level={value.level}
-      hint={overallExplanation(value)}
-      className={className}
-    />
   );
 }
