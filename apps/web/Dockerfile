@@ -68,6 +68,15 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @ecommerce/web run build
 
 # ───────────────────────────────────────────────────────────
+# sharp, which next/image needs in production to resize pictures. Next.js
+# does not copy it into the standalone output.
+# ───────────────────────────────────────────────────────────
+FROM node:20-alpine AS sharp
+
+WORKDIR /sharp
+RUN npm install --no-audit --no-fund sharp@0.34.5
+
+# ───────────────────────────────────────────────────────────
 # Stage 3: Production runner
 # ───────────────────────────────────────────────────────────
 FROM node:20-alpine AS runner
@@ -89,6 +98,8 @@ RUN addgroup --system --gid 1001 nodejs && \
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/public ./apps/web/public
+COPY --from=sharp /sharp/node_modules /opt/sharp/node_modules
+ENV NEXT_SHARP_PATH=/opt/sharp/node_modules/sharp
 
 USER nextjs
 

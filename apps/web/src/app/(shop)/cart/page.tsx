@@ -156,6 +156,7 @@ function CartItemRow({ item }: CartItemRowProps) {
           alt={item.product.name}
           fill
           sizes="96px"
+          quality={90}
           className="object-cover transition-transform duration-500 group-hover:scale-105"
         />
       </div>

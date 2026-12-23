@@ -146,6 +146,7 @@ export default function ReviewStep({
                   alt={item.name}
                   fill
                   sizes="64px"
+                  quality={90}
                   className="object-cover"
                 />
               </div>
