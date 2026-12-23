@@ -236,6 +236,8 @@ export interface PlaceOrderResult {
   status: string;
   total: number;
   paymentMethod: string;
+  /** Something the customer should know, e.g. the order looks like a recent one. */
+  warning?: string;
 }
 
 /**
@@ -245,6 +247,7 @@ export async function placeOrder(
   payload: PlaceOrderPayload,
   sessionId?: string,
   idempotencyKey?: string,
+  captchaToken?: string | null,
 ): Promise<PlaceOrderResult> {
   const headers: Record<string, string> = {};
   if (sessionId) {
@@ -253,6 +256,9 @@ export async function placeOrder(
   // The same key on a retried submit returns the first order, not a second.
   if (idempotencyKey) {
     headers['Idempotency-Key'] = idempotencyKey;
+  }
+  if (captchaToken) {
+    headers['X-Captcha-Token'] = captchaToken;
   }
 
   const response = await apiClient.post<{

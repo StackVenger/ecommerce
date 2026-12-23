@@ -37,6 +37,7 @@ import { ProductQuestionsModule } from './product-questions/product-questions.mo
 import { ProductsModule } from './products/products.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { SearchModule } from './search/search.module';
+import { SecurityModule } from './security/security.module';
 import { SettingsModule } from './settings/settings.module';
 import { ShippingMethodsModule } from './shipping-methods/shipping-methods.module';
 import { ThemeModule } from './theme/theme.module';
@@ -99,6 +100,7 @@ import { WishlistModule } from './wishlist/wishlist.module';
     ProductQuestionsModule,
     ReviewsModule,
     SearchModule,
+    SecurityModule,
     SettingsModule,
     ShippingMethodsModule,
     ThemeModule,

@@ -1,14 +1,13 @@
-import { ConflictException, HttpException, NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 
-import { type CheckoutDto, PaymentMethod } from '../dto/checkout.dto';
-import { IdempotencyCache, parseIdempotencyKey } from '../idempotency';
+import { idempotencyHash, OrderIdempotencyService, parseIdempotencyKey } from '../idempotency';
 import {
-  ORDERS_PER_HOUR_LIMIT,
   OrdersService,
   dhakaDateStamp,
   normalizeBdPhone,
   randomOrderSuffix,
 } from '../orders.service';
+import { screeningStub } from '../../security/__tests__/screening-stub';
 
 function service(prisma: any) {
   return new OrdersService(
@@ -18,6 +17,7 @@ function service(prisma: any) {
     { emit: jest.fn() } as any,
     {} as any,
     {} as any,
+    screeningStub() as any,
   );
 }
 
@@ -98,29 +98,6 @@ describe('OrdersService.findGuestOrder', () => {
   });
 });
 
-/** SEC-03: unlimited guest COD orders could be placed by a script. */
-describe('OrdersService.createOrder hourly limit', () => {
-  const dto = {
-    shippingMethodId: 'standard',
-    paymentMethod: PaymentMethod.COD,
-    guestPhone: '+8801712345678',
-  } as CheckoutDto;
-
-  it(`refuses a phone number's order beyond ${ORDERS_PER_HOUR_LIMIT} an hour (429)`, async () => {
-    const prisma = { order: { count: jest.fn().mockResolvedValue(ORDERS_PER_HOUR_LIMIT) } };
-    const svc = service(prisma);
-    jest.spyOn(svc, 'validateCheckout').mockResolvedValue({ valid: true, errors: [] } as any);
-    const err = await svc.createOrder(dto, undefined, 'sess').catch((e) => e);
-    expect(err).toBeInstanceOf(HttpException);
-    expect(err.getStatus()).toBe(429);
-    expect(prisma.order.count).toHaveBeenCalledWith({
-      where: expect.objectContaining({
-        OR: [{ guestPhone: '01712345678' }, { shippingAddress: { phone: '01712345678' } }],
-      }),
-    });
-  });
-});
-
 /** BE-13: the last unit must go to exactly one buyer. */
 describe('stock commit', () => {
   it('turns a sale that would take stock below zero into a 409', async () => {
@@ -134,25 +111,42 @@ describe('stock commit', () => {
   });
 });
 
-describe('IdempotencyCache', () => {
-  it('returns the first result for a repeated key and runs the work once', async () => {
-    const cache = new IdempotencyCache<string>();
-    const work = jest.fn().mockResolvedValue('ORD-1');
-    const [a, b] = await Promise.all([cache.run('k', work), cache.run('k', work)]);
-    expect([a, b]).toEqual(['ORD-1', 'ORD-1']);
-    expect(work).toHaveBeenCalledTimes(1);
-  });
-
-  it('forgets a failed attempt so it can be retried', async () => {
-    const cache = new IdempotencyCache<string>();
-    await expect(cache.run('k', () => Promise.reject(new Error('x')))).rejects.toThrow();
-    await new Promise((r) => setImmediate(r));
-    await expect(cache.run('k', () => Promise.resolve('ok'))).resolves.toBe('ok');
-  });
-
+describe('Idempotency-Key', () => {
   it('accepts only sensible keys', () => {
     expect(parseIdempotencyKey('3f1c2d1e-6b8a-4c62-9d3e-0a1b2c3d4e5f')).not.toBeNull();
     expect(parseIdempotencyKey('short')).toBeNull();
     expect(parseIdempotencyKey(undefined)).toBeNull();
+  });
+
+  it('is tied to the buyer', () => {
+    expect(idempotencyHash('buyer-1', 'k')).not.toBe(idempotencyHash('buyer-2', 'k'));
+  });
+
+  const redis = { run: jest.fn().mockResolvedValue(null) } as any;
+
+  it('returns the saved order for a repeated key without creating another', async () => {
+    const order = { id: 'o1' };
+    const prisma = {
+      orderSecurityAssessment: { findUnique: jest.fn().mockResolvedValue({ order }) },
+    } as any;
+    const create = jest.fn();
+    await expect(new OrderIdempotencyService(prisma, redis).run('h', create)).resolves.toBe(order);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('gives a losing simultaneous request the winning order, and passes on real failures', async () => {
+    const findUnique = jest
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ order: 'won' });
+    const run = new OrderIdempotencyService(
+      { orderSecurityAssessment: { findUnique } } as any,
+      redis,
+    );
+    await expect(run.run('h', () => Promise.reject(new Error('unique')))).resolves.toBe('won');
+    findUnique.mockResolvedValue(null);
+    await expect(run.run('h', () => Promise.reject(new Error('sold out')))).rejects.toThrow(
+      'sold out',
+    );
   });
 });

@@ -2,6 +2,7 @@ import { type CheckoutDto, PaymentMethod } from '../dto/checkout.dto';
 import { OrdersService } from '../orders.service';
 import { SHIPPING_SETTINGS } from './shipping-fixtures';
 import { ShippingService } from '../shipping.service';
+import { screeningStub } from '../../security/__tests__/screening-stub';
 
 /**
  * Checkout business rules that the storefront promises customers:
@@ -58,6 +59,7 @@ describe('OrdersService.validateCheckout — checkout rules', () => {
       {} as any,
       {} as any,
       settings as any,
+      screeningStub() as any,
     );
     return { service };
   }

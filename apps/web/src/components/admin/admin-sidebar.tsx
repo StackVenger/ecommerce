@@ -10,6 +10,7 @@ import {
   // Palette,
   Settings,
   Shield,
+  ShieldAlert,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -72,6 +73,11 @@ const navigation: NavItem[] = [
       { label: 'All Customers', href: '/admin/customers' },
       { label: 'Reviews', href: '/admin/reviews' },
     ],
+  },
+  {
+    label: 'Security & Fraud Prevention',
+    href: '/admin/security',
+    icon: ShieldAlert,
   },
   {
     label: 'Content',

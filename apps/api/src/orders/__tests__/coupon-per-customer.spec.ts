@@ -1,5 +1,6 @@
 import { type CheckoutDto, PaymentMethod } from '../dto/checkout.dto';
 import { OrdersService } from '../orders.service';
+import { screeningStub } from '../../security/__tests__/screening-stub';
 
 /**
  * BE-14: checkout never applied a coupon's per-customer limit, and a guest
@@ -57,6 +58,7 @@ describe('OrdersService coupon limit per customer', () => {
       {} as any,
       {} as any,
       settings as any,
+      screeningStub() as any,
     );
     return { service, prisma };
   }

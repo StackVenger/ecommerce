@@ -21,6 +21,7 @@ import { toast } from 'sonner';
 import { CourierOverview } from '@/components/admin/orders/courier-overview';
 import { OrderStatusPill, PaymentStatusPill } from '@/components/admin/orders/order-status';
 import StatusUpdateDialog from '@/components/admin/orders/status-update-dialog';
+import { OrderRiskCard } from '@/components/admin/security/order-risk-card';
 import { EmptyState, LoadingState, PageHeader, SectionHeader } from '@/components/ui/bento';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
@@ -313,6 +314,8 @@ export default function AdminOrderDetailPage() {
           )}
         </div>
       </div>
+
+      <OrderRiskCard orderId={orderId} />
 
       <CourierOverview orderId={orderId} />
 

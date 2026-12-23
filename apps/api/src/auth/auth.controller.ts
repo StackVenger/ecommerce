@@ -155,9 +155,8 @@ export class AuthController {
   @Throttle({ default: { limit: 10, ttl: 15 * 60_000 } })
   @HttpCode(HttpStatus.OK)
   async login(@Body() dto: LoginDto, @Req() req: Request) {
-    const ipAddress = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip;
-
-    const result = await this.authService.login(dto, ipAddress);
+    // req.ip comes from the trusted proxy; the raw header can be forged.
+    const result = await this.authService.login(dto, req.ip);
 
     return {
       statusCode: HttpStatus.OK,

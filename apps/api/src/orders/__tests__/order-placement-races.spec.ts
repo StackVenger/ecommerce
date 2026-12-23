@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 
 import { type CheckoutDto, PaymentMethod } from '../dto/checkout.dto';
 import { OrdersService, isOrderNumberConflict } from '../orders.service';
+import { screeningStub } from '../../security/__tests__/screening-stub';
 
 /**
  * Two checkouts at the same moment used to get the same order number and the
@@ -52,10 +53,11 @@ describe('OrdersService.createOrder — concurrent placement', () => {
       events as any,
       {} as any,
       {} as any,
+      screeningStub() as any,
     );
     jest
       .spyOn(service, 'validateCheckout')
-      .mockResolvedValue({ valid: true, total: 2450, errors: [] } as any);
+      .mockResolvedValue({ valid: true, subtotal: 2450, total: 2450, errors: [] } as any);
     return { service, prisma };
   }
 

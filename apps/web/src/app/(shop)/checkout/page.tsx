@@ -8,11 +8,13 @@ import { toast } from 'sonner';
 
 import { CouponSignInPrompt, useCouponNeedsSignIn } from '@/components/cart/coupon-sign-in';
 import { useCheckoutSettings } from '@/components/checkout/checkout-settings';
+import { TurnstileCheck } from '@/components/checkout/turnstile-check';
 import { EmptyState, PageHeader } from '@/components/ui/bento';
 import { useAuth } from '@/hooks/use-auth';
 import { useCart } from '@/hooks/use-cart';
 import { getAddresses, type Address } from '@/lib/api/addresses';
 import { getSessionId, type CartItem } from '@/lib/api/cart';
+import { ApiClientError } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import {
   placeOrder,
@@ -21,6 +23,7 @@ import {
   type ShippingMethod,
   type ShippingZone,
 } from '@/lib/api/orders';
+import { getCheckoutSecurity } from '@/lib/api/security';
 import { BD_DIVISIONS } from '@/lib/bd-geography';
 import { formatAddressLocality, TRACK_CONTACT_KEY } from '@/lib/orders/format';
 
@@ -911,6 +914,13 @@ export default function CheckoutPage() {
   // One key per order attempt: a retried or double submit returns the same order.
   const orderAttemptKey = useRef(newAttemptKey());
   const checkoutSettings = useCheckoutSettings();
+  // The security check appears only when the server asks for it.
+  const [captcha, setCaptcha] = useState<{ siteKey: string; attempt: number } | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  useEffect(() => {
+    // Lets the server recognise this browser before the first order.
+    getCheckoutSecurity().catch(() => undefined);
+  }, []);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [checkoutMode, setCheckoutMode] = useState<'guest' | 'login'>('guest');
 
@@ -1354,11 +1364,14 @@ export default function CheckoutPage() {
       }
 
       const sessionId = isGuest ? getSessionId() : undefined;
-      const result = await placeOrder(payload, sessionId, orderAttemptKey.current);
+      const result = await placeOrder(payload, sessionId, orderAttemptKey.current, captchaToken);
       // The next order (after this one went through) gets a fresh key.
       orderAttemptKey.current = newAttemptKey();
 
       toast.success(`Order placed successfully! Order #${result.orderNumber}`);
+      if (result.warning) {
+        toast.warning(result.warning, { duration: 10_000 });
+      }
       await refreshCart();
 
       if (isGuest) {
@@ -1370,6 +1383,14 @@ export default function CheckoutPage() {
       }
     } catch (error) {
       toast.error(getApiErrorMessage(error, 'Failed to place order. Please try again.'));
+      const code = error instanceof ApiClientError ? error.code : '';
+      if (captcha || code === 'CAPTCHA_REQUIRED') {
+        // A token works once, so every new attempt needs a new check.
+        setCaptchaToken(null);
+        const siteKey =
+          captcha?.siteKey ?? (await getCheckoutSecurity().catch(() => null))?.siteKey;
+        setCaptcha((prev) => (siteKey ? { siteKey, attempt: (prev?.attempt ?? 0) + 1 } : null));
+      }
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
@@ -1811,6 +1832,19 @@ export default function CheckoutPage() {
               )}
             </div>
 
+            {captcha && (
+              <div className="mb-6">
+                <p className="mb-2 text-sm font-medium text-gray-800">
+                  Complete this quick security check, then place your order.
+                </p>
+                <TurnstileCheck
+                  key={captcha.attempt}
+                  siteKey={captcha.siteKey}
+                  onToken={setCaptchaToken}
+                />
+              </div>
+            )}
+
             <div className="flex flex-col-reverse gap-3 border-t border-foreground/[0.04] pt-6 sm:flex-row sm:items-center sm:justify-between">
               <button
                 type="button"
@@ -1822,7 +1856,7 @@ export default function CheckoutPage() {
               <button
                 type="button"
                 onClick={handlePlaceOrder}
-                disabled={isSubmitting}
+                disabled={isSubmitting || (captcha !== null && !captchaToken)}
                 aria-disabled={!termsAccepted || isSubmitting}
                 className={`btn btn-lg w-full sm:w-auto ${
                   termsAccepted && !isSubmitting ? 'btn-primary' : 'bg-gray-200 text-gray-500'

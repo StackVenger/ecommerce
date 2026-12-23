@@ -52,6 +52,7 @@ const RULES: Record<string, Rule> = {
   coupons: { view: Permission.COUPONS_VIEW, edit: Permission.COUPONS_EDIT },
   dashboard: { view: Permission.REPORTS_VIEW, edit: Permission.REPORTS_VIEW },
   analytics: { view: Permission.REPORTS_VIEW, edit: Permission.REPORTS_VIEW },
+  security: { view: Permission.SECURITY_VIEW, edit: Permission.SECURITY_EDIT },
   'audit-logs': { view: Permission.AUDIT_VIEW, edit: Permission.AUDIT_VIEW },
 };
 

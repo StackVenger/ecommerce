@@ -22,8 +22,10 @@ async function bootstrap(): Promise<void> {
 
   // nginx is the one proxy in front of the API: trust exactly one hop, so
   // req.ip is the customer's address (rate limits work per customer) and a
-  // spoofed X-Forwarded-For sent by the client cannot change it.
-  app.set('trust proxy', 1);
+  // spoofed X-Forwarded-For sent by the client cannot change it. Raise
+  // TRUST_PROXY_HOPS when another proxy (e.g. Cloudflare) is put in front.
+  const proxyHops = Number(configService.get<string>('TRUST_PROXY_HOPS', '1'));
+  app.set('trust proxy', Number.isInteger(proxyHops) && proxyHops >= 0 ? proxyHops : 1);
   app.disable('x-powered-by');
   app.use(correlationId);
   app.use(securityHeaders);
@@ -52,7 +54,14 @@ async function bootstrap(): Promise<void> {
   app.enableCors({
     origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Session-Id', 'Idempotency-Key'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'Accept',
+      'X-Session-Id',
+      'Idempotency-Key',
+      'X-Captcha-Token',
+    ],
     exposedHeaders: ['X-Correlation-Id'],
     credentials: true,
     maxAge: 86400,
