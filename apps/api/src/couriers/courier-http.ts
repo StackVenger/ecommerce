@@ -1,4 +1,5 @@
 import { CourierApiError } from './courier-types';
+import { pointsToPublicHost } from './courier-urls';
 
 export const COURIER_TIMEOUT_MS = 8_000;
 const RETRY_DELAY_MS = 400;
@@ -22,6 +23,10 @@ export interface CourierReply {
  * same, and Steadfast locks an account out after repeated 401s.
  */
 export async function courierFetch(req: CourierRequest): Promise<CourierReply> {
+  // A name that can't be looked up is refused as well.
+  if (!(await pointsToPublicHost(req.url).catch(() => false))) {
+    throw new CourierApiError('UNAVAILABLE', `Could not reach ${req.courier}.`);
+  }
   for (let attempt = 1; ; attempt++) {
     let failure: CourierApiError;
     try {
