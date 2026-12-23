@@ -1104,12 +1104,16 @@ model CustomerCourierHistory {
   deliveredParcels Int?
   returnedParcels  Int?
   successRate      Decimal?            @db.Decimal(5, 2)
+  /// Reported on its own (rounded down), never 100 minus successRate.
+  cancellationRate Decimal?            @db.Decimal(5, 2)
   /// The courier's own volume wording when it gives no count, e.g. "10+".
   volumeRange      String?
   riskLevel        String?
   riskScore        Decimal?            @db.Decimal(6, 2)
   customerRating   String?
   fraudReports     Int?
+  /// What the reports were about: { "refused": 1 }. May add up to less than fraudReports.
+  fraudCategories  Json?
   /// Outcome of the latest attempt; the figures above are from lastCheckedAt.
   lookupStatus     CourierLookupStatus
   lookupError      String?

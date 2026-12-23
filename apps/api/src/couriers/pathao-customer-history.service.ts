@@ -153,6 +153,8 @@ export function parsePathaoSuccess(json: Record<string, unknown>): CourierLookup
       riskScore: null,
       customerRating: rating,
       fraudReports: null,
+      cancellationRate: null,
+      fraudCategories: null,
     },
   };
 }

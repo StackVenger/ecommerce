@@ -20,7 +20,13 @@ import {
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 
-import { courierExplanation, formatRate, humanize, overallExplanation } from './delivery-rate';
+import {
+  courierExplanation,
+  formatRate,
+  humanize,
+  overallExplanation,
+  reportsText,
+} from './delivery-rate';
 
 const NOT_GIVEN = 'Not given';
 
@@ -212,8 +218,7 @@ function CourierCard({ history: c }: { history: CourierHistory }) {
     c.customerRating && humanize(c.customerRating),
     c.riskLevel && `${humanize(c.riskLevel)} risk`,
     c.riskScore !== null && `Risk score ${c.riskScore}`,
-    c.fraudReports !== null &&
-      `${c.fraudReports} merchant report${c.fraudReports === 1 ? '' : 's'}`,
+    reportsText(c),
   ].filter(Boolean);
 
   return (
@@ -242,7 +247,10 @@ function CourierCard({ history: c }: { history: CourierHistory }) {
       level={c.level}
       total={c.totalParcels?.toLocaleString() ?? c.volumeRange ?? undefined}
       success={c.deliveredParcels?.toLocaleString()}
-      cancelled={c.returnedParcels?.toLocaleString()}
+      cancelled={
+        c.returnedParcels?.toLocaleString() ??
+        (c.cancellationRate === null ? undefined : formatRate(c.cancellationRate))
+      }
     >
       {c.status === 'ok' ? (
         <>
@@ -250,7 +258,7 @@ function CourierCard({ history: c }: { history: CourierHistory }) {
           {c.error && <p className="text-amber-700">Showing the earlier result. {c.error}</p>}
         </>
       ) : (
-        <p>
+        <p className={c.fraudReports ? 'font-medium text-rose-600' : undefined}>
           {c.status === 'not_checked'
             ? `Not checked with ${name} yet. Press the refresh button on the Overall card.`
             : courierExplanation(c)}

@@ -89,11 +89,25 @@ export function parseSteadfastScore(json: Record<string, unknown>): CourierLooku
       deliveredParcels: delivered,
       returnedParcels: returned,
       successRate,
+      cancellationRate: hasRate ? cancelRatio : null,
       volumeRange: toText(json.volume_range),
       riskLevel: toText(json.level),
       riskScore: json.score === null || json.score === undefined ? null : toPercent(json.score),
       customerRating: null,
       fraudReports: toCount(json.total_reports),
+      fraudCategories: toCategories(json.fraud_categories),
     },
   };
+}
+
+/** { no_response: 3 } as sent, worst first; null for none (sent as []). */
+function toCategories(value: unknown): Record<string, number> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+  const entries = Object.entries(value)
+    .map(([code, times]) => [code.slice(0, 60), toCount(times)] as const)
+    .filter((e): e is readonly [string, number] => !!e[1])
+    .slice(0, 20);
+  return entries.length > 0 ? Object.fromEntries(entries) : null;
 }

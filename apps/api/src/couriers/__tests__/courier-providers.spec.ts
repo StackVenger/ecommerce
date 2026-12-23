@@ -64,6 +64,40 @@ describe('Steadfast', () => {
     });
   });
 
+  it('keeps the cancellation ratio and what the reports were about', () => {
+    const { stats } = parseSteadfastScore({
+      ...score,
+      delivery_ratio: 92,
+      cancellation_ratio: 7,
+      total_reports: 5,
+      fraud_categories: { no_response: 3, refused: 1 },
+    });
+    expect(stats).toMatchObject({
+      successRate: 92,
+      cancellationRate: 7,
+      fraudReports: 5,
+      fraudCategories: { no_response: 3, refused: 1 },
+    });
+    expect(
+      parseSteadfastScore({ ...score, fraud_categories: [] }).stats.fraudCategories,
+    ).toBeNull();
+  });
+
+  it('null ratios are unknown, not a clean record, and reports are still kept', () => {
+    expect(
+      parseSteadfastScore({
+        ...score,
+        delivery_ratio: null,
+        cancellation_ratio: null,
+        return_ratio: null,
+        volume_range: null,
+      }),
+    ).toMatchObject({
+      hasHistory: false,
+      stats: { successRate: null, cancellationRate: null, fraudReports: 2 },
+    });
+  });
+
   it('treats 0/0 as no history, and 0/100 as a real 0%', () => {
     expect(
       parseSteadfastScore({ ...score, delivery_ratio: 0, cancellation_ratio: 0, return_ratio: 0 }),

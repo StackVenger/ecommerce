@@ -253,6 +253,28 @@ describe('customer lookups', () => {
     expect(overview.couriers[0]).toMatchObject({ status: 'no_history', successRate: null });
   });
 
+  it('shows merchant reports even without parcels, next to earlier figures too', async () => {
+    const t = setup();
+    await t.enableBoth();
+    await t.history.checkForOrder('o1');
+    const stats = { ...EMPTY_STATS, fraudReports: 2, fraudCategories: { refused: 2 } };
+    t.steadfast.lookup.mockResolvedValue({ hasHistory: false, stats });
+    t.expire();
+    const known = await t.history.refreshForOrder('o1');
+    expect(known.overview.couriers[1]).toMatchObject({
+      status: 'ok',
+      successRate: 90,
+      fraudReports: 2,
+      fraudCategories: { refused: 2 },
+    });
+
+    const fresh = setup();
+    await fresh.enableBoth();
+    fresh.steadfast.lookup.mockResolvedValue({ hasHistory: false, stats });
+    const { overview } = await fresh.history.refreshForOrder('o1');
+    expect(overview.couriers[1]).toMatchObject({ status: 'no_history', fraudReports: 2 });
+  });
+
   it('stops calling after rejected keys or a reached limit', async () => {
     const t = setup();
     await t.enableBoth();
