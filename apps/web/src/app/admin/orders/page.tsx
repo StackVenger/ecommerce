@@ -1,20 +1,29 @@
 'use client';
 
-import { Download, Filter, Search, ShoppingBag, X } from 'lucide-react';
+import { Download, Filter, Plus, Search, ShoppingBag, X } from 'lucide-react';
+import Link from 'next/link';
 import React, { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 
 import { ListPagination } from '@/components/admin/list-pagination';
 import { DeliverySuccess } from '@/components/admin/orders/delivery-rate';
-import { OrderStatusPill, PaymentStatusPill } from '@/components/admin/orders/order-status';
+import {
+  OrderSourcePill,
+  OrderStatusPill,
+  PaymentStatusPill,
+} from '@/components/admin/orders/order-status';
 import { EmptyState, LoadingState, PageHeader } from '@/components/ui/bento';
+import { useAuth } from '@/hooks/use-auth';
+import { hasPermission } from '@/lib/admin/access';
 import { apiClient } from '@/lib/api/client';
 import { type DeliveryOverview } from '@/lib/api/couriers';
 import { getApiErrorMessage } from '@/lib/api/errors';
+import { ORDER_SOURCES, type OrderSource } from '@/lib/orders/source';
 
 interface Order {
   id: string;
   orderNumber: string;
+  source: OrderSource;
   customer: {
     name: string;
     email: string;
@@ -46,6 +55,7 @@ type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED' | 'PARTIALLY_REF
 interface OrderFilters {
   search: string;
   status: OrderStatus | '';
+  source: OrderSource | '';
   paymentStatus: PaymentStatus | '';
   dateFrom: string;
   dateTo: string;
@@ -85,6 +95,7 @@ function formatBDT(amount: number): string {
 }
 
 export default function AdminOrdersPage() {
+  const { user } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedOrders, setSelectedOrders] = useState<Set<string>>(new Set());
@@ -92,6 +103,7 @@ export default function AdminOrdersPage() {
   const [filters, setFilters] = useState<OrderFilters>({
     search: '',
     status: '',
+    source: '',
     paymentStatus: '',
     dateFrom: '',
     dateTo: '',
@@ -119,6 +131,9 @@ export default function AdminOrdersPage() {
       if (filters.search) {
         params.set('search', filters.search);
       }
+      if (filters.source) {
+        params.set('source', filters.source);
+      }
       if (filters.status) {
         params.set('status', filters.status);
       }
@@ -144,6 +159,7 @@ export default function AdminOrdersPage() {
       const mappedOrders = rawOrders.map((o: any) => ({
         id: o.id,
         orderNumber: o.orderNumber,
+        source: o.source ?? 'WEBSITE',
         customer: o.customer ?? {
           name: o.user ? `${o.user.firstName ?? ''} ${o.user.lastName ?? ''}`.trim() : 'Unknown',
           email: o.user?.email ?? '',
@@ -200,6 +216,9 @@ export default function AdminOrdersPage() {
   const handleExportCSV = async () => {
     try {
       const params = new URLSearchParams();
+      if (filters.source) {
+        params.set('source', filters.source);
+      }
       if (filters.status) {
         params.set('status', filters.status);
       }
@@ -297,6 +316,7 @@ export default function AdminOrdersPage() {
     setFilters({
       search: '',
       status: '',
+      source: '',
       paymentStatus: '',
       dateFrom: '',
       dateTo: '',
@@ -314,10 +334,18 @@ export default function AdminOrdersPage() {
         title="Orders"
         description="Manage and track all customer orders"
         actions={
-          <button type="button" onClick={handleExportCSV} className="btn btn-secondary">
-            <Download className="h-4 w-4" strokeWidth={2.5} />
-            Export CSV
-          </button>
+          <>
+            <button type="button" onClick={handleExportCSV} className="btn btn-secondary">
+              <Download className="h-4 w-4" strokeWidth={2.5} />
+              Export CSV
+            </button>
+            {hasPermission(user, 'orders:edit') && (
+              <Link href="/admin/orders/new" className="btn btn-primary">
+                <Plus className="h-4 w-4" strokeWidth={2.5} />
+                Create Order
+              </Link>
+            )}
+          </>
         }
       />
 
@@ -372,11 +400,27 @@ export default function AdminOrdersPage() {
                 </option>
               ))}
             </select>
+            <select
+              value={filters.source}
+              aria-label="Filter by source"
+              onChange={(e) => {
+                setFilters((prev) => ({ ...prev, source: e.target.value as OrderSource | '' }));
+                setPagination((prev) => ({ ...prev, page: 1 }));
+              }}
+              className="field-input border-transparent bg-gray-50 shadow-none sm:w-40"
+            >
+              <option value="">All Sources</option>
+              {Object.entries(ORDER_SOURCES).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               onClick={() => setShowFilters(!showFilters)}
               aria-expanded={showFilters}
-              className={`btn col-span-2 ${showFilters ? 'btn-primary' : 'btn-soft'}`}
+              className={`btn ${showFilters ? 'btn-primary' : 'btn-soft'}`}
             >
               <Filter className="h-4 w-4" strokeWidth={2.5} />
               Filters
@@ -450,7 +494,7 @@ export default function AdminOrdersPage() {
       {/* Orders Table */}
       <div className="bento-card overflow-hidden p-2 sm:p-4">
         <div className="overflow-x-auto">
-          <table className="bento-table min-w-[1120px]">
+          <table className="bento-table min-w-[1220px]">
             <thead>
               <tr>
                 <th className="w-10 pl-4">
@@ -463,6 +507,7 @@ export default function AdminOrdersPage() {
                   />
                 </th>
                 <th>Order</th>
+                <th>Source</th>
                 <th>Customer</th>
                 <th>Phone</th>
                 <th>Delivery success</th>
@@ -476,13 +521,13 @@ export default function AdminOrdersPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={10}>
+                  <td colSpan={11}>
                     <LoadingState label="Loading orders" />
                   </td>
                 </tr>
               ) : orders.length === 0 ? (
                 <tr>
-                  <td colSpan={10}>
+                  <td colSpan={11}>
                     <EmptyState
                       bare
                       icon={ShoppingBag}
@@ -514,6 +559,9 @@ export default function AdminOrdersPage() {
                       <div className="mt-1 md:hidden">
                         <DeliverySuccess delivery={order.delivery} />
                       </div>
+                    </td>
+                    <td>
+                      <OrderSourcePill source={order.source} />
                     </td>
                     <td>
                       <div className="flex items-center gap-3">

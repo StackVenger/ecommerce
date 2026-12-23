@@ -20,6 +20,7 @@ import { Throttle } from '@nestjs/throttler';
 import { Request, Response } from 'express';
 
 import { CheckoutDto } from './dto/checkout.dto';
+import { ManualOrderDto } from './dto/manual-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { idempotencyHash, OrderIdempotencyService, parseIdempotencyKey } from './idempotency';
 import { InvoiceService } from './invoice.service';
@@ -239,6 +240,7 @@ export class OrdersController {
     @Query('maxAmount') maxAmount?: string,
     @Query('sortBy') sortBy?: string,
     @Query('sortOrder') sortOrder?: string,
+    @Query('source') source?: string,
   ) {
     const minAmountNum =
       minAmount !== undefined && minAmount !== '' ? Number(minAmount) : undefined;
@@ -248,6 +250,7 @@ export class OrdersController {
       page,
       limit,
       status,
+      source,
       paymentStatus,
       search,
       dateFrom,
@@ -268,6 +271,19 @@ export class OrdersController {
   }
 
   /**
+   * Enter an order that came from social media, by phone or in person.
+   * Staff with a custom role need orders:edit (common/auth/permissions.ts).
+   *
+   * POST /admin/orders
+   */
+  @Post('admin/orders')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  async createManualOrder(@Body() dto: ManualOrderDto) {
+    return this.ordersService.createManualOrder(dto);
+  }
+
+  /**
    * Export filtered orders as CSV. Declared before `admin/orders/:id`
    * so Nest's path matcher resolves the literal `export` segment first
    * instead of treating it as an :id.
@@ -283,6 +299,7 @@ export class OrdersController {
     @Query('dateFrom') dateFrom: string | undefined,
     @Query('dateTo') dateTo: string | undefined,
     @Query('ids') ids: string | undefined,
+    @Query('source') source: string | undefined,
     @Res() res: Response,
   ) {
     const idList = ids
@@ -293,6 +310,7 @@ export class OrdersController {
       : undefined;
     const csv = await this.ordersService.exportOrdersCsv({
       status,
+      source,
       paymentStatus,
       dateFrom,
       dateTo,

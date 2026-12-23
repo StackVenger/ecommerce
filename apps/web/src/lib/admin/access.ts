@@ -16,6 +16,7 @@ const PAGE_RULES: Array<{ prefix: string; exact?: boolean; permission: string }>
   { prefix: '/admin/categories', permission: 'products:view' },
   { prefix: '/admin/brands', permission: 'products:view' },
   { prefix: '/admin/questions', permission: 'products:view' },
+  { prefix: '/admin/orders/new', permission: 'orders:edit' },
   { prefix: '/admin/orders', permission: 'orders:view' },
   { prefix: '/admin/customers', permission: 'users:view' },
   { prefix: '/admin/users', permission: 'users:view' },
