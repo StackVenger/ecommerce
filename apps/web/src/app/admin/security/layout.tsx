@@ -9,7 +9,7 @@ const TABS = [
   { label: 'Orders', href: '/admin/security/orders' },
   { label: 'Blacklist', href: '/admin/security/blacklist' },
   { label: 'Devices', href: '/admin/security/devices' },
-  { label: 'Activity log', href: '/admin/security/logs' },
+  { label: 'Activity log', href: '/admin/security/activity' },
   { label: 'Settings', href: '/admin/security/settings' },
 ];
 
