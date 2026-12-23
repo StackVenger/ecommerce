@@ -4,6 +4,7 @@ import { Check, Heart, ShoppingCart, Trash2, Package, Tag } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, useCallback } from 'react';
 
+import { ProductCouponTag } from '@/components/products/product-coupon';
 import { EmptyState, PageHeader, SkeletonBlock } from '@/components/ui/bento';
 import { useCart } from '@/hooks/use-cart';
 import {
@@ -120,6 +121,12 @@ export default function WishlistPage() {
                     {discount && (
                       <span className="sale-tag absolute left-3 top-3 z-10">-{discount}%</span>
                     )}
+
+                    <ProductCouponTag
+                      href={`/products/${product.slug}`}
+                      price={product.price}
+                      className="absolute bottom-2 left-2 z-10 max-w-[calc(100%-1rem)]"
+                    />
 
                     {!product.inStock && (
                       <div className="absolute inset-0 flex items-center justify-center bg-black/30">

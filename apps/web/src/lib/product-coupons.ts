@@ -15,29 +15,42 @@ export interface ProductCouponOffer {
   products: { id: string; slug: string }[];
 }
 
-type OfferIndex = Map<string, ProductCouponOffer>;
+type OfferIndex = Map<string, ProductCouponOffer[]>;
 
-const REFRESH_MS = 5 * 60 * 1000;
+const NO_OFFERS: ProductCouponOffer[] = [];
+const REFRESH_MS = 60 * 1000;
 let cache: { at: number; index: OfferIndex } | null = null;
 let pending: Promise<OfferIndex> | null = null;
 
-/** Best offer per product id and per slug (the list comes biggest first). */
+/** Every offer per product id and per slug, in the order of the list. */
 export function indexOffers(offers: ProductCouponOffer[]): OfferIndex {
   const index: OfferIndex = new Map();
   for (const offer of offers) {
-    for (const p of offer.products) {
-      if (!index.has(p.id)) {
-        index.set(p.id, offer);
-      }
-      if (!index.has(p.slug)) {
-        index.set(p.slug, offer);
-      }
+    for (const key of new Set(offer.products.flatMap((p) => [p.id, p.slug]))) {
+      index.set(key, [...(index.get(key) ?? []), offer]);
     }
   }
   return index;
 }
 
-/** One shared request for every card on the page, refreshed every 5 minutes. */
+/** What an offer takes off one piece at this price; 0 below its minimum. */
+function savingAt(offer: ProductCouponOffer, price: number): number {
+  if (offer.minOrderAmount && price < offer.minOrderAmount) {
+    return 0;
+  }
+  const saving = offer.type === 'PERCENTAGE' ? (price * offer.value) / 100 : offer.value;
+  return Math.min(saving, price, offer.maxDiscount || Infinity);
+}
+
+/** The offer that saves the most on one piece (the first one on a tie). */
+export function bestOffer(offers: ProductCouponOffer[], price: number): ProductCouponOffer | null {
+  return offers.reduce<ProductCouponOffer | null>(
+    (best, offer) => (best && savingAt(best, price) >= savingAt(offer, price) ? best : offer),
+    null,
+  );
+}
+
+/** One shared request for every card on the page, refreshed every minute. */
 function loadOffers(): Promise<OfferIndex> {
   if (cache && Date.now() - cache.at < REFRESH_MS) {
     return Promise.resolve(cache.index);
@@ -45,11 +58,14 @@ function loadOffers(): Promise<OfferIndex> {
   pending ??= apiClient
     .get<{ data: ProductCouponOffer[] }>('/coupons/product-offers')
     .then(({ data }) => indexOffers(data.data ?? []))
-    .catch(() => new Map() as OfferIndex)
     .then((index) => {
       cache = { at: Date.now(), index };
-      pending = null;
       return index;
+    })
+    // Not remembered: the next card or page tries again.
+    .catch(() => cache?.index ?? (new Map() as OfferIndex))
+    .finally(() => {
+      pending = null;
     });
   return pending;
 }
@@ -60,26 +76,25 @@ export function slugFromHref(href: string): string | null {
   return match?.[1] ? decodeURIComponent(match[1]) : null;
 }
 
-/** The coupon for a product (by id or slug), or null. */
-export function useProductCoupon(key: string | null | undefined): ProductCouponOffer | null {
-  const [offer, setOffer] = useState<ProductCouponOffer | null>(
-    () => (key && cache?.index.get(key)) || null,
-  );
+/** Every coupon for a product (by id or slug). */
+export function useProductCoupons(key: string | null | undefined): ProductCouponOffer[] {
+  const [offers, setOffers] = useState<ProductCouponOffer[]>(NO_OFFERS);
   useEffect(() => {
+    let alive = true;
     if (!key) {
+      setOffers(NO_OFFERS);
       return;
     }
-    let alive = true;
     void loadOffers().then((index) => {
       if (alive) {
-        setOffer(index.get(key) ?? null);
+        setOffers(index.get(key) ?? NO_OFFERS);
       }
     });
     return () => {
       alive = false;
     };
   }, [key]);
-  return offer;
+  return offers;
 }
 
 /** "৳100 off" / "10% off". */
@@ -87,4 +102,13 @@ export function couponOfferLabel(offer: Pick<ProductCouponOffer, 'type' | 'value
   return offer.type === 'PERCENTAGE'
     ? `${Number(offer.value)}% off`
     : `৳${Number(offer.value).toLocaleString('en-US')} off`;
+}
+
+/** Short text for a product card: "50% off up to ৳800". */
+export function couponShortLabel(
+  offer: Pick<ProductCouponOffer, 'type' | 'value' | 'maxDiscount'>,
+): string {
+  return offer.type === 'PERCENTAGE' && offer.maxDiscount
+    ? `${couponOfferLabel(offer)} up to ৳${offer.maxDiscount.toLocaleString('en-US')}`
+    : couponOfferLabel(offer);
 }
