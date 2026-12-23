@@ -83,6 +83,30 @@ export function getRefreshToken(): string | null {
   return getCookie(REFRESH_TOKEN_KEY);
 }
 
+/** Convert a duration string like '1d' or '7d' to seconds. Returns undefined for unrecognised formats. */
+export function parseDurationToSeconds(duration: string | undefined): number | undefined {
+  if (!duration) {
+    return undefined;
+  }
+  const match = duration.match(/^(\d+)([dhms])$/);
+  if (!match) {
+    return undefined;
+  }
+  const value = parseInt(match[1], 10);
+  switch (match[2]) {
+    case 'd':
+      return value * 86400;
+    case 'h':
+      return value * 3600;
+    case 'm':
+      return value * 60;
+    case 's':
+      return value;
+    default:
+      return undefined;
+  }
+}
+
 /**
  * Store both tokens in cookies with appropriate expiry.
  *
@@ -100,7 +124,7 @@ export function setTokens(
   const accessMaxAge = Math.max(expiresIn - 30, 60); // at least 60 s
   setCookie(ACCESS_TOKEN_KEY, accessToken, accessMaxAge);
 
-  // Refresh token — max-age matches the actual JWT lifetime (7 days)
+  // Refresh token — max-age matches the actual JWT lifetime (1 or 7 days)
   setCookie(REFRESH_TOKEN_KEY, refreshToken, refreshMaxAge);
 }
 

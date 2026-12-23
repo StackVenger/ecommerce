@@ -15,7 +15,12 @@ interface RefreshPayload {
   /** Session id and version; both missing on tokens from before sessions. */
   sid?: string;
   ver?: number;
+  /** Signed in without "remember me". */
+  brief?: boolean;
 }
+
+/** The same for a login without "remember me". */
+const BRIEF_LIFETIME = '1d';
 
 /**
  * How long a just-replaced refresh token still works: a second tab, or a
@@ -39,7 +44,7 @@ interface TokenUser {
 export class SessionsService {
   private readonly logger = new Logger(SessionsService.name);
   private readonly refreshSecret: string;
-  /** How long a login lasts, counted from the last renewal. */
+  /** How long a remembered login lasts, counted from the last renewal. */
   private readonly lifetime: string;
 
   constructor(
@@ -54,14 +59,14 @@ export class SessionsService {
     this.lifetime = config.get<string>('JWT_REFRESH_EXPIRES_IN', '7d');
   }
 
-  /** Sign a browser in. */
-  async start(user: TokenUser) {
+  /** Sign a browser in: for 7 days when remembered, otherwise for 1 day. */
+  async start(user: TokenUser, { remember = true } = {}) {
     // Ended or expired sessions are of no use once their tokens have expired.
     await this.prisma.userSession.deleteMany({
       where: { userId: user.id, expiresAt: { lt: new Date() } },
     });
     const id = randomUUID();
-    const tokens = await this.sign(user, id, 0);
+    const tokens = await this.sign(user, id, 0, !remember);
     await this.prisma.userSession.create({
       data: { id, userId: user.id, expiresAt: this.expiryOf(tokens.refreshToken) },
     });
@@ -125,7 +130,7 @@ export class SessionsService {
       }
     }
 
-    const tokens = await this.sign(user, sid, sent + 1);
+    const tokens = await this.sign(user, sid, sent + 1, payload.brief === true);
     const expiresAt = this.expiryOf(tokens.refreshToken);
     // Never shortened: an ended session must be remembered as long as its
     // longest-lived token.
@@ -185,16 +190,17 @@ export class SessionsService {
     return id;
   }
 
-  private async sign(user: TokenUser, sid: string, ver: number) {
+  private async sign(user: TokenUser, sid: string, ver: number, brief: boolean) {
+    const lifetime = brief ? BRIEF_LIFETIME : this.lifetime;
     const claims = { sub: user.id, email: user.email, role: user.role, sid };
     const [accessToken, refreshToken] = await Promise.all([
       this.jwt.signAsync(claims),
       this.jwt.signAsync(
-        { ...claims, ver },
-        { secret: this.refreshSecret, expiresIn: this.lifetime },
+        { ...claims, ver, ...(brief ? { brief } : {}) },
+        { secret: this.refreshSecret, expiresIn: lifetime },
       ),
     ]);
-    return { accessToken, refreshToken, refreshExpiresIn: this.lifetime };
+    return { accessToken, refreshToken, refreshExpiresIn: lifetime };
   }
 
   private expiryOf(token: string): Date {
