@@ -64,7 +64,7 @@ export class ReviewsService {
         isVerified: true,
       },
       include: {
-        user: { select: { id: true, firstName: true, lastName: true } },
+        user: { select: { id: true, firstName: true, lastName: true, avatar: true } },
         product: { select: { name: true } },
       },
     });
@@ -90,7 +90,7 @@ export class ReviewsService {
     const review = await this.prisma.review.findUnique({
       where: { id },
       include: {
-        user: { select: { id: true, firstName: true, lastName: true } },
+        user: { select: { id: true, firstName: true, lastName: true, avatar: true } },
         product: { select: { id: true, name: true, slug: true } },
       },
     });
@@ -203,7 +203,7 @@ export class ReviewsService {
         skip,
         take: limit,
         include: {
-          user: { select: { id: true, firstName: true, lastName: true } },
+          user: { select: { id: true, firstName: true, lastName: true, avatar: true } },
           // When a viewer is signed in, surface whether they've already
           // upvoted each review so the UI can render the thumb as filled.
           ...(currentUserId

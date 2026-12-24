@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { useAuth } from '@/hooks/use-auth';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import {
@@ -204,12 +205,7 @@ export function ProductQuestions({ productId, productSlug }: Props) {
               className="space-y-3 px-5 py-5 text-sm transition-colors hover:bg-gray-50/60 sm:px-8"
             >
               <div className="flex gap-3">
-                <span
-                  className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl bg-primary text-xs font-black text-white shadow-brand-glow"
-                  aria-label="Question"
-                >
-                  Q
-                </span>
+                <UserAvatar src={q.user?.avatar} className="h-8 w-8" />
                 <div className="min-w-0">
                   <p className="whitespace-pre-line font-bold text-gray-900">{q.question}</p>
                   <p className="mt-1 text-[11px] font-bold text-gray-400">

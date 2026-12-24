@@ -192,6 +192,7 @@ export class AuthService {
         role: true,
         status: true,
         emailVerified: true,
+        avatar: true,
         createdAt: true,
       },
     });
@@ -743,9 +744,6 @@ export class AuthService {
     }
     if (dto.phone !== undefined) {
       updateData.phone = dto.phone;
-    }
-    if (dto.avatar !== undefined) {
-      updateData.avatar = dto.avatar;
     }
     if (dto.dateOfBirth !== undefined) {
       updateData.dateOfBirth = new Date(dto.dateOfBirth);

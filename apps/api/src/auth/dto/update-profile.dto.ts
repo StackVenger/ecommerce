@@ -35,11 +35,6 @@ export class UpdateProfileDto {
   phone?: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(500, { message: 'Avatar URL must not exceed 500 characters' })
-  avatar?: string;
-
-  @IsOptional()
   @IsDateString({}, { message: 'Please provide a valid date of birth' })
   dateOfBirth?: string;
 

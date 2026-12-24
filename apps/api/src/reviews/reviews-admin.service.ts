@@ -30,7 +30,9 @@ export class ReviewsAdminService {
         skip,
         take: Number(limit),
         include: {
-          user: { select: { id: true, firstName: true, lastName: true, email: true } },
+          user: {
+            select: { id: true, firstName: true, lastName: true, email: true, avatar: true },
+          },
           product: {
             select: {
               id: true,

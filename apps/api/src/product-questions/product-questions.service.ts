@@ -32,7 +32,7 @@ export class ProductQuestionsService {
         question: dto.question.trim(),
       },
       include: {
-        user: { select: { id: true, firstName: true, lastName: true } },
+        user: { select: { id: true, firstName: true, lastName: true, avatar: true } },
       },
     });
 
@@ -73,7 +73,7 @@ export class ProductQuestionsService {
         skip,
         take: limit,
         include: {
-          user: { select: { id: true, firstName: true, lastName: true } },
+          user: { select: { id: true, firstName: true, lastName: true, avatar: true } },
           answerer: { select: { id: true, firstName: true, lastName: true } },
         },
       }),
@@ -103,7 +103,7 @@ export class ProductQuestionsService {
         answeredAt: new Date(),
       },
       include: {
-        user: { select: { id: true, firstName: true, lastName: true } },
+        user: { select: { id: true, firstName: true, lastName: true, avatar: true } },
         answerer: { select: { id: true, firstName: true, lastName: true } },
       },
     });
@@ -142,7 +142,9 @@ export class ProductQuestionsService {
         take: limit,
         include: {
           product: { select: { id: true, name: true, slug: true } },
-          user: { select: { id: true, firstName: true, lastName: true, email: true } },
+          user: {
+            select: { id: true, firstName: true, lastName: true, email: true, avatar: true },
+          },
           answerer: { select: { id: true, firstName: true, lastName: true } },
         },
       }),

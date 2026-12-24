@@ -14,7 +14,7 @@ function Form({ start = null }: { start?: number | null }) {
     </>
   );
 }
-const box = () => screen.getByLabelText('Weight');
+const box = () => screen.getByLabelText<HTMLInputElement>('Weight');
 const type = (value: string) => fireEvent.change(box(), { target: { value } });
 const pick = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const pressed = (name: string) =>

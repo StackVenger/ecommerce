@@ -21,6 +21,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { CartIcon } from '@/components/cart/cart-icon';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
+import { UserPhoto } from '@/components/ui/user-avatar';
 import { useAuth } from '@/hooks/use-auth';
 import { useAuthHref } from '@/lib/auth-redirect';
 import { cn } from '@/lib/utils';
@@ -169,8 +170,10 @@ function AuthLinks() {
           className="flex items-center gap-2.5 rounded-2xl p-1 pr-2 text-gray-700 transition-all hover:bg-card hover:text-gray-900 hover:shadow-sm"
           aria-label={`Account menu for ${user?.firstName || 'you'}`}
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-ink text-sm font-black text-white">
-            {user?.firstName?.charAt(0)?.toUpperCase() || 'U'}
+          <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-ink text-sm font-black text-white">
+            <UserPhoto src={user?.avatar}>
+              {user?.firstName?.charAt(0)?.toUpperCase() || 'U'}
+            </UserPhoto>
           </div>
           <span className="max-w-[8rem] truncate text-sm font-black">{user?.firstName}</span>
           <ChevronDown className="h-3.5 w-3.5" strokeWidth={2.5} />
@@ -397,8 +400,10 @@ function MobileTabBar({
               {signedIn ? (
                 <div className={cn(extra.length > 0 && 'border-t border-foreground/[0.05] pt-3')}>
                   <div className="flex items-center gap-3 px-3 pb-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-ink text-sm font-black text-white">
-                      {profileName.charAt(0).toUpperCase()}
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-ink text-sm font-black text-white">
+                      <UserPhoto src={user?.avatar}>
+                        {profileName.charAt(0).toUpperCase()}
+                      </UserPhoto>
                     </span>
                     <span className="min-w-0">
                       <span className="block text-xs font-medium text-gray-500">Signed in as</span>
@@ -495,11 +500,13 @@ function MobileTabBar({
           >
             <span
               className={cn(
-                'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px]',
+                'flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full border-[1.5px]',
                 lastActive ? 'border-primary' : 'border-current',
               )}
             >
-              <User className="h-3.5 w-3.5" strokeWidth={2.25} />
+              <UserPhoto src={signedIn ? user?.avatar : null}>
+                <User className="h-3.5 w-3.5" strokeWidth={2.25} />
+              </UserPhoto>
             </span>
             <span className="max-w-full truncate px-1">{signedIn ? profileName : 'Profile'}</span>
           </button>

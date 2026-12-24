@@ -16,6 +16,7 @@ import { useState, useRef, useEffect } from 'react';
 
 import { NotificationsPanel } from '@/components/admin/notifications-panel';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
+import { UserPhoto } from '@/components/ui/user-avatar';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
 
@@ -109,8 +110,10 @@ export function AdminTopbar({ sidebarCollapsed, onMenuToggle, onDesktopToggle }:
             onClick={() => setShowUserMenu(!showUserMenu)}
             className="flex items-center gap-3 rounded-2xl p-1 pr-2 transition-all hover:bg-card hover:shadow-sm"
           >
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-ink text-sm font-black text-white">
-              {user?.fullName?.charAt(0)?.toUpperCase() ?? 'A'}
+            <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl bg-ink text-sm font-black text-white">
+              <UserPhoto src={user?.avatar}>
+                {user?.fullName?.charAt(0)?.toUpperCase() ?? 'A'}
+              </UserPhoto>
             </div>
             <div className="hidden text-left md:block">
               <p className="text-sm font-black leading-tight text-gray-900">

@@ -438,6 +438,7 @@ export class SocialAuthService {
         role: user.role,
         status: user.status,
         emailVerified: user.emailVerified,
+        avatar: user.avatar,
         createdAt: user.createdAt,
       },
       ...tokens,
