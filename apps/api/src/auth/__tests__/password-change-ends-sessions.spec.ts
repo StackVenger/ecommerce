@@ -50,4 +50,17 @@ describe('changing the password', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(events.emit).not.toHaveBeenCalled();
   });
+
+  it('wants proof before a first password while Firebase holds the passwords', async () => {
+    const { auth, prisma } = build(null as unknown as string);
+    Object.assign(auth, { firebasePasswords: { enabled: true } });
+    await expect(auth.changePassword('u1', { newPassword: 'New-pass-1' })).rejects.toMatchObject({
+      response: { errorCode: 'CONFIRM_BY_EMAIL' },
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+
+    Object.assign(auth, { firebasePasswords: { enabled: false } });
+    await auth.changePassword('u1', { newPassword: 'New-pass-1' });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+  });
 });

@@ -641,8 +641,16 @@ export class AuthService {
       if (isSamePassword) {
         throw new BadRequestException('New password must be different from the current password.');
       }
+    } else if (this.firebasePasswords?.enabled) {
+      // A first password needs proof of who is asking: an open browser alone
+      // is not enough. Customers linked to Firebase are handled above.
+      throw new BadRequestException({
+        statusCode: HttpStatus.BAD_REQUEST,
+        message: 'To set a password, log out and use "Forgot password" on the login page.',
+        errorCode: 'CONFIRM_BY_EMAIL',
+      });
     }
-    // Social/phone users with no password can set one directly — no current password needed
+    // With Firebase passwords off, social users without one can set it directly.
 
     // Hash the new password
     const hashedPassword = await bcrypt.hash(newPassword, this.bcryptSaltRounds);
