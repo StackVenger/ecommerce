@@ -11,11 +11,16 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 
-import type { AuthUser, LoginRequest, RegisterRequest } from '@ecommerce/types';
 
 import * as authApi from '@/lib/api/auth';
 import { ApiClientError, renewSession } from '@/lib/api/client';
 import { clearTokens, getAccessToken, getRefreshToken, setTokens } from '@/lib/auth/tokens';
+import { firebasePasswordLogin } from '@/lib/firebase-password-login';
+
+import type { AuthUser, LoginRequest, RegisterRequest } from '@ecommerce/types';
+
+/** Loaded when someone signs in, not with every page. */
+const firebaseLoginCode = () => import('@/lib/firebase-login');
 
 // ──────────────────────────────────────────────────────────
 // Context value shape
@@ -32,11 +37,14 @@ export interface AuthContextValue {
   isAuthenticated: boolean;
   /** Log in with email and password. */
   login: (payload: LoginRequest) => Promise<void>;
-  /** Create a new account and auto-login. */
+  /**
+   * Create a new account. Signs in at once, or with Firebase passwords only
+   * after the email address is confirmed.
+   */
   /** Resolves with whether the verification email could be sent. */
   register: (payload: RegisterRequest) => Promise<{ verificationEmailSent: boolean }>;
-  /** Log in with a Firebase ID token (Google / Facebook via Firebase Auth). */
-  loginWithFirebase: (idToken: string) => Promise<void>;
+  /** Log in with a Firebase ID token (Google, or email and password). */
+  loginWithFirebase: (idToken: string, rememberMe?: boolean) => Promise<void>;
   /** Log out and clear tokens. */
   logout: () => Promise<void>;
   /** Permanently delete the current account, then sign out locally. */
@@ -199,6 +207,26 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // ── Auth actions ────────────────────────────────────────
 
+  const loginWithFirebase = useCallback(
+    async (idToken: string, rememberMe?: boolean) => {
+      setIsSubmitting(true);
+      try {
+        const response = await authApi.firebaseLogin(idToken, rememberMe);
+        const { tokens, user: authUser, refreshMaxAge } = response;
+        setTokens(tokens.accessToken, tokens.refreshToken, tokens.expiresIn, refreshMaxAge);
+        setUser(authUser);
+        startAutoRefresh();
+      } finally {
+        // Signed in or refused, Firebase's own login has done its job.
+        await firebaseLoginCode()
+          .then(({ leaveFirebase }) => leaveFirebase())
+          .catch(() => undefined);
+        setIsSubmitting(false);
+      }
+    },
+    [startAutoRefresh],
+  );
+
   const login = useCallback(
     async (payload: LoginRequest) => {
       setIsSubmitting(true);
@@ -208,39 +236,38 @@ export function AuthProvider({ children }: AuthProviderProps) {
         setTokens(tokens.accessToken, tokens.refreshToken, tokens.expiresIn, refreshMaxAge);
         setUser(authUser);
         startAutoRefresh();
+      } catch (error) {
+        // Staff sign in at the shop, customers' passwords are at Firebase.
+        // The shop is asked first, so staff never depend on Firebase.
+        if (!firebasePasswordLogin || !(error instanceof ApiClientError) || error.status !== 401) {
+          throw error;
+        }
+        const { passwordIdToken } = await firebaseLoginCode();
+        await loginWithFirebase(
+          await passwordIdToken(payload.email, payload.password),
+          payload.rememberMe === true,
+        );
       } finally {
         setIsSubmitting(false);
       }
     },
-    [startAutoRefresh],
+    [loginWithFirebase, startAutoRefresh],
   );
 
   const register = useCallback(
     async (payload: RegisterRequest) => {
       setIsSubmitting(true);
       try {
+        if (firebasePasswordLogin) {
+          const { registerWithFirebase } = await firebaseLoginCode();
+          return await registerWithFirebase(payload);
+        }
         const response = await authApi.register(payload);
         const { tokens, user: authUser } = response;
         setTokens(tokens.accessToken, tokens.refreshToken, tokens.expiresIn);
         setUser(authUser);
         startAutoRefresh();
         return { verificationEmailSent: response.verificationEmailSent };
-      } finally {
-        setIsSubmitting(false);
-      }
-    },
-    [startAutoRefresh],
-  );
-
-  const loginWithFirebase = useCallback(
-    async (idToken: string) => {
-      setIsSubmitting(true);
-      try {
-        const response = await authApi.firebaseLogin(idToken);
-        const { tokens, user: authUser } = response;
-        setTokens(tokens.accessToken, tokens.refreshToken, tokens.expiresIn);
-        setUser(authUser);
-        startAutoRefresh();
       } finally {
         setIsSubmitting(false);
       }

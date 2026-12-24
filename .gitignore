@@ -121,6 +121,7 @@ prisma/generated/
 *.pfx
 credentials.json
 service-account.json
+*firebase-adminsdk*.json
 
 # ═══════════════════════════════════════════════════════════
 # Misc

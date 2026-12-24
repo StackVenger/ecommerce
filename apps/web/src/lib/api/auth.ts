@@ -190,14 +190,23 @@ export async function updateProfile(payload: UpdateProfileInput): Promise<AuthUs
 }
 
 /**
- * Authenticate with any Firebase ID token — Google, Facebook, etc. The backend
+ * Authenticate with a Firebase ID token (Google, or email and password). The backend
  * reads the provider from the token's sign_in_provider claim.
  */
-export async function firebaseLogin(idToken: string): Promise<AuthResponse> {
+export async function firebaseLogin(
+  idToken: string,
+  rememberMe?: boolean,
+): Promise<AuthResponse & { refreshMaxAge?: number }> {
   const { data } = await apiClient.post<ApiResponse<any>>('/auth/firebase', {
     idToken,
+    ...(rememberMe === undefined ? {} : { rememberMe }),
   });
   return normalizeAuthResponse(data.data);
+}
+
+/** Set a new password with the code from Firebase's reset email. */
+export async function firebaseResetPassword(code: string, newPassword: string): Promise<void> {
+  await apiClient.post('/auth/firebase/reset-password', { code, newPassword });
 }
 
 /**

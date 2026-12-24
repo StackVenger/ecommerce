@@ -10,6 +10,7 @@ import {
   UnauthorizedException,
   NotFoundException,
   ServiceUnavailableException,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
@@ -25,6 +26,7 @@ import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { VerifyEmailDto, ResendVerificationDto } from './dto/verify-email.dto';
+import { FirebasePasswordService } from './firebase/firebase-password.service';
 import { SessionsService } from './sessions.service';
 
 /** Wrong codes allowed per email before verification is locked for a while. */
@@ -43,6 +45,7 @@ export class AuthService {
     private readonly sessions: SessionsService,
     private readonly configService: ConfigService,
     private readonly emailService: EmailService,
+    @Optional() private readonly firebasePasswords?: FirebasePasswordService,
   ) {
     this.bcryptSaltRounds = this.configService.get<number>('BCRYPT_SALT_ROUNDS', 12);
   }
@@ -113,6 +116,10 @@ export class AuthService {
 
     if (!acceptTerms) {
       throw new BadRequestException('You must accept the terms and conditions');
+    }
+    // One place to register: the website, through Firebase.
+    if (this.firebasePasswords?.enabled) {
+      throw new BadRequestException('Please create your account on the register page.');
     }
 
     // Check if the email is already registered
@@ -197,7 +204,9 @@ export class AuthService {
       },
     });
 
-    if (!user) {
+    // A password kept by Firebase is only accepted there, so an old one saved
+    // here can't be used after a change.
+    if (!user || (await this.firebasePasswords?.holdsPassword(user.id))) {
       throw new UnauthorizedException('Invalid email or password');
     }
 
@@ -459,6 +468,9 @@ export class AuthService {
         email: true,
         firstName: true,
         lastName: true,
+        role: true,
+        password: true,
+        firebaseUid: true,
         status: true,
         resetTokenExp: true,
       },
@@ -469,12 +481,18 @@ export class AuthService {
       'If an account with this email exists, a password reset link has been sent.';
 
     if (!user) {
+      // Perhaps registered, but the email is not confirmed yet.
+      await this.firebasePasswords?.sendReset(email, null);
       return { message: successMessage };
     }
 
     // The shop owner wants a deactivated customer told why no link comes.
     if (user.status !== 'ACTIVE') {
       throw await accountDeactivatedError(this.prisma);
+    }
+
+    if (await this.firebasePasswords?.sendReset(user.email, user)) {
+      return { message: successMessage };
     }
 
     // Rate limit: don't allow reset requests within 60 seconds
@@ -585,11 +603,20 @@ export class AuthService {
         id: true,
         email: true,
         password: true,
+        role: true,
+        firebaseUid: true,
       },
     });
 
     if (!user) {
       throw new NotFoundException('User not found');
+    }
+
+    const { firebaseUid } = user;
+    if (firebaseUid && (await this.firebasePasswords?.setsPasswordInFirebase(user))) {
+      await this.firebasePasswords?.change({ ...user, firebaseUid }, currentPassword, newPassword);
+      this.logger.log(`Password changed for user: ${user.id}`);
+      return { message: 'Password changed. Please log in with your new password.' };
     }
 
     if (user.password) {
@@ -691,7 +718,7 @@ export class AuthService {
     const { password, ...rest } = user;
     return {
       ...rest,
-      hasPassword: !!password,
+      hasPassword: !!password || ((await this.firebasePasswords?.holdsPassword(user.id)) ?? false),
       ...(await this.staffAccess(user.id, user.role)),
     };
   }

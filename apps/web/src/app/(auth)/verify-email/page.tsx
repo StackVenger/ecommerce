@@ -6,9 +6,11 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 
+import { ConfirmEmail } from '@/components/auth/confirm-email';
 import { useAuth } from '@/hooks/use-auth';
 import { resendVerificationEmail, verifyEmail } from '@/lib/api/auth';
 import { ApiClientError } from '@/lib/api/client';
+import { firebasePasswordLogin } from '@/lib/firebase-password-login';
 
 // ──────────────────────────────────────────────────────────
 // Constants
@@ -336,10 +338,17 @@ function VerifyEmailContent() {
   );
 }
 
+/** Codes are for accounts from before Firebase; new ones get a link. */
+function VerifyEmailSwitch() {
+  const { user } = useAuth();
+  const hasCode = useSearchParams().has('token');
+  return firebasePasswordLogin && !user && !hasCode ? <ConfirmEmail /> : <VerifyEmailContent />;
+}
+
 export default function VerifyEmailPage() {
   return (
     <Suspense fallback={<div className="w-full" />}>
-      <VerifyEmailContent />
+      <VerifyEmailSwitch />
     </Suspense>
   );
 }

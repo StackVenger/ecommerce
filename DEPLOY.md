@@ -243,6 +243,8 @@ NEXT_PUBLIC_FIREBASE_API_KEY=<web-api-key>
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=<project-id>.firebaseapp.com
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=<project-id>
 NEXT_PUBLIC_FIREBASE_APP_ID=<app-id>
+# true = customers' passwords are kept by Firebase, see section 8
+FIREBASE_PASSWORD_LOGIN=false
 
 # --- Revalidation webhook (must match between API and web) ---
 REVALIDATE_SECRET=<PASTE-FROM-4.1>
@@ -368,17 +370,55 @@ The script is an upsert — safe to re-run for password resets.
 
 ---
 
-## 8. Firebase: authorize the new origin
+## 8. Firebase Authentication
 
-If you're using Google sign-in, add your origin to Firebase's authorized list
-**before** trying it. Without this, the sign-in popup will fail with
-`auth/unauthorized-domain`.
+Firebase checks who a customer is; the API verifies its token and then starts
+the shop's own login. Staff always use the shop's own password login.
 
-1. Open
-   https://console.firebase.google.com/project/&lt;your-project-id&gt;/authentication/settings
-2. **Authorized domains** → **Add domain**
-3. Add the IP (`103.187.23.21`) or the hostname (`yourdomain.com`). Add both if
-   you're moving from one to the other.
+In the [Firebase console](https://console.firebase.google.com) → your project →
+**Authentication**:
+
+1. **Sign-in method**: turn on **Google**, and **Email/Password** (not "email
+   link") if `FIREBASE_PASSWORD_LOGIN` is on.
+2. **Settings → Authorized domains**: add your domain. Without it the Google
+   popup fails with `auth/unauthorized-domain`. `localhost` is for development;
+   the API's address is not needed here.
+3. **Templates** → any template → pencil → **Customize action URL**:
+   `https://<your-domain>/auth/action`. It applies to all templates. Without it
+   resets finish on Firebase's own page, and old logins only end at the
+   customer's next sign-in.
+4. **Templates**: set the sender name and, under Project settings, the
+   public-facing name, so the emails carry the shop's name.
+5. **Settings → Password policy** (optional): require at least 8 characters,
+   upper case, lower case and a number, as the shop's forms do.
+
+### Customers' passwords in Firebase
+
+Off by default (`FIREBASE_PASSWORD_LOGIN=false`): customers then sign in with
+the shop's own passwords and only Google uses Firebase. To turn it on:
+
+1. Deploy the code with the setting off, so the database has `firebaseUid`.
+2. Keep a copy of `.env`. Put the project's values in `FIREBASE_*` and
+   `NEXT_PUBLIC_FIREBASE_*`, and set `FIREBASE_PASSWORD_LOGIN=true`.
+3. In the `web` build args of `docker-compose.yml` add
+   `NEXT_PUBLIC_FIREBASE_PASSWORD_LOGIN: ${FIREBASE_PASSWORD_LOGIN:-false}`,
+   then build `web`.
+4. Recreate `api`, then copy the existing customers. First without `--apply`,
+   which only says what would happen:
+
+   ```bash
+   docker compose exec api node dist/auth/firebase/import-customers.js
+   docker compose exec api node dist/auth/firebase/import-customers.js --apply
+   ```
+
+5. Recreate `web`.
+
+To go back, restore the old `.env`, rebuild `web` and recreate both. Copied
+customers sign in with the shop password again. Those who registered with a
+password, or changed it, while it was on use "Forgot password" once.
+
+If the browser API key is restricted by website, give the API its own key in
+`FIREBASE_WEB_API_KEY`: it calls Firebase from the server.
 
 ---
 

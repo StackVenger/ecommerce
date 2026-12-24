@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/hooks/use-auth';
 import { ApiClientError } from '@/lib/api/client';
 import { safeRedirect } from '@/lib/auth-redirect';
-import { firebaseAuth } from '@/lib/firebase';
+import { getFirebaseAuth } from '@/lib/firebase';
 
 function GoogleIcon({ className }: { className?: string }) {
   return (
@@ -47,7 +47,10 @@ export function SocialLoginButtons({ mode = 'login' }: SocialLoginButtonsProps) 
   const handleGoogleSignIn = async () => {
     setIsGoogleLoading(true);
     try {
-      const result = await signInWithPopup(firebaseAuth, new GoogleAuthProvider());
+      const provider = new GoogleAuthProvider();
+      // Always let the shopper pick the account, also on a shared computer.
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const result = await signInWithPopup(getFirebaseAuth(), provider);
       const idToken = await result.user.getIdToken();
       await loginWithFirebase(idToken);
       toast.success(mode === 'login' ? 'Welcome back!' : 'Account created!');
@@ -68,7 +71,7 @@ export function SocialLoginButtons({ mode = 'login' }: SocialLoginButtonsProps) 
       }
       if (code === 'auth/unauthorized-domain') {
         toast.error(
-          'This domain is not authorized for Google sign-in. Add it to Firebase Authentication → Settings → Authorized domains.',
+          'Google sign-in is not available on this address. Please use your email and password.',
         );
         return;
       }
@@ -78,16 +81,21 @@ export function SocialLoginButtons({ mode = 'login' }: SocialLoginButtonsProps) 
         );
         return;
       }
-      toast.error(
-        code ? `Google login failed (${code})` : 'Google login failed. Please try again.',
-      );
+      if (code === 'auth/account-exists-with-different-credential') {
+        toast.error('You already have an account with this email. Please sign in with it instead.');
+        return;
+      }
+      if (code === 'auth/user-disabled') {
+        toast.error('Your account has been deactivated. Please contact us to reactivate it.');
+        return;
+      }
+      toast.error('Google login failed. Please try again.');
     } finally {
       setIsGoogleLoading(false);
     }
   };
 
   const isLoading = isSubmitting || isGoogleLoading;
-  const label = mode === 'login' ? 'Sign in' : 'Sign up';
 
   return (
     <>
@@ -99,7 +107,7 @@ export function SocialLoginButtons({ mode = 'login' }: SocialLoginButtonsProps) 
           onClick={handleGoogleSignIn}
         >
           <GoogleIcon className="h-5 w-5" />
-          {isGoogleLoading ? 'Connecting...' : `${label} with Google`}
+          {isGoogleLoading ? 'Connecting...' : 'Continue with Google'}
         </button>
       </div>
 

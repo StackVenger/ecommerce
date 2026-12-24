@@ -20,6 +20,7 @@ import { CurrentUser } from './decorators/current-user.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { FacebookAuthDto } from './dto/facebook-auth.dto';
 import { FirebaseAuthDto } from './dto/firebase-auth.dto';
+import { FirebaseResetPasswordDto } from './dto/firebase-reset-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { GoogleAuthDto } from './dto/google-auth.dto';
 import { LoginDto } from './dto/login.dto';
@@ -29,6 +30,7 @@ import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { VerifyEmailDto, ResendVerificationDto } from './dto/verify-email.dto';
+import { FirebasePasswordService } from './firebase/firebase-password.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { SocialAuthService } from './social-auth.service';
 
@@ -39,6 +41,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly socialAuthService: SocialAuthService,
+    private readonly firebasePasswords: FirebasePasswordService,
   ) {}
 
   /**
@@ -83,13 +86,17 @@ export class AuthController {
 
   /**
    * POST /auth/firebase
-   * Authenticate with a Firebase ID token (Google / Facebook via Firebase Auth).
+   * Authenticate with a Firebase ID token (Google, or email and password).
    * The provider is read from the token's sign_in_provider claim.
    */
   @Post('firebase')
+  @Throttle({ default: { limit: 30, ttl: 15 * 60_000 } })
   @HttpCode(HttpStatus.OK)
-  async firebaseLogin(@Body() dto: FirebaseAuthDto) {
-    const result = await this.socialAuthService.firebaseLogin(dto.idToken);
+  async firebaseLogin(@Body() dto: FirebaseAuthDto, @Req() req: Request) {
+    const result = await this.socialAuthService.firebaseLogin(dto.idToken, {
+      rememberMe: dto.rememberMe,
+      ipAddress: req.ip,
+    });
 
     return {
       statusCode: HttpStatus.OK,
@@ -98,8 +105,21 @@ export class AuthController {
         user: result.user,
         accessToken: result.accessToken,
         refreshToken: result.refreshToken,
+        refreshExpiresIn: result.refreshExpiresIn,
       },
     };
+  }
+
+  /**
+   * POST /auth/firebase/reset-password
+   * Set a new password with the code from Firebase's reset email.
+   */
+  @Post('firebase/reset-password')
+  @Throttle({ default: { limit: 10, ttl: 15 * 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  async firebaseResetPassword(@Body() dto: FirebaseResetPasswordDto) {
+    const result = await this.firebasePasswords.resetWithCode(dto.code, dto.newPassword);
+    return { statusCode: HttpStatus.OK, message: result.message };
   }
 
   /**

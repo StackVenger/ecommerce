@@ -15,7 +15,14 @@ describe('SocialAuthService.googleLogin', () => {
       get: jest.fn((key: string, d?: unknown) => (key === 'GOOGLE_CLIENT_ID' ? clientId : d)),
     };
     const sessions = { start: jest.fn() };
-    const service = new SocialAuthService(prisma as any, {} as any, config as any, sessions as any);
+    const service = new SocialAuthService(
+      prisma as any,
+      {} as any,
+      config as any,
+      sessions as any,
+      {} as any,
+      {} as any,
+    );
     return { service, prisma, sessions };
   }
 

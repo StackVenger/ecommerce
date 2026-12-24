@@ -1,17 +1,25 @@
-// eslint-disable import/namespace -- the firebase-admin CJS namespace import
-// confuses eslint-plugin-import; runtime members (apps, initializeApp, auth,
-// credential) are present and used correctly.
-/* eslint-disable import/namespace */
-import { Injectable, Logger, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import * as admin from 'firebase-admin';
 import { OAuth2Client, type TokenPayload } from 'google-auth-library';
 
 import { accountDeactivatedError } from './account-deactivated';
 import { AuthService } from './auth.service';
+import { FirebaseAdminService, FirebaseUserDisabledError } from './firebase/firebase-admin.service';
+import { readFirebaseToken, type FirebaseProfile } from './firebase/firebase-login';
+import { FirebasePasswordService } from './firebase/firebase-password.service';
+import { firebasePasswordLink, isStaff } from './firebase/password-account';
 import { providerPicture } from './provider-picture';
 import { SessionsService } from './sessions.service';
 import { PrismaService } from '../prisma/prisma.service';
+
+import type { User } from '@prisma/client';
+import type { auth } from 'firebase-admin';
 
 interface SocialProfile {
   provider: string;
@@ -32,42 +40,20 @@ export class SocialAuthService {
   private readonly googleClientId: string;
   private readonly facebookAppId: string;
   private readonly facebookAppSecret: string;
-  private firebaseInitialized = false;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly authService: AuthService,
     private readonly configService: ConfigService,
     private readonly sessions: SessionsService,
+    private readonly firebase: FirebaseAdminService,
+    private readonly firebasePasswords: FirebasePasswordService,
   ) {
     this.googleClientId = this.configService.get<string>('GOOGLE_CLIENT_ID', '');
     this.googleClient = new OAuth2Client(this.googleClientId);
 
     this.facebookAppId = this.configService.get<string>('FACEBOOK_APP_ID', '');
     this.facebookAppSecret = this.configService.get<string>('FACEBOOK_APP_SECRET', '');
-
-    this.initFirebase();
-  }
-
-  private initFirebase() {
-    const projectId = this.configService.get<string>('FIREBASE_PROJECT_ID', '');
-    const clientEmail = this.configService.get<string>('FIREBASE_CLIENT_EMAIL', '');
-    const privateKey = this.configService
-      .get<string>('FIREBASE_PRIVATE_KEY', '')
-      ?.replace(/\\n/g, '\n');
-
-    if (projectId && clientEmail && privateKey && !admin.apps.length) {
-      try {
-        admin.initializeApp({
-          credential: admin.credential.cert({ projectId, clientEmail, privateKey }),
-        });
-        this.firebaseInitialized = true;
-        this.logger.log('Firebase Admin SDK initialized');
-      } catch (error) {
-        this.logger.warn('Firebase Admin SDK initialization failed — phone OTP login disabled');
-        this.logger.debug(error);
-      }
-    }
   }
 
   // ──────────────────────────────────────────────────────────
@@ -166,47 +152,156 @@ export class SocialAuthService {
   // so a single endpoint handles every Firebase-backed social login.
   // ──────────────────────────────────────────────────────────
 
-  async firebaseLogin(idToken: string) {
-    if (!this.firebaseInitialized) {
-      throw new BadRequestException('Firebase authentication is not configured');
-    }
+  async firebaseLogin(
+    idToken: string,
+    { rememberMe, ipAddress }: { rememberMe?: boolean; ipAddress?: string } = {},
+  ) {
+    const token = await this.verifyFirebaseToken(idToken);
+    const profile = readFirebaseToken(token, { passwordLogin: this.firebase.passwordLogin });
 
-    let decoded: admin.auth.DecodedIdToken;
+    let user: User;
     try {
-      decoded = await admin.auth().verifyIdToken(idToken);
-    } catch {
-      throw new UnauthorizedException('Invalid Firebase token');
+      user = await this.firebaseCustomer(profile);
+    } catch (error) {
+      // Two first sign-ins at once (a double click): the other one made the
+      // account, so this time it is found.
+      if ((error as { code?: string }).code !== 'P2002') {
+        throw error;
+      }
+      user = await this.firebaseCustomer(profile);
+    }
+    return this.loginSocialUser(user, {
+      // Google has no "remember me" box and stays signed in, as before.
+      remember: profile.provider !== 'PASSWORD' || rememberMe === true,
+      ipAddress,
+    });
+  }
+
+  private async verifyFirebaseToken(idToken: string): Promise<auth.DecodedIdToken> {
+    try {
+      return await this.firebase.verify(idToken);
+    } catch (error) {
+      if (error instanceof FirebaseUserDisabledError) {
+        throw await accountDeactivatedError(this.prisma);
+      }
+      throw error;
+    }
+  }
+
+  /** The customer for a verified Firebase login, created at the first one. */
+  private async firebaseCustomer(profile: FirebaseProfile): Promise<User> {
+    const linked =
+      (await this.prisma.user.findUnique({ where: { firebaseUid: profile.uid } })) ??
+      (
+        await this.prisma.account.findUnique({
+          where: {
+            provider_providerAccountId: {
+              provider: profile.provider,
+              providerAccountId: profile.uid,
+            },
+          },
+          include: { user: true },
+        })
+      )?.user;
+    if (linked) {
+      await this.assertActive(linked);
+      return this.linkFirebase(linked, profile);
     }
 
-    const signInProvider: string = decoded.firebase?.sign_in_provider ?? 'firebase';
-    const provider =
-      signInProvider === 'google.com'
-        ? 'GOOGLE'
-        : signInProvider === 'facebook.com'
-          ? 'FACEBOOK'
-          : signInProvider.toUpperCase();
-
-    if (!decoded.email) {
-      throw new BadRequestException('Firebase token does not contain an email address');
+    const sameEmail = await this.prisma.user.findFirst({
+      where: { email: { equals: profile.email, mode: 'insensitive' } },
+    });
+    if (sameEmail) {
+      // Access to the admin panel must not hang on a mailbox or on Firebase.
+      if (isStaff(sameEmail)) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          message: 'Please sign in with your email and shop password.',
+          errorCode: 'STAFF_PASSWORD_LOGIN',
+        });
+      }
+      await this.assertActive(sameEmail);
+      if (!sameEmail.emailVerified) {
+        // Nobody showed that they own this address before, so whoever made
+        // the account may be someone else: their password and logins go.
+        await this.prisma.account.deleteMany({ where: { userId: sameEmail.id } });
+        await this.sessions.endAll(sameEmail.id, {
+          password: null,
+          resetToken: null,
+          resetTokenExp: null,
+          verifyToken: null,
+          verifyTokenExp: null,
+        });
+        sameEmail.password = null;
+      }
+      return this.linkFirebase(sameEmail, profile);
     }
 
-    const fullName = decoded.name ?? '';
-    const [firstName = 'User', ...rest] = fullName.split(' ').filter(Boolean);
-    const lastName = rest.join(' ');
+    const created = await this.prisma.user.create({
+      data: {
+        email: profile.email,
+        firstName: profile.firstName,
+        lastName: profile.lastName,
+        avatar: providerPicture(profile.avatar),
+        emailVerified: true,
+        role: 'CUSTOMER',
+        status: 'ACTIVE',
+        ...(this.firebase.passwordLogin ? { firebaseUid: profile.uid } : {}),
+        accounts: {
+          create: {
+            type: profile.provider === 'PASSWORD' ? 'credentials' : 'oauth',
+            provider: profile.provider,
+            providerAccountId: profile.uid,
+          },
+        },
+      },
+    });
+    this.logger.log(`New customer via Firebase ${profile.provider}: ${created.id}`);
+    await this.authService.linkGuestOrders(created.id, created.email);
+    return created;
+  }
 
-    const profile: SocialProfile = {
-      provider,
-      providerAccountId: decoded.uid,
-      email: decoded.email,
-      firstName,
-      lastName,
-      avatar: decoded.picture,
-      emailVerifiedByProvider:
-        decoded.email_verified === true &&
-        (signInProvider === 'google.com' || signInProvider === 'facebook.com'),
-    };
+  /** Record the sign-in method, and what a confirmed email now allows. */
+  private async linkFirebase(user: User, profile: FirebaseProfile): Promise<User> {
+    if (profile.provider === 'PASSWORD') {
+      if (user.password && !(await this.firebasePasswords.holdsPassword(user.id))) {
+        // The owner of the mailbox chose a new password in Firebase; the old
+        // one stops working, like any password change.
+        await this.firebasePasswords.handOver(user.id, profile.uid);
+      } else {
+        await this.prisma.account.upsert(firebasePasswordLink(user.id, profile.uid));
+        await this.firebasePasswords.endLoginsBeforeReset(user.id, profile.uid);
+      }
+    } else {
+      const key = { provider: profile.provider, providerAccountId: profile.uid };
+      await this.prisma.account.upsert({
+        where: { provider_providerAccountId: key },
+        create: { userId: user.id, type: 'oauth', ...key },
+        update: {},
+      });
+    }
 
-    return this.findOrCreateSocialUser(profile);
+    const picture = user.avatar ? null : providerPicture(profile.avatar);
+    const confirmed =
+      !user.emailVerified && user.email.toLowerCase() === profile.email.toLowerCase();
+    const updated = await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        ...(this.firebase.passwordLogin ? { firebaseUid: profile.uid } : {}),
+        ...(picture ? { avatar: picture } : {}),
+        ...(confirmed ? { emailVerified: true } : {}),
+      },
+    });
+    if (confirmed) {
+      await this.authService.linkGuestOrders(user.id, user.email);
+    }
+    return updated;
+  }
+
+  private async assertActive(user: { status: string }): Promise<void> {
+    if (user.status !== 'ACTIVE') {
+      throw await accountDeactivatedError(this.prisma);
+    }
   }
 
   // ──────────────────────────────────────────────────────────
@@ -214,16 +309,7 @@ export class SocialAuthService {
   // ──────────────────────────────────────────────────────────
 
   async phoneLogin(idToken: string) {
-    if (!this.firebaseInitialized) {
-      throw new BadRequestException('Phone authentication is not configured');
-    }
-
-    let decoded: admin.auth.DecodedIdToken;
-    try {
-      decoded = await admin.auth().verifyIdToken(idToken);
-    } catch {
-      throw new UnauthorizedException('Invalid Firebase token');
-    }
+    const decoded = await this.verifyFirebaseToken(idToken);
 
     const phone = decoded.phone_number;
     if (!phone) {
@@ -268,6 +354,13 @@ export class SocialAuthService {
       });
 
       if (existingUser) {
+        // An address the provider didn't confirm proves nothing, and staff
+        // sign in with their shop password.
+        if (profile.emailVerifiedByProvider !== true || isStaff(existingUser)) {
+          throw new ForbiddenException(
+            'An account with this email already exists. Please sign in with your password.',
+          );
+        }
         // Link new provider to existing user
         await this.prisma.account.create({
           data: {
@@ -302,7 +395,7 @@ export class SocialAuthService {
         firstName: profile.firstName,
         lastName: profile.lastName,
         avatar: providerPicture(profile.avatar),
-        emailVerified: true, // Social providers verify email
+        emailVerified: profile.emailVerifiedByProvider === true,
         role: 'CUSTOMER',
         status: 'ACTIVE',
         accounts: {
@@ -405,16 +498,18 @@ export class SocialAuthService {
   // Generate tokens and return login response
   // ──────────────────────────────────────────────────────────
 
-  private async loginSocialUser(user: any) {
-    if (user.status !== 'ACTIVE') {
-      throw await accountDeactivatedError(this.prisma);
-    }
+  private async loginSocialUser(
+    user: User,
+    { remember = true, ipAddress }: { remember?: boolean; ipAddress?: string } = {},
+  ) {
+    await this.assertActive(user);
 
-    const tokens = await this.sessions.start(user);
+    const tokens = await this.sessions.start(user, { remember });
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
         lastLoginAt: new Date(),
+        ...(ipAddress ? { lastLoginIp: ipAddress } : {}),
       },
     });
 

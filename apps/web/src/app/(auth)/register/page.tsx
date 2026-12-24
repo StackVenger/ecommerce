@@ -13,7 +13,7 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Eye, EyeOff, Check, X } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, Suspense } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -22,7 +22,7 @@ import { z } from 'zod';
 import { SocialLoginButtons } from '@/components/auth/social-login-buttons';
 import { useAuth } from '@/hooks/use-auth';
 import { ApiClientError } from '@/lib/api/client';
-import { useAuthHref } from '@/lib/auth-redirect';
+import { safeRedirect, useAuthHref } from '@/lib/auth-redirect';
 
 // ──────────────────────────────────────────────────────────
 // Validation schema
@@ -147,6 +147,7 @@ function PasswordRequirements({ password }: { password: string }) {
 
 function RegisterContent() {
   const router = useRouter();
+  const redirectTo = safeRedirect(useSearchParams().get('redirect'));
   const loginHref = useAuthHref('/login');
   const { register: registerUser, isSubmitting } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
@@ -187,7 +188,11 @@ function RegisterContent() {
           'Account created, but we could not send the verification email. Use "Resend" on the next page.',
         );
       }
-      router.push('/verify-email');
+      router.push(
+        redirectTo === '/'
+          ? '/verify-email'
+          : `/verify-email?redirect=${encodeURIComponent(redirectTo)}`,
+      );
     } catch (error) {
       if (error instanceof ApiClientError) {
         if (error.details) {

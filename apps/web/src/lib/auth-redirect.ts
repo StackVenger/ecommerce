@@ -5,7 +5,14 @@ import { useEffect, useState } from 'react';
 
 import { clearTokens } from './auth/tokens';
 
-const AUTH_PAGES = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email'];
+const AUTH_PAGES = [
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/auth/action',
+];
 
 /**
  * A `redirect` value that is safe to send the shopper to after signing in:

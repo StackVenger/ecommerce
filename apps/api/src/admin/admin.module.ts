@@ -8,8 +8,10 @@ import { AdminUsersController } from './users.controller';
 import { AdminUsersService } from './users.service';
 import { RolesController } from './roles.controller';
 import { RolesService } from './roles.service';
+import { FirebaseModule } from '../auth/firebase/firebase.module';
 
 @Module({
+  imports: [FirebaseModule],
   controllers: [DashboardController, AnalyticsController, AdminUsersController, RolesController],
   providers: [DashboardService, AnalyticsService, AdminUsersService, RolesService],
   exports: [DashboardService, AnalyticsService, AdminUsersService, RolesService],

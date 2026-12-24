@@ -6,10 +6,17 @@ import {
   Logger,
   NotFoundException,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import * as bcrypt from 'bcrypt';
 
+import { codeOf, FirebaseAdminService } from '../auth/firebase/firebase-admin.service';
+import {
+  firebasePasswordLink,
+  isStaff,
+  PASSWORD_PROVIDER,
+} from '../auth/firebase/password-account';
 import { USER_SIGNED_OUT_EVENT } from '../auth/signed-out.event';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -99,7 +106,87 @@ export class AdminUsersService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly events?: EventEmitter2,
+    @Optional() private readonly firebase?: FirebaseAdminService,
   ) {}
+
+  /** The Firebase account of a user, and whether it keeps the password. */
+  private async firebaseLink(id: string): Promise<{ uid: string; password: boolean } | null> {
+    if (!this.firebase?.passwordLogin) {
+      return null;
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        firebaseUid: true,
+        password: true,
+        accounts: { where: { provider: PASSWORD_PROVIDER }, select: { id: true } },
+      },
+    });
+    return user?.firebaseUid
+      ? { uid: user.firebaseUid, password: user.accounts.length > 0 || !user.password }
+      : null;
+  }
+
+  /** Run a change in Firebase; the shop is only changed when it worked. */
+  private async inFirebase<T>(change: () => Promise<T>): Promise<T> {
+    try {
+      return await change();
+    } catch (error) {
+      const code = codeOf(error);
+      if (code === 'auth/email-already-exists') {
+        throw new ConflictException('Email already registered');
+      }
+      if (code === 'auth/invalid-password' || code === 'auth/password-does-not-meet-requirements') {
+        throw new BadRequestException('Please choose a stronger password.');
+      }
+      this.logger.error(`Firebase account change failed: ${code}`);
+      throw new ServiceUnavailableException(
+        'The sign-in service did not accept the change. Please try again.',
+      );
+    }
+  }
+
+  /**
+   * Block or unblock the Firebase login. The shop checks the status itself,
+   * so when Firebase can't be reached the account is still closed.
+   */
+  private async syncStatus(id: string, status: string): Promise<void> {
+    const link = await this.firebaseLink(id);
+    if (!link) {
+      return;
+    }
+    try {
+      await this.firebase?.updateUser(link.uid, { disabled: status !== 'ACTIVE' });
+    } catch (error) {
+      this.logger.error(`Firebase status not updated for user ${id}: ${codeOf(error)}`);
+    }
+  }
+
+  /** A Firebase login for a customer the shop creates; null for staff. */
+  private async createFirebaseLogin(
+    dto: CreateAdminUserDto,
+    email: string,
+  ): Promise<{ uid: string; isNew: boolean } | null> {
+    const firebase = this.firebase;
+    if (!firebase?.passwordLogin || isStaff(dto)) {
+      return null;
+    }
+    const login = {
+      email,
+      password: dto.password,
+      displayName: `${dto.firstName} ${dto.lastName}`.trim(),
+      emailVerified: true,
+      disabled: false,
+    };
+    return this.inFirebase(async () => {
+      // Someone may have registered this address without confirming it.
+      const existing = await firebase.findByEmail(email);
+      const record = existing
+        ? await firebase.updateUser(existing.uid, login)
+        : await firebase.createUser(login);
+      return { uid: record.uid, isNew: !existing };
+    });
+  }
 
   async findAll(query: AdminUserQueryDto) {
     const { search, role, sortBy = 'createdAt', order = 'desc', page = 1, limit = 20 } = query;
@@ -212,9 +299,10 @@ export class AdminUsersService {
       }
     }
 
-    const hashedPassword = await bcrypt.hash(dto.password, 12);
+    const login = await this.createFirebaseLogin(dto, email);
+    const hashedPassword = login ? null : await bcrypt.hash(dto.password, 12);
 
-    return this.prisma.user.create({
+    const creation = this.prisma.user.create({
       data: {
         firstName: dto.firstName,
         lastName: dto.lastName,
@@ -226,9 +314,29 @@ export class AdminUsersService {
         // Created by staff: no verification code to wait for.
         emailVerified: true,
         staffRoleId: dto.staffRoleId || null,
+        ...(login
+          ? {
+              firebaseUid: login.uid,
+              accounts: {
+                create: {
+                  type: 'credentials',
+                  provider: PASSWORD_PROVIDER,
+                  providerAccountId: login.uid,
+                },
+              },
+            }
+          : {}),
       },
       select: { id: true, firstName: true, lastName: true, email: true, role: true },
     });
+    try {
+      return await creation;
+    } catch (error) {
+      if (login?.isNew) {
+        await this.firebase?.deleteUser(login.uid).catch(() => undefined);
+      }
+      throw error;
+    }
   }
 
   async update(id: string, dto: UpdateAdminUserDto, actor: UserActor = {}) {
@@ -289,7 +397,25 @@ export class AdminUsersService {
       data.staffRoleId = null;
     }
 
-    return this.prisma.user.update({
+    const oldEmail = (current as { email: string }).email;
+    const newEmail = dto.email?.trim().toLowerCase();
+    const link =
+      newEmail && newEmail !== oldEmail.toLowerCase() ? await this.firebaseLink(id) : null;
+    if (link && newEmail) {
+      const taken = await this.prisma.user.findFirst({
+        where: { email: { equals: newEmail, mode: 'insensitive' }, id: { not: id } },
+        select: { id: true },
+      });
+      if (taken) {
+        throw new ConflictException('Email already registered');
+      }
+      await this.inFirebase(async () =>
+        this.firebase?.updateUser(link.uid, { email: newEmail, emailVerified: true }),
+      );
+      data.email = newEmail;
+    }
+
+    const updated = await this.prisma.user.update({
       where: { id },
       data,
       select: {
@@ -302,6 +428,10 @@ export class AdminUsersService {
         staffRole: { select: { id: true, name: true } },
       },
     });
+    if (dto.status !== undefined && dto.status !== cur.status) {
+      await this.syncStatus(id, dto.status);
+    }
+    return updated;
   }
 
   /**
@@ -311,10 +441,16 @@ export class AdminUsersService {
   async resetPassword(id: string, password: string, actor: UserActor = {}) {
     const user = await this.findById(id);
     assertCanManageUser((user as { role?: string }).role, actor);
+    const link = await this.firebaseLink(id);
+    const inFirebase = link?.password === true;
+    if (link && inFirebase) {
+      await this.inFirebase(async () => this.firebase?.updateUser(link.uid, { password }));
+      await this.prisma.account.upsert(firebasePasswordLink(id, link.uid));
+    }
     await this.prisma.user.update({
       where: { id },
       data: {
-        password: await bcrypt.hash(password, 12),
+        password: inFirebase ? null : await bcrypt.hash(password, 12),
         refreshToken: null,
         resetToken: null,
         resetTokenExp: null,
@@ -332,11 +468,13 @@ export class AdminUsersService {
     assertCanChangeStatus({ id, role: (user as { role?: string }).role }, actor);
     const newStatus = user.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
 
-    return this.prisma.user.update({
+    const updated = await this.prisma.user.update({
       where: { id },
       data: { status: newStatus },
       select: { id: true, status: true },
     });
+    await this.syncStatus(id, newStatus);
+    return updated;
   }
 
   /**
@@ -354,6 +492,7 @@ export class AdminUsersService {
       throw new NotFoundException('User not found');
     }
     assertCanDeleteUser({ id, role: user.role, orderCount: user._count.orders }, actor);
+    const link = await this.firebaseLink(id);
 
     await this.prisma.$transaction(async (tx) => {
       // Again inside the transaction: an order placed a moment ago still blocks it.
@@ -362,6 +501,14 @@ export class AdminUsersService {
       await tx.review.deleteMany({ where: { userId: id } });
       await tx.user.delete({ where: { id } });
     });
+
+    if (link) {
+      await this.firebase
+        ?.deleteUser(link.uid)
+        .catch((error) =>
+          this.logger.error(`Firebase account not deleted for user ${id}: ${codeOf(error)}`),
+        );
+    }
 
     this.logger.log(`User deleted: ${id} (${user.email})`);
     return { deleted: true, id };

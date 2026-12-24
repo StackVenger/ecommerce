@@ -1,6 +1,13 @@
-import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
+import { getApps, initializeApp } from 'firebase/app';
+import {
+  browserPopupRedirectResolver,
+  browserSessionPersistence,
+  connectAuthEmulator,
+  initializeAuth,
+  type Auth,
+} from 'firebase/auth';
 
+// Public values: they name the project and give no access by themselves.
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -10,40 +17,23 @@ const firebaseConfig = {
 
 let cachedAuth: Auth | null = null;
 
-function resolveAuth(): Auth {
+/** Set up on first use, so pages render without Firebase being configured. */
+export function getFirebaseAuth(): Auth {
   if (cachedAuth) {
     return cachedAuth;
   }
   if (!firebaseConfig.apiKey) {
-    throw new Error(
-      'Firebase is not configured. Set NEXT_PUBLIC_FIREBASE_* environment variables to enable phone login.',
-    );
+    throw new Error('Firebase is not configured. Set the NEXT_PUBLIC_FIREBASE_* variables.');
   }
-  const app: FirebaseApp = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0]!;
-  cachedAuth = getAuth(app);
+  // The shop has its own login; Firebase's is only needed on the way there,
+  // so it is kept for this tab at most.
+  cachedAuth = initializeAuth(getApps()[0] ?? initializeApp(firebaseConfig), {
+    persistence: browserSessionPersistence,
+    popupRedirectResolver: browserPopupRedirectResolver,
+  });
+  const emulator = process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL;
+  if (emulator) {
+    connectAuthEmulator(cachedAuth, emulator, { disableWarnings: true });
+  }
   return cachedAuth;
 }
-
-export const firebaseAuth = new Proxy({} as Auth, {
-  get(_target, prop) {
-    const auth = resolveAuth();
-    const value = Reflect.get(auth, prop, auth) as unknown;
-    return typeof value === 'function' ? value.bind(auth) : value;
-  },
-  set(_target, prop, value) {
-    const auth = resolveAuth();
-    return Reflect.set(auth, prop, value);
-  },
-  has(_target, prop) {
-    return Reflect.has(resolveAuth(), prop);
-  },
-  ownKeys() {
-    return Reflect.ownKeys(resolveAuth());
-  },
-  getOwnPropertyDescriptor(_target, prop) {
-    return Reflect.getOwnPropertyDescriptor(resolveAuth(), prop);
-  },
-  getPrototypeOf() {
-    return Reflect.getPrototypeOf(resolveAuth());
-  },
-});
