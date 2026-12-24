@@ -9,6 +9,7 @@ import { OAuth2Client } from 'google-auth-library';
 
 import { accountDeactivatedError } from './account-deactivated';
 import { AuthService } from './auth.service';
+import { providerPicture } from './provider-picture';
 import { SessionsService } from './sessions.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -291,10 +292,11 @@ export class SocialAuthService {
         });
 
         // Update avatar if user doesn't have one
-        if (!existingUser.avatar && profile.avatar) {
+        const picture = providerPicture(profile.avatar);
+        if (!existingUser.avatar && picture) {
           await this.prisma.user.update({
             where: { id: existingUser.id },
-            data: { avatar: profile.avatar },
+            data: { avatar: picture },
           });
         }
 
@@ -312,7 +314,7 @@ export class SocialAuthService {
         email: profile.email!,
         firstName: profile.firstName,
         lastName: profile.lastName,
-        avatar: profile.avatar || null,
+        avatar: providerPicture(profile.avatar),
         emailVerified: true, // Social providers verify email
         role: 'CUSTOMER',
         status: 'ACTIVE',

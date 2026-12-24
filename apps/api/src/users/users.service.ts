@@ -48,12 +48,12 @@ export class UsersService {
       isPublic: true,
     });
 
-    // Best-effort cleanup of the previous avatar (Cloudinary or local).
+    // Best-effort cleanup of the previous avatar, only if this user uploaded it.
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { avatar: true },
     });
-    if (user?.avatar) {
+    if (user?.avatar?.includes(`/avatar_${userId}_`)) {
       try {
         await this.uploadService.deleteByUrl(user.avatar);
       } catch (error) {
