@@ -51,6 +51,7 @@ function LoginContent() {
   const redirectTo = safeRedirect(searchParams.get('redirect'));
   const registerHref = useAuthHref('/register');
   const { login, isSubmitting } = useAuth();
+  const passwordChanged = searchParams.get('passwordChanged') === '1';
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -113,6 +114,16 @@ function LoginContent() {
       </div>
 
       <div className="border border-gray-200 bg-card p-5 sm:p-7">
+        {passwordChanged && !serverError && (
+          <div
+            role="status"
+            className="mb-5 border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700"
+          >
+            Password changed. You have been logged out on all devices. Please log in with your new
+            password.
+          </div>
+        )}
+
         {/* Social login buttons */}
         <SocialLoginButtons mode="login" />
 

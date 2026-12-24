@@ -3,6 +3,8 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { clearTokens } from './auth/tokens';
+
 const AUTH_PAGES = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email'];
 
 /**
@@ -38,6 +40,19 @@ export function safeRedirect(value: string | null | undefined): string {
     return '/';
   }
   return `${url.pathname}${url.search}${url.hash}`;
+}
+
+/**
+ * After the visitor changed their own password: the server has ended every
+ * login, so forget this one and open the login page, which says why. A full
+ * page load, so nothing of the old login stays in memory.
+ */
+export function signInAgainAfterPasswordChange(redirect = '/'): void {
+  clearTokens();
+  const target = safeRedirect(redirect);
+  window.location.replace(
+    `/login?passwordChanged=1${target === '/' ? '' : `&redirect=${encodeURIComponent(target)}`}`,
+  );
 }
 
 /** `/login` or `/register` with `?redirect=` set, unless it would be `/`. */

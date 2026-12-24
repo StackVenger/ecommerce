@@ -257,18 +257,14 @@ export class AuthController {
 
   /**
    * PATCH /auth/change-password
-   * Change the authenticated user's password.
+   * Change the authenticated user's password and sign them out everywhere.
    * Requires a valid JWT token.
    */
   @Patch('change-password')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
-  async changePassword(
-    @Body() dto: ChangePasswordDto,
-    @CurrentUser('id') userId: string,
-    @CurrentUser('sessionId') sessionId: string | null,
-  ) {
-    const result = await this.authService.changePassword(userId, dto, sessionId);
+  async changePassword(@Body() dto: ChangePasswordDto, @CurrentUser('id') userId: string) {
+    const result = await this.authService.changePassword(userId, dto);
 
     return {
       statusCode: HttpStatus.OK,

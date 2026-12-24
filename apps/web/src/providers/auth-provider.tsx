@@ -59,6 +59,11 @@ export const AuthContext = createContext<AuthContextValue | undefined>(undefined
 
 const REFRESH_INTERVAL_MS = 13 * 60 * 1000;
 
+/** How often a page on screen asks whether its login still stands. */
+const SESSION_CHECK_MS = 30_000;
+/** Coming back to a tab checks at once, but not more often than this. */
+const SESSION_CHECK_GAP_MS = 5_000;
+
 /** Waits between tries when the login can't be checked (no connection). */
 const RETRY_DELAYS_MS = [1_000, 3_000, 10_000, 30_000];
 
@@ -154,6 +159,43 @@ export function AuthProvider({ children }: AuthProviderProps) {
       stopAutoRefresh();
     };
   }, [startAutoRefresh]);
+
+  // ── Signed out from elsewhere ───────────────────────────
+
+  // A password change ends every login at once. A page that is just open
+  // makes no request that would tell it, so it asks: when it is looked at
+  // again, and now and then while it is on screen.
+  const signedInId = user?.id;
+  useEffect(() => {
+    if (!signedInId) {
+      return;
+    }
+    let lastCheck = Date.now();
+    async function check() {
+      if (document.visibilityState !== 'visible' || Date.now() - lastCheck < SESSION_CHECK_GAP_MS) {
+        return;
+      }
+      lastCheck = Date.now();
+      try {
+        // Refused: the API client clears the login and opens the login page.
+        await authApi.getProfile();
+      } catch (error) {
+        if (isSignedOut(error)) {
+          clearTokens();
+          setUser(null);
+          stopAutoRefresh();
+        }
+      }
+    }
+    const timer = setInterval(check, SESSION_CHECK_MS);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
+  }, [signedInId]);
 
   // ── Auth actions ────────────────────────────────────────
 

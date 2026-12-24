@@ -1,6 +1,9 @@
 import { randomBytes } from 'crypto';
 
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { OnEvent } from '@nestjs/event-emitter';
+
+import { USER_SIGNED_OUT_EVENT } from '../auth/signed-out.event';
 
 import type { Response } from 'express';
 
@@ -105,6 +108,25 @@ export class NotificationsStreamService implements OnModuleDestroy {
       }
     }
     return delivered;
+  }
+
+  /**
+   * Signed out everywhere: close the user's streams and drop unused tickets.
+   * Their open admin pages then ask for a new ticket, are refused, and go to
+   * the login page.
+   */
+  @OnEvent(USER_SIGNED_OUT_EVENT)
+  closeUser(userId: string): void {
+    for (const [ticket, entry] of this.tickets) {
+      if (entry.userId === userId) {
+        this.tickets.delete(ticket);
+      }
+    }
+    const open = this.clients.get(userId);
+    this.clients.delete(userId);
+    for (const res of open ?? []) {
+      res.end();
+    }
   }
 
   /** Open connections, for tests and diagnostics. */
