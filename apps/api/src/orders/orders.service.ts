@@ -1345,6 +1345,7 @@ export class OrdersService {
               firstName: true,
               lastName: true,
               phone: true,
+              avatar: true,
             },
           },
           payments: {
@@ -1382,6 +1383,7 @@ export class OrdersService {
               name: `${o.user.firstName ?? ''} ${o.user.lastName ?? ''}`.trim() || 'Unknown',
               email: o.user.email,
               phone: o.user.phone ?? '',
+              avatar: o.user.avatar,
             }
           : {
               name: (o as any).guestFullName || 'Guest',
@@ -1550,6 +1552,7 @@ export class OrdersService {
             firstName: true,
             lastName: true,
             phone: true,
+            avatar: true,
             _count: { select: { orders: true } },
           },
         },
@@ -1594,6 +1597,7 @@ export class OrdersService {
             name: `${order.user.firstName ?? ''} ${order.user.lastName ?? ''}`.trim() || 'Unknown',
             email: order.user.email,
             phone: order.user.phone ?? '',
+            avatar: order.user.avatar,
             totalOrders: order.user._count.orders,
           }
         : {

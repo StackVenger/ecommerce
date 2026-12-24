@@ -27,6 +27,7 @@ import {
   SectionHeader,
   StatCard,
 } from '@/components/ui/bento';
+import { UserPhoto } from '@/components/ui/user-avatar';
 import { useAuth } from '@/hooks/use-auth';
 import { accountActions, deleteAccountDescription } from '@/lib/admin/account-actions';
 import { apiClient } from '@/lib/api/client';
@@ -219,12 +220,7 @@ export default function AdminCustomerDetailPage() {
           <div className="relative z-10 flex h-full flex-col gap-6">
             <div className="flex items-center gap-4">
               <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-primary text-xl font-black text-white shadow-brand-glow">
-                {user.avatar ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={user.avatar} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  initials
-                )}
+                <UserPhoto src={user.avatar}>{initials}</UserPhoto>
               </div>
               <div className="min-w-0">
                 <p className="truncate text-xl font-black tracking-tight text-white">{fullName}</p>

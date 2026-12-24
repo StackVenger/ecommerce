@@ -27,6 +27,7 @@ import {
 import StatusUpdateDialog from '@/components/admin/orders/status-update-dialog';
 import { OrderRiskCard } from '@/components/admin/security/order-risk-card';
 import { EmptyState, LoadingState, PageHeader, SectionHeader } from '@/components/ui/bento';
+import { UserPhoto } from '@/components/ui/user-avatar';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { formatAddressLocality, getPaymentMethodLabel } from '@/lib/orders/format';
@@ -67,6 +68,7 @@ interface OrderDetail {
     name: string;
     email: string;
     phone: string;
+    avatar?: string | null;
     totalOrders: number;
   };
   shippingAddress: {
@@ -476,8 +478,10 @@ export default function AdminOrderDetailPage() {
             <div className="bento-glow -right-10 -top-10 h-40 w-40 bg-primary/20" aria-hidden />
             <div className="relative z-10">
               <div className="mb-6 flex items-center gap-3 text-white/50">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 backdrop-blur-md">
-                  <User className="h-5 w-5" strokeWidth={2.25} />
+                <div className="flex overflow-hidden h-10 w-10 items-center justify-center rounded-xl bg-white/10 backdrop-blur-md">
+                  <UserPhoto src={order.customer.avatar}>
+                    <User className="h-5 w-5" strokeWidth={2.25} />
+                  </UserPhoto>
                 </div>
                 <span className="text-[10px] font-black uppercase tracking-widest">Customer</span>
               </div>

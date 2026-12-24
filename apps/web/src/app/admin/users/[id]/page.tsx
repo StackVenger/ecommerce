@@ -11,6 +11,7 @@ import { useConfirm } from '@/components/admin/ui/confirm-dialog';
 import { AccountStatusPill, RolePill } from '@/components/admin/users/user-pills';
 import { EmptyState, LoadingState, PageHeader, SectionHeader } from '@/components/ui/bento';
 import { PasswordInput } from '@/components/ui/password-input';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { useAuth } from '@/hooks/use-auth';
 import { accountActions, deleteAccountDescription } from '@/lib/admin/account-actions';
 import { apiClient } from '@/lib/api/client';
@@ -22,6 +23,7 @@ interface UserDetail {
   firstName: string;
   lastName: string;
   email: string;
+  avatar: string | null;
   phone: string | null;
   role: string;
   status: string;
@@ -212,7 +214,12 @@ export default function AdminUserDetailPage() {
             <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2.5} /> Users
           </Link>
         }
-        title={`${user.firstName} ${user.lastName}`}
+        title={
+          <span className="flex items-center gap-3">
+            <UserAvatar src={user.avatar} className="h-12 w-12" />
+            {user.firstName} {user.lastName}
+          </span>
+        }
         description={user.email}
         actions={
           <>
