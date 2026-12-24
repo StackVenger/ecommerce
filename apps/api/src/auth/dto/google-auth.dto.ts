@@ -1,11 +1,7 @@
-import { IsOptional, IsString } from 'class-validator';
+import { IsNotEmpty, IsString } from 'class-validator';
 
 export class GoogleAuthDto {
   @IsString()
-  @IsOptional()
-  idToken?: string;
-
-  @IsString()
-  @IsOptional()
-  accessToken?: string;
+  @IsNotEmpty({ message: 'Google ID token is required' })
+  idToken!: string;
 }

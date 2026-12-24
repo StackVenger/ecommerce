@@ -5,7 +5,7 @@
 import { Injectable, Logger, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as admin from 'firebase-admin';
-import { OAuth2Client } from 'google-auth-library';
+import { OAuth2Client, type TokenPayload } from 'google-auth-library';
 
 import { accountDeactivatedError } from './account-deactivated';
 import { AuthService } from './auth.service';
@@ -74,35 +74,22 @@ export class SocialAuthService {
   // Google Login
   // ──────────────────────────────────────────────────────────
 
-  async googleLogin(idToken?: string, accessToken?: string) {
-    let payload: any;
+  // ID tokens only: they name the app they were issued to. An access token
+  // from any other app a person uses would otherwise work here too.
+  async googleLogin(idToken: string) {
+    if (!this.googleClientId) {
+      throw new BadRequestException('Google login is not configured');
+    }
 
-    if (idToken) {
-      // Verify Google ID token (from GoogleLogin component / credential flow)
-      try {
-        const ticket = await this.googleClient.verifyIdToken({
-          idToken,
-          audience: this.googleClientId,
-        });
-        payload = ticket.getPayload();
-      } catch {
-        throw new UnauthorizedException('Invalid Google ID token');
-      }
-    } else if (accessToken) {
-      // Verify Google access token (from useGoogleLogin / implicit flow)
-      try {
-        const res = await fetch(`https://www.googleapis.com/oauth2/v3/userinfo`, {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        });
-        if (!res.ok) {
-          throw new Error('Failed to verify');
-        }
-        payload = await res.json();
-      } catch {
-        throw new UnauthorizedException('Invalid Google access token');
-      }
-    } else {
-      throw new BadRequestException('Either idToken or accessToken is required');
+    let payload: TokenPayload | undefined;
+    try {
+      const ticket = await this.googleClient.verifyIdToken({
+        idToken,
+        audience: this.googleClientId,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      throw new UnauthorizedException('Invalid Google ID token');
     }
 
     if (!payload?.email) {
@@ -113,7 +100,7 @@ export class SocialAuthService {
       provider: 'GOOGLE',
       providerAccountId: payload.sub,
       email: payload.email,
-      emailVerifiedByProvider: payload.email_verified === true || payload.email_verified === 'true',
+      emailVerifiedByProvider: payload.email_verified === true,
       firstName: payload.given_name || payload.name?.split(' ')[0] || 'User',
       lastName: payload.family_name || payload.name?.split(' ').slice(1).join(' ') || '',
       avatar: payload.picture,
