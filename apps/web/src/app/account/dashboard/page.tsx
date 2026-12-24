@@ -17,7 +17,6 @@ import { useEffect, useState } from 'react';
 
 import { PaymentBadge } from '@/components/payment/payment-badge';
 import { EmptyState, SkeletonBlock, StatCard, IconTile } from '@/components/ui/bento';
-import { UserPhoto } from '@/components/ui/user-avatar';
 import { useAuth } from '@/hooks/use-auth';
 import { apiClient } from '@/lib/api/client';
 
@@ -120,23 +119,16 @@ export default function AccountDashboardPage() {
     { label: 'Settings', href: '/account/profile', icon: Settings, tone: 'purple' as const },
   ];
 
-  const initial = (user?.firstName?.charAt(0) || 'U').toUpperCase();
-
   return (
     <div className="space-y-6">
       {/* Welcome + lifetime spend */}
       <div className="grid border border-gray-200 bg-gray-50 md:grid-cols-5">
         <div className="flex flex-col gap-5 p-6 sm:p-8 md:col-span-3">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary font-heading text-lg font-semibold text-white">
-              <UserPhoto src={user?.avatar}>{initial}</UserPhoto>
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm text-gray-500">Welcome back</p>
-              <h1 className="font-heading text-2xl font-semibold text-gray-900 sm:text-[1.75rem]">
-                Hi, {user?.firstName || 'there'}!
-              </h1>
-            </div>
+          <div className="min-w-0">
+            <p className="text-sm text-gray-500">Welcome back</p>
+            <h1 className="font-heading text-2xl font-semibold text-gray-900 sm:text-[1.75rem]">
+              Hi, {user?.firstName || 'there'}!
+            </h1>
           </div>
           <p className="text-sm text-gray-600">Here&apos;s a summary of your account activity.</p>
           <Link href="/products" className="btn btn-primary w-fit">
