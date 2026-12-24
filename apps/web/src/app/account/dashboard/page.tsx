@@ -23,7 +23,6 @@ import {
   StatCard,
   IconTile,
 } from '@/components/ui/bento';
-import { UserPhoto } from '@/components/ui/user-avatar';
 import { useAuth } from '@/hooks/use-auth';
 import { apiClient } from '@/lib/api/client';
 
@@ -123,18 +122,13 @@ export default function AccountDashboardPage() {
     { label: 'Settings', href: '/account/profile', icon: Settings, tone: 'purple' as const },
   ];
 
-  const initial = (user?.firstName?.charAt(0) || 'U').toUpperCase();
-
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-6 md:grid-cols-6 xl:grid-cols-12">
       {/* Welcome tile */}
       <div className="bento-primary flex flex-col justify-between gap-6 p-6 sm:p-8 col-span-2 md:col-span-6 xl:col-span-7">
         <div className="bento-glow -right-12 -top-12 h-48 w-48 bg-white/10" aria-hidden />
         <div className="bento-glow -bottom-12 -left-12 h-48 w-48 bg-black/10" aria-hidden />
-        <div className="relative z-10 flex items-start justify-between gap-4">
-          <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white/20 text-xl font-black text-white backdrop-blur-md">
-            <UserPhoto src={user?.avatar}>{initial}</UserPhoto>
-          </div>
+        <div className="relative z-10 flex">
           <span className="rounded-xl bg-white/15 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-white/80 backdrop-blur-md">
             My account
           </span>
