@@ -262,7 +262,7 @@ export class SocialAuthService {
    */
   private async assertOwnLogin(profile: FirebaseProfile, user: User | null): Promise<void> {
     if (profile.provider === 'PASSWORD') {
-      if (user && !(await this.firebasePasswords.holdsPassword(user.id))) {
+      if (user && !(await this.firebasePasswords.holdsPassword(user.id, profile.uid))) {
         throw new ForbiddenException({
           statusCode: 403,
           message:
@@ -287,7 +287,7 @@ export class SocialAuthService {
     await this.prisma.account.deleteMany({
       where: { userId: user.id, ...(keep ? { providerAccountId: { not: keep } } : {}) },
     });
-    await this.sessions.endAll(user.id, UNCONFIRMED_LOGINS_REMOVED);
+    await this.sessions.endAll(user.id, { ...UNCONFIRMED_LOGINS_REMOVED, phoneVerified: false });
     return { ...user, password: null };
   }
 
@@ -464,7 +464,9 @@ export class SocialAuthService {
     // 2. Check if a user with the same phone already exists
     if (profile.phone) {
       const existingUser = await this.prisma.user.findFirst({
-        where: { phone: profile.phone },
+        // A number typed into a profile proves nothing: whoever wrote it there
+        // may not own the account's email, or the number.
+        where: { phone: profile.phone, phoneVerified: true, role: 'CUSTOMER' },
       });
 
       if (existingUser) {

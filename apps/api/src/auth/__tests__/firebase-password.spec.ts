@@ -54,7 +54,11 @@ describe('FirebasePasswordService', () => {
     expect(prisma.account.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u1' } });
     const kept = build(customer, { linked: true });
     await kept.service.resetWithCode('code', 'New-pass-1');
-    expect(kept.prisma.account.deleteMany).not.toHaveBeenCalled();
+    // Only rows of an earlier Firebase account.
+    expect(kept.prisma.account.deleteMany).toHaveBeenCalledTimes(1);
+    expect(kept.prisma.account.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', provider: 'PASSWORD', providerAccountId: { not: 'fb1' } },
+    });
   });
 
   it('touches no login when the link is used up', async () => {
@@ -74,11 +78,19 @@ describe('FirebasePasswordService', () => {
     expect(prisma.account.upsert).not.toHaveBeenCalled();
   });
 
+  it('sends Firebase’s email when Firebase keeps the password', async () => {
+    const { service, firebase, prisma } = build(customer);
+    prisma.account.findFirst.mockResolvedValue({ id: 'a1' });
+    expect(await service.sendReset('a@example.com', customer)).toBe(true);
+    expect(firebase.sendPasswordReset).toHaveBeenCalledWith('a@example.com');
+  });
+
   it('leaves reset emails of staff and shop passwords to the shop', async () => {
     const { service, firebase } = build(null);
     const shop = { id: 'u1', firebaseUid: null, password: 'hash', role: 'CUSTOMER' };
     expect(await service.sendReset('a@example.com', shop)).toBe(false);
-    expect(await service.sendReset('a@example.com', { ...shop, role: 'ADMIN' })).toBe(false);
+    const google = { ...shop, password: null, firebaseUid: 'fb1' };
+    expect(await service.sendReset('a@example.com', google)).toBe(false);
     expect(firebase.sendPasswordReset).not.toHaveBeenCalled();
     expect(await service.sendReset('a@example.com', null)).toBe(true);
   });

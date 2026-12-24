@@ -44,13 +44,20 @@ export class FirebasePasswordService {
     return this.firebase.passwordLogin;
   }
 
-  /** Whether this account's password is kept by Firebase. */
-  async holdsPassword(userId: string): Promise<boolean> {
+  /**
+   * Whether this account's password is kept by Firebase; with `uid`, by
+   * exactly that Firebase account.
+   */
+  async holdsPassword(userId: string, uid?: string): Promise<boolean> {
     if (!this.enabled) {
       return false;
     }
     const link = await this.prisma.account.findFirst({
-      where: { userId, provider: PASSWORD_PROVIDER },
+      where: {
+        userId,
+        provider: PASSWORD_PROVIDER,
+        ...(uid ? { providerAccountId: uid } : {}),
+      },
       select: { id: true },
     });
     return link !== null;
@@ -72,14 +79,13 @@ export class FirebasePasswordService {
    * registered but never confirmed their email (no customer yet). Returns
    * false when the shop's own reset email is the right one.
    */
-  async sendReset(email: string, user: PasswordOwner | null): Promise<boolean> {
+  async sendReset(email: string, user: { id: string } | null): Promise<boolean> {
     if (!this.enabled) {
       return false;
     }
-    if (user && !user.firebaseUid && (user.password || isStaff(user))) {
-      return false;
-    }
-    if (user?.firebaseUid && !(await this.setsPasswordInFirebase(user))) {
+    // Customers without a password there (they use Google) get the shop's
+    // email too: a password set on Firebase's own page isn't known here.
+    if (user && !(await this.holdsPassword(user.id))) {
       return false;
     }
     try {
@@ -120,7 +126,18 @@ export class FirebasePasswordService {
         // in may stay.
         await this.prisma.account.deleteMany({ where: { userId: customer.id } });
       }
-      await this.handOver(customer.id, account.uid, true);
+      // Rows of an earlier Firebase account must not open this one again.
+      await this.prisma.account.deleteMany({
+        where: {
+          userId: customer.id,
+          provider: PASSWORD_PROVIDER,
+          providerAccountId: { not: account.uid },
+        },
+      });
+      await this.handOver(customer.id, account.uid, {
+        emailConfirmed: true,
+        dropPhone: !customer.emailVerified,
+      });
       this.logger.log(`Password reset completed for user: ${customer.id}`);
     }
     return {
@@ -180,12 +197,17 @@ export class FirebasePasswordService {
   }
 
   /** From now on only Firebase knows the password. Ends every login. */
-  async handOver(userId: string, uid: string, emailConfirmed = false): Promise<void> {
+  async handOver(
+    userId: string,
+    uid: string,
+    { emailConfirmed = false, dropPhone = false } = {},
+  ): Promise<void> {
     await this.prisma.account.upsert(firebasePasswordLink(userId, uid));
     await this.sessions.endAll(userId, {
       firebaseUid: uid,
       ...UNCONFIRMED_LOGINS_REMOVED,
       ...(emailConfirmed ? { emailVerified: true } : {}),
+      ...(dropPhone ? { phoneVerified: false } : {}),
     });
   }
 

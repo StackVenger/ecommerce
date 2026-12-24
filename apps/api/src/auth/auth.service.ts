@@ -468,9 +468,6 @@ export class AuthService {
         email: true,
         firstName: true,
         lastName: true,
-        role: true,
-        password: true,
-        firebaseUid: true,
         status: true,
         resetTokenExp: true,
       },
@@ -551,6 +548,7 @@ export class AuthService {
         email: true,
         password: true,
         status: true,
+        emailVerified: true,
       },
     });
 
@@ -576,10 +574,19 @@ export class AuthService {
     const hashedPassword = await bcrypt.hash(newPassword, this.bcryptSaltRounds);
 
     // Update the password, clear the reset token and end every session
+    // The emailed link also shows that this person owns the address. If nobody
+    // had shown that before, other ways into the account may be a stranger's.
+    const unconfirmed = user.emailVerified === false;
+    if (unconfirmed) {
+      await this.prisma.account.deleteMany({ where: { userId: user.id } });
+    }
     await this.sessions.endAll(user.id, {
       password: hashedPassword,
       resetToken: null,
       resetTokenExp: null,
+      ...(unconfirmed
+        ? { emailVerified: true, phoneVerified: false, verifyToken: null, verifyTokenExp: null }
+        : {}),
     });
 
     this.logger.log(`Password reset completed for: ${user.email}`);
