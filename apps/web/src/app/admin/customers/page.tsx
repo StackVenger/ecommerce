@@ -8,6 +8,7 @@ import { ListPagination } from '@/components/admin/list-pagination';
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
 import { AccountStatusPill, RolePill } from '@/components/admin/users/user-pills';
 import { EmptyState, LoadingState, PageHeader } from '@/components/ui/bento';
+import { UserPhoto } from '@/components/ui/user-avatar';
 import { useAuth } from '@/hooks/use-auth';
 import { accountActions, deleteAccountDescription } from '@/lib/admin/account-actions';
 import { apiClient } from '@/lib/api/client';
@@ -18,6 +19,7 @@ interface Customer {
   firstName: string;
   lastName: string;
   email: string;
+  avatar: string | null;
   phone: string | null;
   role: string;
   status: string;
@@ -223,9 +225,11 @@ export default function AdminCustomersPage() {
                         href={`/admin/customers/${customer.id}`}
                         className="flex items-center gap-3"
                       >
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-sm font-semibold text-brand-700 transition-transform">
-                          {customer.firstName.charAt(0)}
-                          {customer.lastName.charAt(0)}
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-brand-50 text-sm font-semibold text-brand-700 transition-transform">
+                          <UserPhoto src={customer.avatar}>
+                            {customer.firstName.charAt(0)}
+                            {customer.lastName.charAt(0)}
+                          </UserPhoto>
                         </div>
                         <span className="whitespace-nowrap text-sm font-semibold text-gray-900 transition-colors group-hover:text-primary">
                           {customer.firstName} {customer.lastName}

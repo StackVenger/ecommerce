@@ -23,6 +23,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CartIcon } from '@/components/cart/cart-icon';
 import { type SocialSettings } from '@/components/layout/social-links';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
+import { UserPhoto } from '@/components/ui/user-avatar';
 import { useAuth } from '@/hooks/use-auth';
 import { useAuthHref } from '@/lib/auth-redirect';
 import { cn } from '@/lib/utils';
@@ -164,8 +165,15 @@ function ProfileMenu() {
           name ? 'px-2.5' : 'w-9',
         )}
       >
-        <span className="flex h-5 w-5 items-center justify-center rounded-full border-[1.5px] border-current">
-          <User className="h-3.5 w-3.5" strokeWidth={2} />
+        <span
+          className={cn(
+            'flex items-center justify-center overflow-hidden rounded-full border-[1.5px] border-current',
+            user?.avatar ? 'h-7 w-7' : 'h-5 w-5',
+          )}
+        >
+          <UserPhoto src={user?.avatar}>
+            <User className="h-3.5 w-3.5" strokeWidth={2} />
+          </UserPhoto>
         </span>
         {name && <span className="max-w-[8rem] truncate text-sm">{name}</span>}
         {name && <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} />}
@@ -482,11 +490,13 @@ function MobileTabBar({
           >
             <span
               className={cn(
-                'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border',
+                'flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full border',
                 lastActive ? 'border-primary' : 'border-current',
               )}
             >
-              <User className="h-3.5 w-3.5" strokeWidth={2} />
+              <UserPhoto src={signedIn ? user?.avatar : null}>
+                <User className="h-3.5 w-3.5" strokeWidth={2} />
+              </UserPhoto>
             </span>
             <span className="max-w-full truncate px-1">{signedIn ? profileName : 'Profile'}</span>
           </button>

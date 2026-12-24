@@ -8,7 +8,7 @@ export interface ProductQuestion {
   answeredAt: string | null;
   createdAt: string;
   updatedAt: string;
-  user: { id: string; firstName: string; lastName: string } | null;
+  user: { id: string; firstName: string; lastName: string; avatar: string | null } | null;
   answerer: { id: string; firstName: string; lastName: string } | null;
 }
 

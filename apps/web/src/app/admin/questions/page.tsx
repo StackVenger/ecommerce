@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
 
@@ -16,7 +17,13 @@ interface AdminQuestion {
   answeredAt: string | null;
   createdAt: string;
   product: { id: string; name: string; slug: string };
-  user: { id: string; firstName: string; lastName: string; email: string } | null;
+  user: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    avatar: string | null;
+  } | null;
   answerer: { id: string; firstName: string; lastName: string } | null;
 }
 
@@ -156,7 +163,8 @@ export default function AdminQuestionsPage() {
             {questions.map((q) => (
               <article key={q.id} className="space-y-3 px-5 py-4 text-sm">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+                  <UserAvatar src={q.user?.avatar} />
+                  <div className="min-w-0 flex-1">
                     <Link
                       href={`/products/${q.product.slug}`}
                       className="text-xs font-medium text-primary hover:underline"

@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { ListPagination } from '@/components/admin/list-pagination';
 import { RolePill } from '@/components/admin/users/user-pills';
 import { EmptyState, LoadingState, PageHeader } from '@/components/ui/bento';
+import { UserPhoto } from '@/components/ui/user-avatar';
 import { useAuth } from '@/hooks/use-auth';
 import { accountActions } from '@/lib/admin/account-actions';
 import { apiClient } from '@/lib/api/client';
@@ -18,6 +19,7 @@ interface User {
   firstName: string;
   lastName: string;
   email: string;
+  avatar: string | null;
   role: string;
   status: string;
   createdAt: string;
@@ -171,9 +173,11 @@ export default function AdminUsersPage() {
                   <tr key={user.id} className="group">
                     <td className="pl-4">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-xs font-semibold text-gray-700 transition-transform">
-                          {(user.firstName?.charAt(0) ?? '') + (user.lastName?.charAt(0) ?? '') ||
-                            user.email.charAt(0).toUpperCase()}
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 text-xs font-semibold text-gray-700 transition-transform">
+                          <UserPhoto src={user.avatar}>
+                            {(user.firstName?.charAt(0) ?? '') + (user.lastName?.charAt(0) ?? '') ||
+                              user.email.charAt(0).toUpperCase()}
+                          </UserPhoto>
                         </div>
                         <span className="whitespace-nowrap text-sm font-semibold text-gray-900">
                           {user.firstName} {user.lastName}

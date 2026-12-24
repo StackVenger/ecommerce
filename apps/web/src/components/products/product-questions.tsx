@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { useAuth } from '@/hooks/use-auth';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import {
@@ -199,12 +200,7 @@ export function ProductQuestions({ productId, productSlug }: Props) {
           questions.map((q) => (
             <article key={q.id} className="space-y-3 px-5 py-5 text-sm sm:px-6">
               <div className="flex gap-3">
-                <span
-                  className="flex h-8 w-8 flex-shrink-0 items-center justify-center bg-primary text-xs font-semibold text-white"
-                  aria-label="Question"
-                >
-                  Q
-                </span>
+                <UserAvatar src={q.user?.avatar} className="h-8 w-8" />
                 <div className="min-w-0">
                   <p className="whitespace-pre-line font-medium text-gray-900">{q.question}</p>
                   <p className="mt-1 text-xs text-gray-400">

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import { useConfirm } from '@/components/admin/ui/confirm-dialog';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
 
@@ -15,7 +16,7 @@ interface Review {
   status: string;
   adminReply: string | null;
   createdAt: string;
-  user: { id: string; firstName: string; lastName: string; email: string };
+  user: { id: string; firstName: string; lastName: string; email: string; avatar: string | null };
   product: { id: string; name: string; slug: string; images: string[] };
 }
 
@@ -167,8 +168,11 @@ export default function AdminReviewsPage() {
                   )}
                   <div>
                     <p className="text-sm font-medium text-gray-900">{review.product.name}</p>
-                    <p className="text-xs text-gray-500">
-                      by {review.user.firstName} {review.user.lastName} ({review.user.email})
+                    <p className="mt-1 flex items-center gap-2 text-xs text-gray-500">
+                      <UserAvatar src={review.user.avatar} className="h-6 w-6" />
+                      <span>
+                        by {review.user.firstName} {review.user.lastName} ({review.user.email})
+                      </span>
                     </p>
                   </div>
                 </div>

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { RatingStars } from '@/components/ui/rating-stars';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { useAuth } from '@/hooks/use-auth';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
@@ -21,7 +22,7 @@ interface Review {
   repliedAt: string | null;
   helpfulCount: number;
   viewerHasMarkedHelpful: boolean;
-  user: { id: string; firstName: string; lastName: string };
+  user: { id: string; firstName: string; lastName: string; avatar: string | null };
 }
 
 interface ReviewStats {
@@ -410,16 +411,21 @@ export function ReviewList({ productId }: Props) {
             {reviews.map((review) => (
               <article key={review.id} className="px-5 py-5">
                 <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <RatingStars rating={review.rating} />
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
-                      <span className="font-medium text-gray-900">{displayName(review.user)}</span>
-                      {review.isVerified && (
-                        <span className="pill pill-success">
-                          <BadgeCheck className="h-3 w-3" strokeWidth={2.5} />
-                          Verified Purchase
+                  <div className="flex min-w-0 gap-3">
+                    <UserAvatar src={review.user.avatar} className="h-10 w-10" />
+                    <div className="min-w-0">
+                      <RatingStars rating={review.rating} />
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
+                        <span className="font-medium text-gray-900">
+                          {displayName(review.user)}
                         </span>
-                      )}
+                        {review.isVerified && (
+                          <span className="pill pill-success">
+                            <BadgeCheck className="h-3 w-3" strokeWidth={2.5} />
+                            Verified Purchase
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <span className="flex-shrink-0 text-xs text-gray-400">
