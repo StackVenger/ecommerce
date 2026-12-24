@@ -19,6 +19,9 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { accountDeactivatedError } from '../account-deactivated';
 import { SessionsService } from '../sessions.service';
 
+/** How fresh the Google sign-in behind a first password must be. */
+const CONFIRMED_WITHIN_S = 5 * 60;
+
 interface PasswordOwner {
   id: string;
   role: string;
@@ -150,18 +153,61 @@ export class FirebasePasswordService {
     currentPassword: string | undefined,
     newPassword: string,
   ): Promise<void> {
-    if (await this.holdsPassword(user.id)) {
-      if (!currentPassword) {
-        throw new BadRequestException('Current password is required');
-      }
-      if (!(await this.asked(() => this.firebase.checkPassword(user.email, currentPassword)))) {
-        throw new UnauthorizedException('Current password is incorrect');
-      }
-      if (currentPassword === newPassword) {
-        throw new BadRequestException('New password must be different from the current password.');
-      }
+    if (!(await this.holdsPassword(user.id))) {
+      // A first password needs the owner's Google sign-in (passwordAdded), so
+      // that an open browser alone is not enough to add one.
+      throw new BadRequestException({
+        statusCode: HttpStatus.BAD_REQUEST,
+        message: 'Please confirm with Google to set a password.',
+        errorCode: 'CONFIRM_WITH_GOOGLE',
+      });
+    }
+    if (!currentPassword) {
+      throw new BadRequestException('Current password is required');
+    }
+    if (!(await this.asked(() => this.firebase.checkPassword(user.email, currentPassword)))) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+    if (currentPassword === newPassword) {
+      throw new BadRequestException('New password must be different from the current password.');
     }
     await this.setPassword(user.id, user.firebaseUid, newPassword);
+  }
+
+  /**
+   * A customer who signs in with Google has added a password to the same
+   * Firebase account. The token must be from Google, moments ago, and for
+   * the account of the person signed in here.
+   */
+  async passwordAdded(userId: string, idToken: string): Promise<void> {
+    if (!this.enabled) {
+      throw new BadRequestException('Firebase authentication is not configured');
+    }
+    const token = await this.firebase.verify(idToken).catch((error: unknown) => {
+      throw error instanceof HttpException
+        ? error
+        : new UnauthorizedException('Invalid Firebase token');
+    });
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { firebaseUid: true },
+    });
+    const age = Date.now() / 1000 - token.auth_time;
+    if (
+      !user?.firebaseUid ||
+      token.uid !== user.firebaseUid ||
+      token.firebase?.sign_in_provider !== 'google.com' ||
+      age > CONFIRMED_WITHIN_S ||
+      !token.email ||
+      !(await this.firebase.providerHasEmail(token.uid, token.email))
+    ) {
+      throw new BadRequestException('Please confirm with the Google account you sign in with.');
+    }
+    if (!(await this.firebase.hasPassword(token.uid))) {
+      throw new BadRequestException('No password was set. Please try again.');
+    }
+    await this.handOver(userId, token.uid);
+    this.logger.log(`Password added for user: ${userId}`);
   }
 
   /** Save a new password in Firebase and sign the person out everywhere. */

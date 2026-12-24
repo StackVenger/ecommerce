@@ -95,6 +95,44 @@ describe('FirebasePasswordService', () => {
     expect(await service.sendReset('a@example.com', null)).toBe(true);
   });
 
+  describe('adding a password to a Google account', () => {
+    const googleToken = (over = {}) => ({
+      uid: 'fb1',
+      email: 'buyer@example.com',
+      auth_time: Math.floor(Date.now() / 1000),
+      firebase: { sign_in_provider: 'google.com' },
+      ...over,
+    });
+    function buildGoogle(over = {}, linked = true) {
+      const built = build(customer, { linked });
+      Object.assign(built.firebase, {
+        verify: jest.fn().mockResolvedValue(googleToken(over)),
+        providerHasEmail: jest.fn().mockResolvedValue(true),
+        hasPassword: jest.fn().mockResolvedValue(true),
+      });
+      return built;
+    }
+
+    it('accepts it after a fresh Google sign-in to the same account', async () => {
+      const { service, prisma, steps } = buildGoogle();
+      await service.passwordAdded('u1', 't');
+      expect(prisma.account.upsert).toHaveBeenCalled();
+      expect(steps).toEqual(['end logins, drop old password']);
+    });
+
+    it('refuses another account, an old sign-in and a password sign-in', async () => {
+      for (const over of [
+        { uid: 'other' },
+        { auth_time: Math.floor(Date.now() / 1000) - 600 },
+        { firebase: { sign_in_provider: 'password' } },
+      ]) {
+        const { service, prisma } = buildGoogle(over);
+        await expect(service.passwordAdded('u1', 't')).rejects.toMatchObject({ status: 400 });
+        expect(prisma.account.upsert).not.toHaveBeenCalled();
+      }
+    });
+  });
+
   it('does nothing while the setting is off', async () => {
     const { service, firebase } = build(customer, { enabled: false });
     expect(await service.holdsPassword('u1')).toBe(false);

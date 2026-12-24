@@ -141,6 +141,11 @@ export class FirebaseAdminService {
     return social.length > 0 && social.every((p) => p.email?.toLowerCase() === email.toLowerCase());
   }
 
+  async hasPassword(uid: string): Promise<boolean> {
+    const { providerData } = await this.auth.getUser(uid);
+    return providerData.some((p) => p.providerId === 'password');
+  }
+
   createUser(data: admin.auth.CreateRequest): Promise<admin.auth.UserRecord> {
     return this.auth.createUser(data);
   }

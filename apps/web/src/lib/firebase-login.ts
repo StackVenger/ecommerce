@@ -43,7 +43,7 @@ export function fromFirebaseError(error: unknown): unknown {
       );
     case 'auth/email-already-in-use':
       return new ApiClientError(
-        'We could not create an account with this email. If you already have one, sign in or reset your password.',
+        'This email is already registered. If you signed up with Google, please use "Continue with Google" instead. Otherwise sign in with your password, or reset it.',
         409,
         code,
       );

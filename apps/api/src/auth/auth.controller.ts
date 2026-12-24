@@ -19,7 +19,7 @@ import { AuthService } from './auth.service';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { FacebookAuthDto } from './dto/facebook-auth.dto';
-import { FirebaseAuthDto } from './dto/firebase-auth.dto';
+import { FirebaseAuthDto, FirebaseTokenDto } from './dto/firebase-auth.dto';
 import { FirebaseResetPasswordDto } from './dto/firebase-reset-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { GoogleAuthDto } from './dto/google-auth.dto';
@@ -120,6 +120,23 @@ export class AuthController {
   async firebaseResetPassword(@Body() dto: FirebaseResetPasswordDto) {
     const result = await this.firebasePasswords.resetWithCode(dto.code, dto.newPassword);
     return { statusCode: HttpStatus.OK, message: result.message };
+  }
+
+  /**
+   * POST /auth/firebase/password-added
+   * A Google customer added a password to their account. Signs them out
+   * everywhere, like any password change.
+   */
+  @Post('firebase/password-added')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 15 * 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  async firebasePasswordAdded(@Body() dto: FirebaseTokenDto, @CurrentUser('id') userId: string) {
+    await this.firebasePasswords.passwordAdded(userId, dto.idToken);
+    return {
+      statusCode: HttpStatus.OK,
+      message: 'Password set. You can now log in with Google or with your password.',
+    };
   }
 
   /**

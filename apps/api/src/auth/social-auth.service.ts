@@ -461,38 +461,8 @@ export class SocialAuthService {
       return this.loginSocialUser(existingAccount.user);
     }
 
-    // 2. Check if a user with the same phone already exists
-    if (profile.phone) {
-      const existingUser = await this.prisma.user.findFirst({
-        // A number typed into a profile proves nothing: whoever wrote it there
-        // may not own the account's email, or the number.
-        where: { phone: profile.phone, phoneVerified: true, role: 'CUSTOMER' },
-      });
-
-      if (existingUser) {
-        // Link phone provider to existing user
-        await this.prisma.account.create({
-          data: {
-            userId: existingUser.id,
-            type: 'oauth',
-            provider: profile.provider,
-            providerAccountId: profile.providerAccountId,
-          },
-        });
-
-        // Mark phone as verified
-        await this.prisma.user.update({
-          where: { id: existingUser.id },
-          data: { phoneVerified: true },
-        });
-
-        this.logger.log(`Linked phone account to existing user: ${existingUser.email}`);
-
-        return this.loginSocialUser(existingUser);
-      }
-    }
-
-    // 3. Create a brand new user with placeholder email
+    // 2. Create a new user with a placeholder email. Never matched to a
+    // customer by number: the phone in a profile is typed in, not proven.
     const placeholderEmail = `phone_${profile.providerAccountId}@placeholder.local`;
 
     const newUser = await this.prisma.user.create({

@@ -6,6 +6,8 @@ import { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { apiClient } from '@/lib/api/client';
 import { signInAgainAfterPasswordChange } from '@/lib/auth-redirect';
+import { firebasePasswordLogin } from '@/lib/firebase-password-login';
+import { GOOGLE_CANCELLED, setPasswordWithGoogle } from '@/lib/firebase-set-password';
 import { cn } from '@/lib/utils';
 
 interface PasswordStrength {
@@ -48,6 +50,8 @@ function evaluatePasswordStrength(password: string): PasswordStrength {
 export default function ChangePasswordPage() {
   const { user, refreshUser } = useAuth();
   const isSocialUser = user?.hasPassword === false;
+  // Their first password is added to the same Firebase account.
+  const confirmsWithGoogle = isSocialUser && firebasePasswordLogin;
 
   useEffect(() => {
     refreshUser();
@@ -115,17 +119,22 @@ export default function ChangePasswordPage() {
     setIsLoading(true);
 
     try {
-      const body: Record<string, string> = { newPassword: formData.newPassword };
-      if (!isSocialUser) {
-        body.currentPassword = formData.currentPassword;
+      if (confirmsWithGoogle && user) {
+        await setPasswordWithGoogle(user.email, formData.newPassword);
+      } else {
+        const body: Record<string, string> = { newPassword: formData.newPassword };
+        if (!isSocialUser) {
+          body.currentPassword = formData.currentPassword;
+        }
+        await apiClient.patch('/auth/change-password', body);
       }
-
-      await apiClient.patch('/auth/change-password', body);
 
       // The button stays busy until the login page opens.
       signInAgainAfterPasswordChange();
     } catch (err: any) {
-      setError(err.message || 'Failed to update password. Please try again.');
+      if (err.code !== GOOGLE_CANCELLED) {
+        setError(err.message || 'Failed to update password. Please try again.');
+      }
       setIsLoading(false);
     }
   };
@@ -151,8 +160,18 @@ export default function ChangePasswordPage() {
         <div className="flex items-start gap-3 border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
           <Info className="w-4 h-4 flex-shrink-0 mt-0.5" />
           <span>
-            Your account was created with a social login (Google, Facebook, etc.). You don&apos;t
-            have a password yet — set one below to enable email sign-in.
+            {confirmsWithGoogle ? (
+              <>
+                You sign in with Google and don&apos;t have a password yet. Set one below to use
+                both: Google, or your email and password. We will ask you to confirm with Google,
+                and then to log in again.
+              </>
+            ) : (
+              <>
+                Your account was created with a social login (Google, Facebook, etc.). You
+                don&apos;t have a password yet — set one below to enable email sign-in.
+              </>
+            )}
           </span>
         </div>
       )}
@@ -332,7 +351,9 @@ export default function ChangePasswordPage() {
                   ? 'Setting...'
                   : 'Updating...'
                 : isSocialUser
-                  ? 'Set Password'
+                  ? confirmsWithGoogle
+                    ? 'Confirm with Google and Set Password'
+                    : 'Set Password'
                   : 'Update Password'}
             </button>
           </div>

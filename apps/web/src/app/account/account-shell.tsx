@@ -9,7 +9,7 @@ import { Breadcrumbs, type BreadcrumbItem } from '@/components/ui/bento';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
 
-const sidebarLinks = [
+const LINKS = [
   { label: 'Dashboard', href: '/account/dashboard', icon: LayoutDashboard },
   { label: 'My Orders', href: '/account/orders', icon: Package },
   { label: 'Addresses', href: '/account/addresses', icon: MapPin },
@@ -23,6 +23,12 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { user, isLoading, logout } = useAuth();
 
+  // Customers who only use Google have no password to change yet.
+  const sidebarLinks = LINKS.map((link) =>
+    link.href === '/account/change-password' && user?.hasPassword === false
+      ? { ...link, label: 'Set Password' }
+      : link,
+  );
   const isActive = (href: string) => pathname === href;
 
   // Block unverified users from the account area. Middleware handles "not logged

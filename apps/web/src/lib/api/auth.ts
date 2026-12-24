@@ -204,6 +204,11 @@ export async function firebaseLogin(
   return normalizeAuthResponse(data.data);
 }
 
+/** Tell the shop that this customer added a password to their Firebase account. */
+export async function firebasePasswordAdded(idToken: string): Promise<void> {
+  await apiClient.post('/auth/firebase/password-added', { idToken });
+}
+
 /** Set a new password with the code from Firebase's reset email. */
 export async function firebaseResetPassword(code: string, newPassword: string): Promise<void> {
   await apiClient.post('/auth/firebase/reset-password', { code, newPassword });

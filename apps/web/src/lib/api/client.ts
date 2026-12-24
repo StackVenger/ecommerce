@@ -56,6 +56,10 @@ const SIGN_IN_PATHS = [
 ];
 
 function isSignInCall(url: string | undefined): boolean {
+  // This one is made by someone signed in.
+  if (url === '/auth/firebase/password-added') {
+    return false;
+  }
   return SIGN_IN_PATHS.some((path) => url?.startsWith(path));
 }
 
