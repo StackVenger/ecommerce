@@ -361,8 +361,8 @@ export function HomePage({
     [addItem],
   );
 
-  // Get top-level categories with product counts
-  const topCategories = categories.slice(0, 8);
+  // One row; the rest are behind "View All".
+  const topCategories = categories.slice(0, 6);
 
   // ── Render helpers ──
 

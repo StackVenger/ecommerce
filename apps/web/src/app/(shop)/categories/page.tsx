@@ -46,10 +46,8 @@ function getCatProductCount(cat: Category): number {
  */
 export default async function CategoriesPage() {
   const tree = await serverGet<Category[]>('/categories?tree=true', { tags: ['categories'] });
-  // Only categories a customer can open: with products, or with subcategories.
-  const categories = (Array.isArray(tree) ? tree : []).filter(
-    (cat) => getCatProductCount(cat) > 0 || (cat.children?.length ?? 0) > 0,
-  );
+  // Every active category, a new one without products included, as on the home page.
+  const categories = Array.isArray(tree) ? tree : [];
 
   const totalProducts = categories.reduce((sum, cat) => sum + getCatProductCount(cat), 0);
 
