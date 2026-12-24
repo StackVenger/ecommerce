@@ -157,6 +157,7 @@ export class AdminUsersService {
         firstName: true,
         lastName: true,
         email: true,
+        avatar: true,
         phone: true,
         role: true,
         status: true,

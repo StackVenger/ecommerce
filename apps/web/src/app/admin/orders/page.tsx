@@ -14,6 +14,7 @@ import {
 } from '@/components/admin/orders/order-status';
 import { EmptyState, LoadingState, PageHeader } from '@/components/ui/bento';
 import { NumberInput } from '@/components/ui/number-input';
+import { UserPhoto } from '@/components/ui/user-avatar';
 import { useAuth } from '@/hooks/use-auth';
 import { hasPermission } from '@/lib/admin/access';
 import { apiClient } from '@/lib/api/client';
@@ -29,6 +30,7 @@ interface Order {
     name: string;
     email: string;
     phone: string;
+    avatar?: string | null;
   };
   /** The number the parcel goes to. */
   deliveryPhone: string;
@@ -564,8 +566,10 @@ export default function AdminOrdersPage() {
                     </td>
                     <td>
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-xs font-semibold text-brand-700">
-                          {(order.customer.name || '?').charAt(0).toUpperCase()}
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-brand-50 text-xs font-semibold text-brand-700">
+                          <UserPhoto src={order.customer.avatar}>
+                            {(order.customer.name || '?').charAt(0).toUpperCase()}
+                          </UserPhoto>
                         </div>
                         <div className="min-w-0">
                           <div className="max-w-[200px] truncate text-sm font-semibold leading-tight text-gray-900">
