@@ -9,7 +9,12 @@ import {
 } from '@nestjs/common';
 
 import { codeOf, FirebaseAdminService, FirebaseRequestError } from './firebase-admin.service';
-import { firebasePasswordLink, isStaff, PASSWORD_PROVIDER } from './password-account';
+import {
+  firebasePasswordLink,
+  isStaff,
+  PASSWORD_PROVIDER,
+  UNCONFIRMED_LOGINS_REMOVED,
+} from './password-account';
 import { PrismaService } from '../../prisma/prisma.service';
 import { accountDeactivatedError } from '../account-deactivated';
 import { SessionsService } from '../sessions.service';
@@ -110,6 +115,11 @@ export class FirebasePasswordService {
     }
     await this.asked(() => this.firebase.redeemResetCode(code, newPassword));
     if (customer) {
+      if (!customer.emailVerified) {
+        // Made by someone who never showed they own the address: no other way
+        // in may stay.
+        await this.prisma.account.deleteMany({ where: { userId: customer.id } });
+      }
       await this.handOver(customer.id, account.uid, true);
       this.logger.log(`Password reset completed for user: ${customer.id}`);
     }
@@ -174,16 +184,14 @@ export class FirebasePasswordService {
     await this.prisma.account.upsert(firebasePasswordLink(userId, uid));
     await this.sessions.endAll(userId, {
       firebaseUid: uid,
-      password: null,
-      resetToken: null,
-      resetTokenExp: null,
+      ...UNCONFIRMED_LOGINS_REMOVED,
       ...(emailConfirmed ? { emailVerified: true } : {}),
     });
   }
 
   /** The customer behind a Firebase account; staff only when already linked. */
   private async customerOf(uid: string, email: string) {
-    const select = { id: true, role: true, status: true } as const;
+    const select = { id: true, role: true, status: true, emailVerified: true } as const;
     const linked = await this.prisma.user.findUnique({ where: { firebaseUid: uid }, select });
     if (linked) {
       return linked;

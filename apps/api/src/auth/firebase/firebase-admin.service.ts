@@ -134,6 +134,13 @@ export class FirebaseAdminService {
     return tokensValidAfterTime ? new Date(tokensValidAfterTime) : null;
   }
 
+  /** Whether every Google or Facebook account attached has this address. */
+  async providerHasEmail(uid: string, email: string): Promise<boolean> {
+    const { providerData } = await this.auth.getUser(uid);
+    const social = providerData.filter((p) => p.providerId !== 'password');
+    return social.length > 0 && social.every((p) => p.email?.toLowerCase() === email.toLowerCase());
+  }
+
   createUser(data: admin.auth.CreateRequest): Promise<admin.auth.UserRecord> {
     return this.auth.createUser(data);
   }

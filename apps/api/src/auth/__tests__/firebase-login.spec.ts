@@ -67,7 +67,11 @@ describe('SocialAuthService.firebaseLogin', () => {
     };
     const sessions = { start: jest.fn().mockResolvedValue({}), endAll: jest.fn() };
     const auth = { linkGuestOrders: jest.fn() };
-    const firebase = { passwordLogin, verify: jest.fn().mockResolvedValue(token()) };
+    const firebase = {
+      passwordLogin,
+      verify: jest.fn().mockResolvedValue(token()),
+      providerHasEmail: jest.fn().mockResolvedValue(true),
+    };
     const passwords = {
       holdsPassword: jest.fn().mockResolvedValue(false),
       handOver: jest.fn(),
@@ -132,6 +136,16 @@ describe('SocialAuthService.firebaseLogin', () => {
     expect(sessions.endAll).toHaveBeenCalledWith('u1', expect.objectContaining({ password: null }));
   });
 
+  it('does the same when that account was already linked', async () => {
+    const unconfirmed = { ...customer, emailVerified: false };
+    const { service, prisma, sessions } = build(null, { byUid: unconfirmed });
+    await service.firebaseLogin('t');
+    expect(prisma.account.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', providerAccountId: { not: 'fb1' } },
+    });
+    expect(sessions.endAll).toHaveBeenCalledWith('u1', expect.objectContaining({ password: null }));
+  });
+
   it('changes nothing for a deactivated account', async () => {
     const { service, prisma, sessions } = build({ ...customer, status: 'INACTIVE' });
     await expect(service.firebaseLogin('t')).rejects.toMatchObject({ status: 403 });
@@ -148,8 +162,29 @@ describe('SocialAuthService.firebaseLogin', () => {
     expect(prisma.user.create).toHaveBeenCalledTimes(1);
   });
 
+  it('does not open an existing account with a password the shop did not set', async () => {
+    for (const byUid of [null, { ...customer, password: null }]) {
+      const { service, firebase, sessions, prisma } = build({ ...customer }, { byUid });
+      firebase.verify.mockResolvedValue(token({}, 'password'));
+      await expect(service.firebaseLogin('t')).rejects.toMatchObject({
+        response: { errorCode: 'EXISTING_ACCOUNT' },
+      });
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(sessions.start).not.toHaveBeenCalled();
+    }
+  });
+
+  it('refuses a Google account attached under someone else’s address', async () => {
+    const { service, firebase, sessions, prisma } = build(null, { byUid: { ...customer } });
+    firebase.providerHasEmail.mockResolvedValue(false);
+    await expect(service.firebaseLogin('t')).rejects.toMatchObject({ status: 403 });
+    expect(prisma.account.upsert).not.toHaveBeenCalled();
+    expect(sessions.start).not.toHaveBeenCalled();
+  });
+
   it('remembers a password login only when asked to', async () => {
-    const { service, firebase, sessions } = build({ ...customer });
+    const { service, firebase, sessions, passwords } = build({ ...customer });
+    passwords.holdsPassword.mockResolvedValue(true);
     firebase.verify.mockResolvedValue(token({}, 'password'));
     await service.firebaseLogin('t');
     expect(sessions.start).toHaveBeenLastCalledWith(expect.anything(), { remember: false });

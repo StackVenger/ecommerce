@@ -13,7 +13,7 @@ import { AuthService } from './auth.service';
 import { FirebaseAdminService, FirebaseUserDisabledError } from './firebase/firebase-admin.service';
 import { readFirebaseToken, type FirebaseProfile } from './firebase/firebase-login';
 import { FirebasePasswordService } from './firebase/firebase-password.service';
-import { firebasePasswordLink, isStaff } from './firebase/password-account';
+import { isStaff, UNCONFIRMED_LOGINS_REMOVED } from './firebase/password-account';
 import { providerPicture } from './provider-picture';
 import { SessionsService } from './sessions.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -205,7 +205,8 @@ export class SocialAuthService {
       )?.user;
     if (linked) {
       await this.assertActive(linked);
-      return this.linkFirebase(linked, profile);
+      await this.assertOwnLogin(profile, linked);
+      return this.linkFirebase(await this.withoutStrangers(linked, profile.uid), profile);
     }
 
     const sameEmail = await this.prisma.user.findFirst({
@@ -221,22 +222,11 @@ export class SocialAuthService {
         });
       }
       await this.assertActive(sameEmail);
-      if (!sameEmail.emailVerified) {
-        // Nobody showed that they own this address before, so whoever made
-        // the account may be someone else: their password and logins go.
-        await this.prisma.account.deleteMany({ where: { userId: sameEmail.id } });
-        await this.sessions.endAll(sameEmail.id, {
-          password: null,
-          resetToken: null,
-          resetTokenExp: null,
-          verifyToken: null,
-          verifyTokenExp: null,
-        });
-        sameEmail.password = null;
-      }
-      return this.linkFirebase(sameEmail, profile);
+      await this.assertOwnLogin(profile, sameEmail);
+      return this.linkFirebase(await this.withoutStrangers(sameEmail), profile);
     }
 
+    await this.assertOwnLogin(profile, null);
     const created = await this.prisma.user.create({
       data: {
         email: profile.email,
@@ -261,17 +251,50 @@ export class SocialAuthService {
     return created;
   }
 
+  /**
+   * Anyone can register someone else's address in Firebase, and its owner may
+   * click "confirm" in the email without having asked for it. So a confirmed
+   * address alone doesn't open an existing account:
+   * - a password only counts when it was set through the shop, by the owner
+   *   (a reset link, the change password page) or by an admin;
+   * - a Google account only counts for its own address, not when it was
+   *   attached to an account registered under another one.
+   */
+  private async assertOwnLogin(profile: FirebaseProfile, user: User | null): Promise<void> {
+    if (profile.provider === 'PASSWORD') {
+      if (user && !(await this.firebasePasswords.holdsPassword(user.id))) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          message:
+            'You already have an account with this email. Please use "Forgot password" to set a new password.',
+          errorCode: 'EXISTING_ACCOUNT',
+        });
+      }
+    } else if (!(await this.firebase.providerHasEmail(profile.uid, profile.email))) {
+      throw new ForbiddenException('This account can’t be used here. Please sign in another way.');
+    }
+  }
+
+  /**
+   * Nobody had shown that they own this account's address, so whoever made
+   * it may be someone else: their password and logins go before the owner
+   * gets it. `keep` is the sign-in being used now.
+   */
+  private async withoutStrangers(user: User, keep?: string): Promise<User> {
+    if (user.emailVerified) {
+      return user;
+    }
+    await this.prisma.account.deleteMany({
+      where: { userId: user.id, ...(keep ? { providerAccountId: { not: keep } } : {}) },
+    });
+    await this.sessions.endAll(user.id, UNCONFIRMED_LOGINS_REMOVED);
+    return { ...user, password: null };
+  }
+
   /** Record the sign-in method, and what a confirmed email now allows. */
   private async linkFirebase(user: User, profile: FirebaseProfile): Promise<User> {
     if (profile.provider === 'PASSWORD') {
-      if (user.password && !(await this.firebasePasswords.holdsPassword(user.id))) {
-        // The owner of the mailbox chose a new password in Firebase; the old
-        // one stops working, like any password change.
-        await this.firebasePasswords.handOver(user.id, profile.uid);
-      } else {
-        await this.prisma.account.upsert(firebasePasswordLink(user.id, profile.uid));
-        await this.firebasePasswords.endLoginsBeforeReset(user.id, profile.uid);
-      }
+      await this.firebasePasswords.endLoginsBeforeReset(user.id, profile.uid);
     } else {
       const key = { provider: profile.provider, providerAccountId: profile.uid };
       await this.prisma.account.upsert({
@@ -356,11 +379,13 @@ export class SocialAuthService {
       if (existingUser) {
         // An address the provider didn't confirm proves nothing, and staff
         // sign in with their shop password.
+        await this.assertActive(existingUser);
         if (profile.emailVerifiedByProvider !== true || isStaff(existingUser)) {
           throw new ForbiddenException(
             'An account with this email already exists. Please sign in with your password.',
           );
         }
+        await this.withoutStrangers(existingUser);
         // Link new provider to existing user
         await this.prisma.account.create({
           data: {
@@ -371,20 +396,18 @@ export class SocialAuthService {
           },
         });
 
-        // Update avatar if user doesn't have one
-        const picture = providerPicture(profile.avatar);
-        if (!existingUser.avatar && picture) {
-          await this.prisma.user.update({
-            where: { id: existingUser.id },
-            data: { avatar: picture },
-          });
-        }
+        // The provider confirmed the address; add a picture if there is none.
+        const picture = existingUser.avatar ? null : providerPicture(profile.avatar);
+        await this.prisma.user.update({
+          where: { id: existingUser.id },
+          data: { emailVerified: true, ...(picture ? { avatar: picture } : {}) },
+        });
 
         this.logger.log(
           `Linked ${profile.provider} account to existing user: ${existingUser.email}`,
         );
 
-        return this.loginSocialUser(existingUser);
+        return this.loginSocialUser({ ...existingUser, emailVerified: true });
       }
     }
 

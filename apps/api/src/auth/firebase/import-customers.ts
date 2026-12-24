@@ -7,6 +7,9 @@
  *   node dist/auth/firebase/import-customers.js            what would happen
  *   node dist/auth/firebase/import-customers.js --apply    do it
  *
+ * Customers who never confirmed their email are left out: anyone could have
+ * made those accounts. They keep the shop's login until they reset it.
+ *
  * Safe to run again: customers already linked are left out. Staff stay on
  * the shop's own login.
  */
@@ -35,14 +38,18 @@ async function main() {
   const prisma = new PrismaClient();
   try {
     const customers = await prisma.user.findMany({
-      where: { role: { in: ['CUSTOMER', 'VENDOR'] }, firebaseUid: null, password: { not: null } },
+      where: {
+        role: { in: ['CUSTOMER', 'VENDOR'] },
+        firebaseUid: null,
+        password: { not: null },
+        emailVerified: true,
+      },
       select: {
         id: true,
         email: true,
         password: true,
         firstName: true,
         lastName: true,
-        emailVerified: true,
         status: true,
       },
     });
@@ -73,7 +80,7 @@ async function main() {
           uid: c.id,
           email: c.email.toLowerCase(),
           displayName: `${c.firstName} ${c.lastName}`.trim(),
-          emailVerified: c.emailVerified,
+          emailVerified: true,
           disabled: c.status !== 'ACTIVE',
           passwordHash: Buffer.from(c.password ?? ''),
         })),

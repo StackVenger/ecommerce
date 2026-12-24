@@ -23,7 +23,7 @@ import { SocialLoginButtons } from '@/components/auth/social-login-buttons';
 import { useAuth } from '@/hooks/use-auth';
 import { ApiClientError } from '@/lib/api/client';
 import { safeRedirect, useAuthHref } from '@/lib/auth-redirect';
-import { EMAIL_NOT_VERIFIED } from '@/lib/firebase-login';
+import { EMAIL_NOT_VERIFIED, EXISTING_ACCOUNT } from '@/lib/firebase-login';
 
 // ──────────────────────────────────────────────────────────
 // Validation schema
@@ -86,6 +86,8 @@ function LoginContent() {
               ? '/verify-email'
               : `/verify-email?redirect=${encodeURIComponent(redirectTo)}`,
           );
+        } else if (error.code === EXISTING_ACCOUNT) {
+          setServerError(error.message);
         } else if (error.status === 401) {
           toast.error('Invalid email or password');
           setServerError('Invalid email or password. Please try again.');

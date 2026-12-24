@@ -6,6 +6,15 @@ import type { Prisma } from '@prisma/client';
  */
 export const PASSWORD_PROVIDER = 'PASSWORD';
 
+/** What an unconfirmed account loses when the owner of its address appears. */
+export const UNCONFIRMED_LOGINS_REMOVED = {
+  password: null,
+  resetToken: null,
+  resetTokenExp: null,
+  verifyToken: null,
+  verifyTokenExp: null,
+} as const;
+
 const STAFF_ROLES = new Set(['ADMIN', 'SUPER_ADMIN']);
 
 export function isStaff(user: { role: string }): boolean {

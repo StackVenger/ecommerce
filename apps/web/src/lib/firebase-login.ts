@@ -13,6 +13,9 @@ import { getFirebaseAuth } from './firebase';
 /** The account exists, but its email address isn't confirmed yet. */
 export const EMAIL_NOT_VERIFIED = 'EMAIL_NOT_VERIFIED';
 
+/** The address belongs to a customer who didn't set this password. */
+export const EXISTING_ACCOUNT = 'EXISTING_ACCOUNT';
+
 /** Firebase's error as one the forms already know how to show. */
 export function fromFirebaseError(error: unknown): unknown {
   const code = (error as { code?: unknown } | null)?.code;

@@ -9,7 +9,11 @@ describe('FirebasePasswordService', () => {
         findUnique: jest.fn().mockResolvedValue(linked ? user : null),
         findFirst: jest.fn().mockResolvedValue(user),
       },
-      account: { findFirst: jest.fn().mockResolvedValue(null), upsert: jest.fn() },
+      account: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        upsert: jest.fn(),
+        deleteMany: jest.fn(),
+      },
       settings: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const sessions = {
@@ -33,6 +37,7 @@ describe('FirebasePasswordService', () => {
     id: 'u1',
     role: 'CUSTOMER',
     status: 'ACTIVE',
+    emailVerified: true,
     password: null,
     firebaseUid: 'fb1',
   };
@@ -41,6 +46,15 @@ describe('FirebasePasswordService', () => {
     const { service, steps } = build(customer, { linked: true });
     await service.resetWithCode('code', 'New-pass-1');
     expect(steps).toEqual(['end logins', 'redeem', 'end logins, drop old password']);
+  });
+
+  it('removes other sign-ins of an account that was never confirmed', async () => {
+    const { service, prisma } = build({ ...customer, emailVerified: false }, { linked: true });
+    await service.resetWithCode('code', 'New-pass-1');
+    expect(prisma.account.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u1' } });
+    const kept = build(customer, { linked: true });
+    await kept.service.resetWithCode('code', 'New-pass-1');
+    expect(kept.prisma.account.deleteMany).not.toHaveBeenCalled();
   });
 
   it('touches no login when the link is used up', async () => {

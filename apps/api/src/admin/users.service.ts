@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
   Logger,
   NotFoundException,
@@ -132,6 +133,9 @@ export class AdminUsersService {
     try {
       return await change();
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       const code = codeOf(error);
       if (code === 'auth/email-already-exists') {
         throw new ConflictException('Email already registered');
@@ -166,7 +170,7 @@ export class AdminUsersService {
   private async createFirebaseLogin(
     dto: CreateAdminUserDto,
     email: string,
-  ): Promise<{ uid: string; isNew: boolean } | null> {
+  ): Promise<{ uid: string } | null> {
     const firebase = this.firebase;
     if (!firebase?.passwordLogin || isStaff(dto)) {
       return null;
@@ -179,12 +183,20 @@ export class AdminUsersService {
       disabled: false,
     };
     return this.inFirebase(async () => {
-      // Someone may have registered this address without confirming it.
+      // Someone may have registered this address without being its owner, and
+      // attached a Google account. Start afresh, so nothing of theirs stays.
       const existing = await firebase.findByEmail(email);
-      const record = existing
-        ? await firebase.updateUser(existing.uid, login)
-        : await firebase.createUser(login);
-      return { uid: record.uid, isNew: !existing };
+      if (existing) {
+        const owner = await this.prisma.user.findUnique({
+          where: { firebaseUid: existing.uid },
+          select: { id: true },
+        });
+        if (owner) {
+          throw new ConflictException('Email already registered');
+        }
+        await firebase.deleteUser(existing.uid);
+      }
+      return { uid: (await firebase.createUser(login)).uid };
     });
   }
 
@@ -332,7 +344,7 @@ export class AdminUsersService {
     try {
       return await creation;
     } catch (error) {
-      if (login?.isNew) {
+      if (login) {
         await this.firebase?.deleteUser(login.uid).catch(() => undefined);
       }
       throw error;

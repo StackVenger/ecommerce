@@ -404,7 +404,8 @@ the shop's own passwords and only Google uses Firebase. To turn it on:
    `NEXT_PUBLIC_FIREBASE_PASSWORD_LOGIN: ${FIREBASE_PASSWORD_LOGIN:-false}`,
    then build `web`.
 4. Recreate `api`, then copy the existing customers. First without `--apply`,
-   which only says what would happen:
+   which only says what would happen. Customers who never confirmed their email
+   are left out and keep the shop login:
 
    ```bash
    docker compose exec api node dist/auth/firebase/import-customers.js

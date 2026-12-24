@@ -1,7 +1,7 @@
 'use client';
 
-import { applyActionCode, verifyPasswordResetCode } from 'firebase/auth';
-import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
+import { applyActionCode, checkActionCode, verifyPasswordResetCode } from 'firebase/auth';
+import { CheckCircle2, Loader2, Mail, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -17,6 +17,7 @@ type State =
   | { step: 'offline' }
   | { step: 'invalid' }
   | { step: 'invalid-reset' }
+  | { step: 'confirm'; email: string; code: string }
   | { step: 'confirmed' }
   | { step: 'new-password'; email: string; code: string };
 
@@ -30,7 +31,11 @@ async function openLink(mode: string | null, code: string | null): Promise<State
       const email = await verifyPasswordResetCode(getFirebaseAuth(), code);
       return { step: 'new-password', email, code };
     }
-    if (mode === 'verifyEmail' || mode === 'recoverEmail' || mode === 'verifyAndChangeEmail') {
+    if (mode === 'verifyEmail') {
+      const { data } = await checkActionCode(getFirebaseAuth(), code);
+      return { step: 'confirm', email: data.email ?? '', code };
+    }
+    if (mode === 'recoverEmail' || mode === 'verifyAndChangeEmail') {
       await applyActionCode(getFirebaseAuth(), code);
       return { step: 'confirmed' };
     }
@@ -43,10 +48,21 @@ async function openLink(mode: string | null, code: string | null): Promise<State
   }
 }
 
+async function confirmEmail(code: string): Promise<State> {
+  try {
+    await applyActionCode(getFirebaseAuth(), code);
+    return { step: 'confirmed' };
+  } catch (error) {
+    const offline = (error as { code?: string }).code === 'auth/network-request-failed';
+    return { step: offline ? 'offline' : 'invalid' };
+  }
+}
+
 /** Where the links in Firebase's emails open (set in the Firebase console). */
 function ActionContent() {
   const params = useSearchParams();
   const [state, setState] = useState<State>({ step: 'checking' });
+  const [isConfirming, setIsConfirming] = useState(false);
   const opened = useRef(false);
 
   useEffect(() => {
@@ -67,7 +83,13 @@ function ActionContent() {
   switch (state.step) {
     case 'checking':
       return (
-        <AuthNotice icon={Loader2} tone="brand" spin title="One moment..." text="Checking your link." />
+        <AuthNotice
+          icon={Loader2}
+          tone="brand"
+          spin
+          title="One moment..."
+          text="Checking your link."
+        />
       );
     case 'new-password':
       return (
@@ -75,6 +97,35 @@ function ActionContent() {
           email={state.email}
           onSave={(password) => firebaseResetPassword(state.code, password)}
         />
+      );
+    case 'confirm':
+      // Not at once: an account someone else made with this address must not
+      // be confirmed by just opening the link (mail scanners do that too).
+      return (
+        <AuthNotice
+          icon={Mail}
+          tone="brand"
+          title="Confirm your email"
+          text={
+            <>
+              Did you create an account with{' '}
+              <span className="font-medium text-gray-900">{state.email}</span>? If it wasn&apos;t
+              you, close this page and nothing happens.
+            </>
+          }
+        >
+          <button
+            type="button"
+            className="btn btn-dark btn-lg w-full max-w-xs"
+            disabled={isConfirming}
+            onClick={() => {
+              setIsConfirming(true);
+              void confirmEmail(state.code).then(setState);
+            }}
+          >
+            {isConfirming ? 'Confirming...' : 'Yes, confirm my email'}
+          </button>
+        </AuthNotice>
       );
     case 'invalid-reset':
       return <ResetLinkInvalid />;
