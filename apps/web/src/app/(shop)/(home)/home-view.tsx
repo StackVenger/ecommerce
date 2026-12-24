@@ -413,8 +413,8 @@ export default function HomeView({ initial }: { initial: HomeInitial }) {
     [addItem],
   );
 
-  // Get top-level categories with product counts
-  const topCategories = categories.slice(0, 8);
+  // One row; the rest are behind "View All".
+  const topCategories = categories.slice(0, 6);
 
   // ── Render helpers ──
 
@@ -708,7 +708,7 @@ export default function HomeView({ initial }: { initial: HomeInitial }) {
               </Link>
             }
           />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 xl:grid-cols-8">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
             {topCategories.map((cat: any) => {
               const productCount =
                 cat.productCount ??
