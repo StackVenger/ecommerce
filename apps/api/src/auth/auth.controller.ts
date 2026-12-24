@@ -48,7 +48,7 @@ export class AuthController {
   @Post('google')
   @HttpCode(HttpStatus.OK)
   async googleLogin(@Body() dto: GoogleAuthDto) {
-    const result = await this.socialAuthService.googleLogin(dto.idToken, dto.accessToken);
+    const result = await this.socialAuthService.googleLogin(dto.idToken);
 
     return {
       statusCode: HttpStatus.OK,
