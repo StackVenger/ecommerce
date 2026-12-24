@@ -2,10 +2,14 @@ import { createHash, randomUUID } from 'crypto';
 
 import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 
+import { USER_SIGNED_OUT_EVENT } from './signed-out.event';
 import { PrismaService } from '../prisma/prisma.service';
+
+import type { Prisma } from '@prisma/client';
 
 interface RefreshPayload {
   sub: string;
@@ -51,6 +55,7 @@ export class SessionsService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     config: ConfigService,
+    private readonly events: EventEmitter2,
   ) {
     this.refreshSecret = config.get<string>(
       'JWT_REFRESH_SECRET',
@@ -153,15 +158,22 @@ export class SessionsService {
     });
   }
 
-  /** End every session of a user, except `keep` when given. */
-  async endAll(userId: string, keep?: string | null) {
+  /**
+   * End every session of a user. `changes` (a new password) are saved in the
+   * same step, so a password never changes with the old logins left alive.
+   */
+  async endAll(userId: string, changes: Prisma.UserUpdateInput = {}) {
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: userId }, data: { refreshToken: null } }),
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { ...changes, refreshToken: null },
+      }),
       this.prisma.userSession.updateMany({
-        where: { userId, revokedAt: null, ...(keep ? { id: { not: keep } } : {}) },
+        where: { userId, revokedAt: null },
         data: { revokedAt: new Date() },
       }),
     ]);
+    this.events.emit(USER_SIGNED_OUT_EVENT, userId);
   }
 
   async list(userId: string, currentId?: string | null) {

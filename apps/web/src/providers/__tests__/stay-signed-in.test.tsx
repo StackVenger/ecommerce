@@ -102,4 +102,29 @@ describe('coming back to the site later', () => {
     expect(renew).not.toHaveBeenCalled();
     expect(getRefreshToken()).toBe('r1');
   });
+
+  it('signs an open page out when its login was ended on another device', async () => {
+    open();
+    await screen.findByText('Ana');
+    apiClient.defaults.adapter = (config) => answer(config, 401, {});
+    renew.mockImplementation(() => refused(403));
+    const later = Date.now() + 10_000;
+    jest.spyOn(Date, 'now').mockReturnValue(later);
+    window.dispatchEvent(new Event('focus'));
+    await screen.findByText('guest');
+    expect(getRefreshToken()).toBeNull();
+  });
+
+  it('keeps an open page signed in when the check cannot reach the server', async () => {
+    open();
+    await screen.findByText('Ana');
+    const failed = jest.fn((config: InternalAxiosRequestConfig) => answer(config, 502, {}));
+    apiClient.defaults.adapter = failed;
+    const later = Date.now() + 10_000;
+    jest.spyOn(Date, 'now').mockReturnValue(later);
+    window.dispatchEvent(new Event('focus'));
+    await waitFor(() => expect(failed).toHaveBeenCalled());
+    await screen.findByText('Ana');
+    expect(getRefreshToken()).toBe('r2');
+  });
 });

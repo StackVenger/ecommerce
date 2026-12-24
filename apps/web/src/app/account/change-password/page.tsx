@@ -5,6 +5,7 @@ import { useState, useMemo, useEffect } from 'react';
 
 import { useAuth } from '@/hooks/use-auth';
 import { apiClient } from '@/lib/api/client';
+import { signInAgainAfterPasswordChange } from '@/lib/auth-redirect';
 import { cn } from '@/lib/utils';
 
 interface PasswordStrength {
@@ -65,7 +66,6 @@ export default function ChangePasswordPage() {
   });
 
   const [isLoading, setIsLoading] = useState(false);
-  const [successMessage, setSuccessMessage] = useState('');
   const [error, setError] = useState('');
 
   const passwordStrength = useMemo(
@@ -96,7 +96,6 @@ export default function ChangePasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setSuccessMessage('');
 
     if (formData.newPassword !== formData.confirmPassword) {
       setError('New passwords do not match');
@@ -123,13 +122,10 @@ export default function ChangePasswordPage() {
 
       await apiClient.patch('/auth/change-password', body);
 
-      setSuccessMessage(
-        isSocialUser ? 'Password set successfully' : 'Password changed successfully',
-      );
-      setFormData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      // The button stays busy until the login page opens.
+      signInAgainAfterPasswordChange();
     } catch (err: any) {
       setError(err.message || 'Failed to update password. Please try again.');
-    } finally {
       setIsLoading(false);
     }
   };
@@ -146,7 +142,7 @@ export default function ChangePasswordPage() {
         <p className="page-subtitle mt-1">
           {isSocialUser
             ? 'Create a password so you can also sign in with your email'
-            : 'Update your account password'}
+            : 'You will be logged out on all your devices and log in again with the new password'}
         </p>
       </div>
 
@@ -158,14 +154,6 @@ export default function ChangePasswordPage() {
             Your account was created with a social login (Google, Facebook, etc.). You don&apos;t
             have a password yet — set one below to enable email sign-in.
           </span>
-        </div>
-      )}
-
-      {/* Success/Error Messages */}
-      {successMessage && (
-        <div className="flex items-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700">
-          <CheckCircle className="w-5 h-5 flex-shrink-0" />
-          {successMessage}
         </div>
       )}
 

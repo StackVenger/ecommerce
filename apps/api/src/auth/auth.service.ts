@@ -557,15 +557,11 @@ export class AuthService {
     const hashedPassword = await bcrypt.hash(newPassword, this.bcryptSaltRounds);
 
     // Update the password, clear the reset token and end every session
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        password: hashedPassword,
-        resetToken: null,
-        resetTokenExp: null,
-      },
+    await this.sessions.endAll(user.id, {
+      password: hashedPassword,
+      resetToken: null,
+      resetTokenExp: null,
     });
-    await this.sessions.endAll(user.id);
 
     this.logger.log(`Password reset completed for: ${user.email}`);
 
@@ -576,9 +572,9 @@ export class AuthService {
 
   /**
    * Change the authenticated user's password.
-   * Requires the current password for verification.
+   * Requires the current password for verification. Ends every session.
    */
-  async changePassword(userId: string, dto: ChangePasswordDto, sessionId?: string | null) {
+  async changePassword(userId: string, dto: ChangePasswordDto) {
     const { currentPassword, newPassword } = dto;
 
     // Find the user
@@ -616,19 +612,17 @@ export class AuthService {
     // Hash the new password
     const hashedPassword = await bcrypt.hash(newPassword, this.bcryptSaltRounds);
 
-    // Update the password
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        password: hashedPassword,
-      },
+    // Everyone is signed out, this browser included. A reset link that was
+    // sent earlier stops working too.
+    await this.sessions.endAll(user.id, {
+      password: hashedPassword,
+      resetToken: null,
+      resetTokenExp: null,
     });
-    // Whoever knew the old password is signed out; this browser stays in.
-    await this.sessions.endAll(user.id, sessionId);
 
     this.logger.log(`Password changed for user: ${user.email}`);
 
-    return { message: 'Password changed successfully' };
+    return { message: 'Password changed. Please log in with your new password.' };
   }
 
   /** Log this browser out; the user's other devices stay signed in. */

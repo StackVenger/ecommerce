@@ -39,6 +39,22 @@ describe('NotificationsStreamService', () => {
     expect(b.frames.some((f: string) => f.includes('ORD-1'))).toBe(false);
   });
 
+  it('closes the streams and drops the tickets of a user signed out everywhere', () => {
+    const a = fakeRes();
+    const b = fakeRes();
+    svc.open('admin1', a, () => undefined);
+    svc.open('admin2', b, () => undefined);
+    const ticket = svc.issueTicket('admin1');
+    const other = svc.issueTicket('admin2');
+
+    svc.closeUser('admin1');
+
+    expect(a.end).toHaveBeenCalled();
+    expect(b.end).not.toHaveBeenCalled();
+    expect(svc.redeem(ticket)).toBeNull();
+    expect(svc.redeem(other)).toBe('admin2');
+  });
+
   it('forgets a tab when the browser disconnects', () => {
     let close: () => void = () => undefined;
     svc.open('admin1', fakeRes(), (cb) => (close = cb));

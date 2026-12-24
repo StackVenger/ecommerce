@@ -15,6 +15,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { accountActions, deleteAccountDescription } from '@/lib/admin/account-actions';
 import { apiClient } from '@/lib/api/client';
 import { getApiErrorMessage } from '@/lib/api/errors';
+import { signInAgainAfterPasswordChange } from '@/lib/auth-redirect';
 
 interface UserDetail {
   id: string;
@@ -143,6 +144,10 @@ export default function AdminUserDetailPage() {
     setResetSaving(true);
     try {
       await apiClient.patch(`/admin/users/${id}/password`, { password: resetForm.password });
+      if (viewer?.id === id) {
+        signInAgainAfterPasswordChange('/admin');
+        return;
+      }
       toast.success('Password reset. The user has been signed out everywhere.');
       setResetting(false);
       setResetForm({ password: '', confirm: '' });

@@ -5,9 +5,12 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import * as bcrypt from 'bcrypt';
 
+import { USER_SIGNED_OUT_EVENT } from '../auth/signed-out.event';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   AdminUserQueryDto,
@@ -93,7 +96,10 @@ export function assertCanGrantRole(role: string, actorRole?: string): void {
 export class AdminUsersService {
   private readonly logger = new Logger(AdminUsersService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly events?: EventEmitter2,
+  ) {}
 
   async findAll(query: AdminUserQueryDto) {
     const { search, role, sortBy = 'createdAt', order = 'desc', page = 1, limit = 20 } = query;
@@ -313,6 +319,7 @@ export class AdminUsersService {
         sessions: { updateMany: { where: { revokedAt: null }, data: { revokedAt: new Date() } } },
       },
     });
+    this.events?.emit(USER_SIGNED_OUT_EVENT, id);
     return { id, message: 'Password reset. The user has been signed out everywhere.' };
   }
 
