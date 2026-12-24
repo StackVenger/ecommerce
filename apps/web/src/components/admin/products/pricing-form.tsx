@@ -2,12 +2,14 @@
 
 import { DollarSign, Package, AlertTriangle, Info } from 'lucide-react';
 
-import type { PricedVariant } from '@/lib/admin/variant-pricing';
 
 import { StockPill, levelFor } from '@/components/admin/products/stock-status';
 import { VariantPricingSummary } from '@/components/admin/products/variant-pricing-summary';
+import { WeightInput } from '@/components/admin/products/weight-input';
 import { AmountInput, CountInput } from '@/components/ui/number-input';
 import { cn } from '@/lib/utils';
+
+import type { PricedVariant } from '@/lib/admin/variant-pricing';
 
 // ──────────────────────────────────────────────────────────
 // Types
@@ -276,20 +278,11 @@ export function PricingForm({
             </>
           )}
 
-          {/* Weight */}
-          <div>
-            <label htmlFor="weight" className="field-label">
-              Weight (grams)
-            </label>
-            <AmountInput
-              id="weight"
-              value={data.weight}
-              onValueChange={(v) => onChange('weight', v)}
-              placeholder="e.g., 500"
-              className="field-input w-full"
-            />
-            <p className="field-hint">Used for shipping cost calculation</p>
-          </div>
+          <WeightInput
+            id="weight"
+            grams={data.weight}
+            onGramsChange={(v) => onChange('weight', v)}
+          />
         </div>
 
         {/* Stock status, in the same words as the products table */}
